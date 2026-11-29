@@ -59,6 +59,8 @@ void AMWVehiclePawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMWVehiclePawn, ServerDriveSnapshot);
+	// 복귀 차량의 소등은 모든 관측 창에서 재생한다. 입력 잠금 시각은 그 차주에게만 보낸다.
+	DOREPLIFETIME(AMWVehiclePawn, CheckpointBlinkStartedAt);
 	DOREPLIFETIME_CONDITION(AMWVehiclePawn, CheckpointRecoveryEndServerTime, COND_OwnerOnly);
 }
 
