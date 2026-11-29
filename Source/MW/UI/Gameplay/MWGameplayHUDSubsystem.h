@@ -63,17 +63,11 @@ struct FMWWaitingBoardLayout
     float RowFontSize = 32.f;
 };
 
-// 복귀 카운트와 참가자 표식의 안전 영역 여백 및 슬롯 테두리다.
+// 복귀 화면의 참가자 표식과 화면 플래시 시간이다.
 USTRUCT()
 struct FMWCheckpointRecoveryLayout
 {
     GENERATED_BODY()
-
-    UPROPERTY(EditAnywhere)
-    FLinearColor SlotColor = FLinearColor::White;
-
-    UPROPERTY(EditAnywhere)
-    FVector2D RingRadii = FVector2D(42.f, 88.f);
 
     UPROPERTY(EditAnywhere, meta = (ClampMin = "0", Units = "s"))
     float FlashSeconds = 0.36f;
@@ -85,13 +79,7 @@ struct FMWCheckpointRecoveryLayout
     float FlashAttackSeconds = 0.08f;
 
     UPROPERTY(EditAnywhere, meta = (ClampMin = "0", Units = "s"))
-    float SlotBreakSeconds = 0.28f;
-
-    UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
-    float SlotBreakDistance = 28.f;
-
-    UPROPERTY(EditAnywhere, meta = (ClampMin = "1"))
-    float SlotThickness = 3.f;
+    float MarkerFadeSeconds = 0.28f;
 };
 
 // 월드 시작 때 한 번 결정하는 개발 맵 전용 표시 옵션이다.

@@ -6,7 +6,6 @@
 #include "Brushes/SlateImageBrush.h"
 #include "UI/Gameplay/MWArrivalScreen.h"
 #include "Components/NativeWidgetHost.h"
-#include "Components/BoxComponent.h"
 #include "Components/Border.h"
 #include "Components/SizeBox.h"
 #include "Blueprint/UserWidget.h"
@@ -307,10 +306,6 @@ public:
         if (ViewportWidth <= 0 || ViewportHeight <= 0)
             return TopLayer;
         const FVector2D PixelToOverlay = Geometry.GetLocalSize() / FVector2D(ViewportWidth, ViewportHeight);
-        if (const auto* Recovering = GetRecoveringVehicle())
-        {
-            DrawRecoverySlot(*PC, *Recovering, Geometry, PixelToOverlay, DrawElements, TopLayer + 1);
-        }
         const auto FontMeasure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
         const double NameScale = FMath::Min(Geometry.GetLocalSize().X / 1920.0, Geometry.GetLocalSize().Y / 1080.0);
         FSlateFontInfo NameFont = Art.Font(FMath::Max(11.0, 30.0 * NameScale));
@@ -372,7 +367,6 @@ private:
         if (!Vehicle)
         {
             RecoveryVehicle.Reset();
-            RecoverySlot.Reset();
             RecoveryPulse = 0.f;
             return;
         }
@@ -382,9 +376,7 @@ private:
             // 서버의 남은 시간은 해제 경계에 사용한다. 첫 관측 프레임에서 펄스를 시작한다.
             RecoveryVehicle = Vehicle;
             RecoveryStarted = CurrentTime;
-            RecoveryInitialRemaining = Remaining;
             if (RecoveryMarker.IsValid()) RecoveryMarker->SetBrushColor(GetPlayerTint(Vehicle->GetPlayerState()));
-            CacheRecoverySlot(*Vehicle);
         }
 
         const float FlashElapsed = static_cast<float>(CurrentTime - RecoveryStarted) - RecoveryLayout.FlashDelaySeconds;
@@ -401,88 +393,10 @@ private:
         }
         if (RecoveryMarker.IsValid())
         {
-            const float Fade = RecoveryLayout.SlotBreakSeconds > UE_SMALL_NUMBER
-                ? FMath::SmoothStep(0.f, RecoveryLayout.SlotBreakSeconds, Remaining) : 1.f;
+            const float Fade = RecoveryLayout.MarkerFadeSeconds > UE_SMALL_NUMBER
+                ? FMath::SmoothStep(0.f, RecoveryLayout.MarkerFadeSeconds, Remaining) : 1.f;
             RecoveryMarker->SetRenderOpacity(Fade);
         }
-    }
-
-    void CacheRecoverySlot(const AMWVehiclePawn& Vehicle)
-    {
-        RecoverySlot.Reset();
-        const auto* Box = Cast<UBoxComponent>(Vehicle.GetRootComponent());
-        if (!Box) return;
-        RecoveryExtent = Box->GetScaledBoxExtent();
-        const FVector Up = Box->GetUpVector();
-        const FVector Base = Box->GetComponentLocation() - Up * RecoveryExtent.Z;
-        // 실제 복귀 차량의 위치에만 가이드를 남긴다. 주변 노면을 추정해 빈 슬롯을 만들지 않는다.
-        RecoverySlot.Emplace(Box->GetComponentQuat(), Base);
-    }
-
-    void DrawRecoverySlot(const APlayerController& PC, const AMWVehiclePawn& Vehicle, const FGeometry& Geometry,
-        const FVector2D& PixelToOverlay, FSlateWindowElementList& DrawElements, int32 Layer) const
-    {
-        if (!RecoverySlot.IsSet()) return;
-        const float Remaining = Vehicle.GetCheckpointRecoveryRemaining();
-        const float Scale = Geometry.GetLocalSize().Y / MWGameplayUI::DesignHeight;
-        const float Thickness = FMath::Max(1.f, RecoveryLayout.SlotThickness * Scale);
-        const float BreakAlpha = RecoveryLayout.SlotBreakSeconds > UE_SMALL_NUMBER
-            ? 1.f - FMath::Clamp(Remaining / RecoveryLayout.SlotBreakSeconds, 0.f, 1.f) : 0.f;
-        const FVector Corners[] = {{-RecoveryExtent.X, -RecoveryExtent.Y, 0}, {RecoveryExtent.X, -RecoveryExtent.Y, 0},
-            {RecoveryExtent.X, RecoveryExtent.Y, 0}, {-RecoveryExtent.X, RecoveryExtent.Y, 0}};
-        TArray<FVector2f> Line;
-        Line.Reserve(UE_ARRAY_COUNT(Corners));
-        FVector2f Center = FVector2f::ZeroVector;
-        for (const FVector& Corner : Corners)
-        {
-            FVector2D Pixel;
-            if (!PC.ProjectWorldLocationToScreen(RecoverySlot->TransformPositionNoScale(Corner), Pixel)) return;
-            const FVector2f Point(Pixel * PixelToOverlay);
-            Line.Add(Point);
-            Center += Point;
-        }
-        Center /= UE_ARRAY_COUNT(Corners);
-        DrawRecoveryRing(PC, Center, Remaining, Scale, Thickness, Geometry, DrawElements, Layer);
-
-        FLinearColor Tint = RecoveryLayout.SlotColor;
-        Tint.A *= 1.f - BreakAlpha;
-        if (BreakAlpha <= 0.f)
-        {
-            FSlateDrawElement::MakeLines(DrawElements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Line),
-                ESlateDrawEffect::None, Tint, true, Thickness);
-            return;
-        }
-
-        // 열린 가이드의 세 변만 복귀 직전에 바깥으로 흩어진다.
-        for (int32 Edge = 0; Edge + 1 < Line.Num(); ++Edge)
-        {
-            const FVector2f Midpoint = (Line[Edge] + Line[Edge + 1]) * .5f;
-            const FVector2f Offset = (Midpoint - Center).GetSafeNormal()
-                * (BreakAlpha * RecoveryLayout.SlotBreakDistance * Scale);
-            TArray<FVector2f> Fragment{FMath::Lerp(Line[Edge], Midpoint, BreakAlpha) + Offset,
-                FMath::Lerp(Line[Edge + 1], Midpoint, BreakAlpha) + Offset};
-            FSlateDrawElement::MakeLines(DrawElements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Fragment),
-                ESlateDrawEffect::None, Tint, true, Thickness);
-        }
-    }
-
-    void DrawRecoveryRing(const APlayerController& PC, const FVector2f& Center, float Remaining, float Scale,
-        float Thickness, const FGeometry& Geometry, FSlateWindowElementList& DrawElements, int32 Layer) const
-    {
-        const float Travel = FMath::Clamp(Remaining / FMath::Max(RecoveryInitialRemaining, UE_SMALL_NUMBER), 0.f, 1.f);
-        const float Radius = Scale * FMath::Lerp(RecoveryLayout.RingRadii.X, RecoveryLayout.RingRadii.Y, Travel);
-        FLinearColor Tint = GetPlayerTint(PC.PlayerState);
-        Tint.A *= Travel;
-        TArray<FVector2f> Ring;
-        constexpr int32 RingSegments = 32;
-        Ring.Reserve(RingSegments + 1);
-        for (int32 Segment = 0; Segment <= RingSegments; ++Segment)
-        {
-            const float Angle = 2.f * PI * Segment / RingSegments;
-            Ring.Add(Center + FVector2f(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius);
-        }
-        FSlateDrawElement::MakeLines(DrawElements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Ring),
-            ESlateDrawEffect::None, Tint, true, Thickness);
     }
 
     // 크기 설정은 생성 시 한 번 검증한다. 잘못된 입력은 기존 배치로 복구해 NaN·역전된 Clamp를 막는다.
@@ -720,10 +634,7 @@ private:
     FSlateColorBrush RecoverySweepBrush{FLinearColor::White};
     FLinearColor RecoverySweepTint = FLinearColor::Transparent;
     TWeakObjectPtr<const AMWVehiclePawn> RecoveryVehicle;
-    TOptional<FTransform> RecoverySlot;
-    FVector RecoveryExtent = FVector::ZeroVector;
     double RecoveryStarted = 0.0;
-    float RecoveryInitialRemaining = 0.f;
     float RecoveryPulse = 0.f;
     TWeakObjectPtr<APlayerController> Controller;
     TWeakObjectPtr<UWidget> WaitingBoard;
