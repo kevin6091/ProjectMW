@@ -346,12 +346,19 @@ bool UMWTrackPlacementViewComponent::ResolveGhostFromPointer(const AMWGameplayPl
 {
 	FVector2D Screen;
 	FVector Origin, Ray;
+	if (IntentCourseRevision != Session.CourseRevision)
+	{
+		IntentCourseRevision = Session.CourseRevision;
+		Intent.Target = {};
+		Intent.bSnapRequested = false;
+	}
+	const FMWTrackEndId HeldTarget = Intent.bSnapRequested ? Intent.Target : FMWTrackEndId{};
 	if (!MWCursorProjection::SampleViewportPointer(PC, Screen) || !PC.DeprojectScreenPositionToWorld(Screen.X, Screen.Y, Origin, Ray)
 		|| !MWTrackSnap::UpdateIntentFromRay(Ghost.Ports, Session, Origin, Ray, Intent))
 	{
 		return false;
 	}
-	bOutSnapped = MWTrackSnap::Resolve(Ghost.Ports, Session, Intent, OutTarget);
+	bOutSnapped = MWTrackSnap::Resolve(Ghost.Ports, Session, Intent, OutTarget, HeldTarget);
 	return true;
 }
 
@@ -701,6 +708,7 @@ void UMWTrackPlacementViewComponent::HandlePlacementReply(int32 ReplySessionId, 
 
 void UMWTrackPlacementViewComponent::ResetView()
 {
+	IntentCourseRevision = INDEX_NONE;
 	CameraPointer.Reset();
 	CameraPreviewBounds.Init();
 	ClearInput();

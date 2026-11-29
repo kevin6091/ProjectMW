@@ -87,6 +87,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMWInputData> InputData;
 	TArray<uint32> InputBindings;
 	FMWTrackPlacementIntent Intent;
+	int32 IntentCourseRevision = INDEX_NONE;
 	TOptional<FVector> CameraPointer;
 	FBox CameraPreviewBounds = FBox(ForceInit);
 	int32 SessionId = 0;

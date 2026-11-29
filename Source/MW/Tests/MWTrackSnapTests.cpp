@@ -2,6 +2,7 @@
 
 #include "Gameplay/Construction/MWTrackSnap.h"
 #include "Gameplay/Construction/MWTrackPlacementClearance.h"
+#include "Gameplay/Track/MWTrackRuntimeSettings.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWTrackPreviewMatchesSnapTest, "MW.Construction.PreviewMatchesSnap",
@@ -50,9 +51,46 @@ bool FMWTrackPreviewMatchesSnapTest::RunTest(const FString& Parameters)
 		Display.TransformPosition(Ports[1].GetLocation()).Equals(TargetLocation, 0.01));
 	Intent.bReversed = false;
 	TestTrue(TEXT("Turning preserves the snap in the hold radius"), AimAt(OutsideSnap));
-	TestTrue(TEXT("The other end is still snapped to the same target"), MWTrackSnap::Resolve(Ports, Session, Intent, Display));
+	TestTrue(TEXT("The other end is still snapped to the same target"),
+		MWTrackSnap::Resolve(Ports, Session, Intent, Display, End.Id));
 	TestTrue(TEXT("The other port sits exactly at the target"),
 		Display.TransformPosition(Ports[0].GetLocation()).Equals(TargetLocation, 0.01));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWTrackPortVolumeTest, "MW.Construction.PortVolume",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMWTrackPortVolumeTest::RunTest(const FString& Parameters)
+{
+	const FMWTrackPortFrames Ports = {
+		FTransform(FRotator(0.0, 180.0, 0.0), FVector(-300, 0, 0)),
+		FTransform(FVector(300, 0, 0))
+	};
+	FMWTrackPlacementSession Session;
+	const FMWOpenTrackEnd End = {{1, 0}, FTransform(FRotator(-12.0, 37.0, 0.0), FVector(1000, 200, 800))};
+	Session.OpenEnds.Add(End);
+	const FVector Center = MWTrackSnap::AlignPorts(Ports[0], End.WorldFrame).GetLocation();
+	const auto& Settings = *GetDefault<UMWTrackRuntimeSettings>();
+	const FVector Enter = Settings.PortCaptureHalfSize * 2.0;
+	const FVector Leave = Settings.PortHoldHalfSize * 2.0;
+	FMWTrackPlacementIntent Intent;
+	Intent.bSnapRequested = true;
+	Intent.Target = End.Id;
+	Intent.SourcePort = 0;
+	FTransform Display;
+	const auto ResolveAt = [&](const FVector& LocalOffset, FMWTrackEndId Held = {})
+	{
+		Intent.CursorLocation = Center + End.WorldFrame.TransformVectorNoScale(LocalOffset);
+		return MWTrackSnap::Resolve(Ports, Session, Intent, Display, Held);
+	};
+	TestTrue(TEXT("Both port boxes overlap at their corner"), ResolveAt(FVector(Enter.X * .95, Enter.Y * .95, 0)));
+	const FVector Hysteresis((Enter.X + Leave.X) * .5, 0, 0);
+	TestFalse(TEXT("A fresh click must enter the smaller volume"), ResolveAt(Hysteresis));
+	TestFalse(TEXT("A different endpoint cannot authorize hold space"), ResolveAt(Hysteresis, FMWTrackEndId{2, 0}));
+	TestTrue(TEXT("A checked contact remains within the hold volume"), ResolveAt(Hysteresis, End.Id));
+	TestFalse(TEXT("Outside the hold volume releases snap"), ResolveAt(FVector(Leave.X + 1.0, 0, 0), End.Id));
+	TestFalse(TEXT("A vertical miss cannot snap despite matching XY"), ResolveAt(FVector(0, 0, Leave.Z + 1.0), End.Id));
 	return true;
 }
 
