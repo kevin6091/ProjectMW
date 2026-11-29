@@ -6,6 +6,31 @@
 #include "MWTrackPresentationSettings.generated.h"
 
 class UMaterialInterface;
+class UStaticMesh;
+
+USTRUCT()
+struct FMWSelectionFabricMotion
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, meta=(ClampMin="0", ClampMax="1"))
+	double EdgePosition = 0.5;
+
+	UPROPERTY(EditAnywhere, meta=(ClampMin="0.1"))
+	double WidthScale = 1.0;
+
+	UPROPERTY(EditAnywhere, meta=(ClampMin="0.1"))
+	double LengthScale = 1.0;
+
+	UPROPERTY(EditAnywhere)
+	double Phase = 0.0;
+
+	UPROPERTY(EditAnywhere, meta=(Units="deg"))
+	double PitchDegrees = 4.0;
+
+	UPROPERTY(EditAnywhere, meta=(Units="cm"))
+	double Lift = 3.0;
+};
 
 // 선택판과 배치 고스트에서만 읽는 표시 설정이다. 서버 스냅·지면 검사는 같은 값을 계속 사용한다.
 UCLASS(Config=Game, DefaultConfig, meta=(DisplayName="MW Track Presentation"))
@@ -32,6 +57,18 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category="Selection", meta=(ClampMin="1"))
 	double CandidateHoverPeakScale = 1.0;
+
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Fabric")
+	TSoftObjectPtr<UStaticMesh> SelectionPlinth;
+
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Fabric")
+	TSoftObjectPtr<UStaticMesh> SelectionFabric;
+
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Fabric", meta=(ClampMin="0", Units="s"))
+	double SelectionFabricPeriod = 11.37;
+
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Fabric")
+	TArray<FMWSelectionFabricMotion> SelectionFabricMotion;
 
 	UPROPERTY(Config, EditAnywhere, Category="Placement", meta=(ClampMin="0", Units="s"))
 	double BlendSeconds = 0.0;
@@ -62,4 +99,8 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="0"))
 	double PlacementCameraFollowRate = 6.0;
+
+	// 화면 중심에서 테두리까지 정규화한 팬 시작·최대 반응 거리다.
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="0", ClampMax="1"))
+	FVector2D PlacementCameraScrollRange = FVector2D(0.3, 0.8);
 };
