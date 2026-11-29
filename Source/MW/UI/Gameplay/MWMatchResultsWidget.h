@@ -65,6 +65,11 @@ private:
     UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UWidget> TallyVehicleBadge;
     UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UWidgetSwitcher> RankMedals;
     UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UWidget> PodiumMedal;
+    UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<USizeBox> PlateAspectExtent;
+
+    // 순위별 판 높이는 시상 카드 WBP에서 편집한다. 비어 있으면 Designer의 기본 높이를 사용한다.
+    UPROPERTY(EditDefaultsOnly, Category = "MW|Winner", meta = (ClampMin = "1"))
+    TArray<float> PodiumPlateHeights;
 
     UPROPERTY(EditDefaultsOnly, Category = "MW|Tally", meta = (ClampMin = "1", ClampMax = "10"))
     int32 ScoreDigits = 1;

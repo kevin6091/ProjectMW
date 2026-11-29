@@ -43,6 +43,11 @@ void UMWMatchResultRowWidget::SetResult(const FMWPlayerRoundState& Result, const
     const FLinearColor Color = GetDefault<UMWParticipantPalette>()->GetColorForMember(Result.MemberId);
     if (MemberAccent) MemberAccent->SetBrushColor(Color);
     if (CardBackground) CardBackground->SetBrushColor(Color);
+    if (PlateAspectExtent && PodiumPlateHeights.IsValidIndex(Rank - 1))
+    {
+        const float Height = PodiumPlateHeights[Rank - 1];
+        if (FMath::IsFinite(Height) && Height > 0.f) PlateAspectExtent->SetHeightOverride(Height);
+    }
     if (ScoreBar)
     {
         FLinearColor Fill = FMath::Lerp(Color, FLinearColor::White, TallyFillWhiteMix) * TallyFillExposure;
