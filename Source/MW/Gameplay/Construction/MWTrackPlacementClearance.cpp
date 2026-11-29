@@ -1,4 +1,5 @@
 #include "Gameplay/Construction/MWTrackPlacementClearance.h"
+#include "Gameplay/Construction/MWTrackCourseOverlap.h"
 
 #include "Components/PrimitiveComponent.h"
 #include "Engine/StaticMesh.h"
@@ -110,4 +111,54 @@ bool MWTrackPlacementClearance::FitsEitherPort(TConstArrayView<FVector> LocalPoi
 {
 	return FitsWithFinish(LocalPoints, Ground, MWTrackSnap::AlignPorts(Ports[0], OpenEnd), Ports[1])
 		|| FitsWithFinish(LocalPoints, Ground, MWTrackSnap::AlignPorts(Ports[1], OpenEnd), Ports[0]);
+}
+
+EMWTrackPlacementResult MWTrackPlacementClearance::CheckPort(const AActor& Track, TConstArrayView<FVector> LocalPoints,
+	const FMWTrackPortFrames& Ports, const FMWTrackPlacementSession& Session, int32 SourcePort,
+	FMWTrackPlacementFitCache* PreviewCache)
+{
+	if ((SourcePort != 0 && SourcePort != 1) || Session.OpenEnds.Num() != 1)
+	{
+		return EMWTrackPlacementResult::NotSnapped;
+	}
+	if (!PreviewCache)
+	{
+		return CheckPose(Track, LocalPoints, Ports, Session, Session.OpenEnds[0], Session.PlacedTracks, SourcePort);
+	}
+	if (PreviewCache->CourseRevision != Session.CourseRevision)
+	{
+		*PreviewCache = {};
+		PreviewCache->CourseRevision = Session.CourseRevision;
+	}
+	auto& Result = PreviewCache->ByPort[SourcePort];
+	if (!Result.IsSet())
+	{
+		// 한 코스 리비전에서 같은 포트의 정렬 좌표는 포인터를 움직여도 일정하다.
+		Result = CheckPose(Track, LocalPoints, Ports, Session, Session.OpenEnds[0], Session.PlacedTracks, SourcePort);
+	}
+	return Result.GetValue();
+}
+
+bool MWTrackPlacementClearance::FitsEitherCoursePort(const AActor& Track, TConstArrayView<FVector> LocalPoints,
+	const FMWTrackPortFrames& Ports, const FMWTrackPlacementSession& Session, const FMWOpenTrackEnd& End,
+	TConstArrayView<FMWPlacedTrack> Course)
+{
+	return CheckPose(Track, LocalPoints, Ports, Session, End, Course, 0) == EMWTrackPlacementResult::Accepted
+		|| CheckPose(Track, LocalPoints, Ports, Session, End, Course, 1) == EMWTrackPlacementResult::Accepted;
+}
+
+EMWTrackPlacementResult MWTrackPlacementClearance::CheckPose(const AActor& Track, TConstArrayView<FVector> LocalPoints,
+	const FMWTrackPortFrames& Ports, const FMWTrackPlacementSession& Session, const FMWOpenTrackEnd& End,
+	TConstArrayView<FMWPlacedTrack> Course, int32 SourcePort)
+{
+	const FTransform Pose = MWTrackSnap::AlignPorts(Ports[SourcePort], End.WorldFrame);
+	if (!FitsWithFinish(LocalPoints, Session.Ground, Pose, Ports[1 - SourcePort]))
+	{
+		return EMWTrackPlacementResult::BelowPlacementFloor;
+	}
+	if (MWTrackCourseOverlap::Intersects(*Track.GetWorld(), TSoftClassPtr<AActor>(Track.GetClass()), Pose, Course, End))
+	{
+		return EMWTrackPlacementResult::CourseOverlap;
+	}
+	return EMWTrackPlacementResult::Accepted;
 }

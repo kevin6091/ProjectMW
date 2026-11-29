@@ -115,5 +115,6 @@ enum class EMWTrackPlacementResult : uint8
 	NotSnapped,
 	BelowPlacementFloor,
 	ReselectionOpened,
-	NoCompatibleTracks
+	NoCompatibleTracks,
+	CourseOverlap
 };

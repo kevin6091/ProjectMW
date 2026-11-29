@@ -176,9 +176,15 @@ void UMWTrackPlacementViewComponent::Update(float DeltaSeconds, UEnhancedInputCo
 			}
 			else if (bCanRecoverBlocked)
 			{
-				StatusText = NSLOCTEXT("MWTrackPlacement", "RecoverBlocked", "양쪽 방향이 막혔습니다 · 좌클릭 / Space로 다시 선택");
+				StatusText = PreviewFit == EMWTrackPlacementResult::CourseOverlap
+					? NSLOCTEXT("MWTrackPlacement", "RecoverOverlap", "기존 트랙과 겹칩니다\n좌클릭 / Space로 다시 선택")
+					: NSLOCTEXT("MWTrackPlacement", "RecoverBlocked", "양쪽 방향이 막혔습니다 · 좌클릭 / Space로 다시 선택");
 			}
-			else if (bBelowFloor || LastResult == EMWTrackPlacementResult::BelowPlacementFloor)
+			else if (PreviewFit == EMWTrackPlacementResult::CourseOverlap || (!bCanPlace && LastResult == EMWTrackPlacementResult::CourseOverlap))
+			{
+				StatusText = NSLOCTEXT("MWTrackPlacement", "TurnAwayFromCourse", "기존 트랙과 겹칩니다 · Q/E로 방향 변경");
+			}
+			else if (PreviewFit == EMWTrackPlacementResult::BelowPlacementFloor || LastResult == EMWTrackPlacementResult::BelowPlacementFloor)
 			{
 				StatusText = NSLOCTEXT("MWTrackPlacement", "TurnAboveFloor", "지면에 걸립니다 · Q/E로 방향 변경");
 			}
@@ -273,7 +279,10 @@ bool UMWTrackPlacementViewComponent::UpdateLocalPreview(AMWGameplayPlayerControl
 		return false;
 	}
 
-	bBelowFloor = false;
+#if WITH_EDITOR
+	const auto PreviousFit = PreviewFit;
+#endif
+	PreviewFit = EMWTrackPlacementResult::Accepted;
 	bCanRecoverBlocked = false;
 	FTransform Target;
 	bool bSnapped;
@@ -302,13 +311,22 @@ bool UMWTrackPlacementViewComponent::UpdateLocalPreview(AMWGameplayPlayerControl
 	Ghost.bLastLocalReversed = Intent.bReversed;
 	if (bSnapped)
 	{
-		bBelowFloor = !MWTrackPlacementClearance::FitsWithFinish(Ghost.GroundPoints, Session.Ground,
-			Target, Ghost.Ports[1 - Intent.SourcePort]);
-		bCanRecoverBlocked = bBelowFloor && !MWTrackPlacementClearance::FitsEitherPort(Ghost.GroundPoints,
-			Session.Ground, Ghost.Ports, Session.OpenEnds[0].WorldFrame);
+		PreviewFit = MWTrackPlacementClearance::CheckPort(*Ghost.Actor.Get(), Ghost.GroundPoints,
+			Ghost.Ports, Session, Intent.SourcePort, &Ghost.PreviewFit);
+		bCanRecoverBlocked = PreviewFit != EMWTrackPlacementResult::Accepted
+			&& MWTrackPlacementClearance::CheckPort(*Ghost.Actor.Get(), Ghost.GroundPoints, Ghost.Ports,
+				Session, 1 - Intent.SourcePort, &Ghost.PreviewFit) != EMWTrackPlacementResult::Accepted;
+#if WITH_EDITOR
+		if (PreviewFit != PreviousFit && FParse::Param(FCommandLine::Get(), TEXT("MWVerifyTrackPlacement")))
+		{
+			UE_LOG(LogTemp, Display, TEXT("MWPlacementPreviewFit world=%s session=%d revision=%d source=%d result=%s"),
+				*GetWorld()->GetOutermost()->GetName(), Session.SessionId, Session.CourseRevision, Intent.SourcePort,
+				*UEnum::GetValueAsString(PreviewFit));
+		}
+#endif
 	}
 	// 거절된 자세에는 도착 색상과 접점 섬광도 같이 막는다.
-	const bool bValidSnap = bSnapped && !bBelowFloor;
+	const bool bValidSnap = bSnapped && PreviewFit == EMWTrackPlacementResult::Accepted;
 	Ghost.Actor->SetActorTransform(BlendGhostPose(Ghost, Target, bValidSnap, DeltaSeconds, 1.0, bTurned));
 	const bool bVisiblySnapped = bValidSnap && !Ghost.SnapBlend.IsSet();
 	SetGhostSnapColor(Ghost, bVisiblySnapped);
@@ -629,13 +647,13 @@ void UMWTrackPlacementViewComponent::HandleAccept()
 	}
 
 	FMWTrackPlacementIntent Request = Intent;
-	const bool bFits = MWTrackPlacementClearance::FitsWithFinish(Ghost->GroundPoints, Session.Ground,
-		ResolvedTarget, Ghost->Ports[1 - Intent.SourcePort]);
-	if (!bFits)
+	const auto Fit = MWTrackPlacementClearance::CheckPort(*Ghost->Actor.Get(), Ghost->GroundPoints,
+		Ghost->Ports, Session, Intent.SourcePort);
+	if (Fit != EMWTrackPlacementResult::Accepted)
 	{
-		Request.bRecoverBlocked = !MWTrackPlacementClearance::FitsEitherPort(Ghost->GroundPoints,
-			Session.Ground, Ghost->Ports, Session.OpenEnds[0].WorldFrame);
-		// 서버도 같은 포트와 지면을 확인한다. 거절될 클릭에는 확정 색상을 표시하지 않는다.
+		Request.bRecoverBlocked = !MWTrackPlacementClearance::FitsEitherCoursePort(*Ghost->Actor.Get(),
+			Ghost->GroundPoints, Ghost->Ports, Session, Session.OpenEnds[0], Session.PlacedTracks);
+		// 서버 응답을 기다리는 동안 거절될 자세를 확정 색상으로 바꾸지 않는다.
 		bWaitingForReply = true;
 		PC->ServerPlaceTrack(SessionId, Session.CourseRevision, Request);
 		return;
@@ -700,7 +718,7 @@ void UMWTrackPlacementViewComponent::ResetView()
 	NextPreviewTime = 0.0;
 	bWaitingForReply = false;
 	bAccepted = false;
-	bBelowFloor = false;
+	PreviewFit = EMWTrackPlacementResult::Accepted;
 	bCanRecoverBlocked = false;
 	LastResult = EMWTrackPlacementResult::Accepted;
 }
