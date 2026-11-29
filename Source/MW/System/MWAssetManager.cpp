@@ -3,6 +3,7 @@
 #if WITH_EDITOR
 #include "Data/MWItemDefinitionData.h"
 #include "Gameplay/Items/MWCoursePickupSettings.h"
+#include "Gameplay/Items/MWPlacedMine.h"
 #include "UI/Gameplay/MWArrivalScreen.h"
 
 void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetPlatforms,
@@ -20,11 +21,15 @@ void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetP
         const FName MeshPackage = Part->Mesh.ToSoftObjectPath().GetLongPackageFName();
         if (!MeshPackage.IsNone()) PackagesToCook.AddUnique(MeshPackage);
     }
-    const auto AddPackage = [&PackagesToCook](const FSoftObjectPath& Path)
+    const auto AddPackage = [&PackagesToCook](FSoftObjectPath Path)
     {
+        Path.FixupCoreRedirects();
         const FName Name = Path.GetLongPackageFName();
         if (!Name.IsNone()) PackagesToCook.AddUnique(Name);
     };
+    const auto* Mine = GetDefault<AMWPlacedMine>();
+    AddPackage(Mine->MineVisualClass.ToSoftObjectPath());
+    AddPackage(Mine->ExplosionEffect.ToSoftObjectPath());
     for (const TSoftObjectPtr<UMWAssetData>& Reference : StartupAssetDataAdditions)
     {
         AddPackage(Reference.ToSoftObjectPath());

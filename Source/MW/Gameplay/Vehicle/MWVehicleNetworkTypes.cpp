@@ -46,6 +46,18 @@ bool FMWVehicleDriveSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bool&
 	}
 	// 소유자의 재실행이 같은 높이 감쇠에서 시작하도록 전달한다.
 	Ar << SuspensionSpeed;
+	uint8 Resized = SizeMultiplier != 1.f || MassMultiplier != 1.f ? 1 : 0;
+	Ar.SerializeBits(&Resized, 1);
+	if (Resized)
+	{
+		Ar << SizeMultiplier;
+		Ar << MassMultiplier;
+	}
+	else if (Ar.IsLoading())
+	{
+		SizeMultiplier = 1.f;
+		MassMultiplier = 1.f;
+	}
 	Ar << ServerTimeSeconds;
 	bOutSuccess = bLocationSuccess && bVelocitySuccess && bGroundNormalSuccess && !Ar.IsError();
 	return true;

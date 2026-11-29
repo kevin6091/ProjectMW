@@ -76,6 +76,12 @@ struct FMWVehicleDriveSnapshot
 	float SuspensionSpeed = 0.f;
 
 	UPROPERTY()
+	float SizeMultiplier = 1.f;
+
+	UPROPERTY()
+	float MassMultiplier = 1.f;
+
+	UPROPERTY()
 	double ServerTimeSeconds = 0.0;
 
 	// 스트림·ACK·위치·속도가 서로 다른 전송 시점의 값으로 섞이지 않도록 한 묶음으로 복제한다.

@@ -61,14 +61,10 @@ AMWMountedItemPresentation* AMWMountedItemPresentation::Equip(AMWVehiclePawn& Ve
 
 double AMWMountedItemPresentation::GetUseDuration(const UMWItemDefinitionData& Definition, bool bIncludeDetach)
 {
-    double UseDuration = GetSequenceDuration(Definition.Presentation.Use.LoadSynchronous());
+    const double UseDuration = GetSequenceDuration(Definition.Presentation.Use.LoadSynchronous());
     if (UseDuration <= 0.0)
     {
         return 0.0;
-    }
-    if (Definition.UsesBurstFire())
-    {
-        UseDuration = static_cast<double>(Definition.BurstFire.ShotInterval) * Definition.BurstFire.ShotCount;
     }
     if (!bIncludeDetach)
     {
@@ -93,7 +89,7 @@ void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
     bDetachAfterUse = bShouldDetach;
     bImpactSoundPlayed = false;
     Stage = EStage::Use;
-    if (!PlaySequence(*UseSequence, UseLoopCount, UsePlayRate))
+    if (!PlaySequence(*UseSequence))
     {
         Destroy();
         return;
@@ -123,17 +119,6 @@ bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDef
     {
         return false;
     }
-    if (Definition.UsesBurstFire())
-    {
-        const double ShotAnimationDuration = GetSequenceDuration(UseSequence);
-        if (ShotAnimationDuration <= 0.0)
-        {
-            return false;
-        }
-        UseLoopCount = Definition.BurstFire.ShotCount - 1;
-        UsePlayRate = ShotAnimationDuration / Definition.BurstFire.ShotInterval;
-    }
-
     FActorSpawnParameters Params;
     Params.Owner = this;
     Params.ObjectFlags = RF_Transient;
@@ -169,12 +154,10 @@ bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDef
     return true;
 }
 
-bool AMWMountedItemPresentation::PlaySequence(ULevelSequence& Sequence, int32 LoopCount, float PlayRate)
+bool AMWMountedItemPresentation::PlaySequence(ULevelSequence& Sequence)
 {
     FMovieSceneSequencePlaybackSettings Settings;
     Settings.FinishCompletionStateOverride = EMovieSceneCompletionModeOverride::ForceKeepState;
-    Settings.LoopCount.Value = LoopCount;
-    Settings.PlayRate = PlayRate;
     ALevelSequenceActor* NewSequenceActor = nullptr;
     ULevelSequencePlayer* Player = ULevelSequencePlayer::CreateLevelSequencePlayer(this, &Sequence, Settings, NewSequenceActor);
     SequenceActor = NewSequenceActor;

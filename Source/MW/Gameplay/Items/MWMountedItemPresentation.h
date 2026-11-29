@@ -27,7 +27,7 @@ private:
     enum class EStage : uint8 { Attach, Held, Use, WindDown, Detach };
 
     bool Start(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition, bool bAnimateAttach);
-    bool PlaySequence(ULevelSequence& Sequence, int32 LoopCount = 0, float PlayRate = 1.f);
+    bool PlaySequence(ULevelSequence& Sequence);
     void FinishAttach();
     void PlayImpactSound();
     void ReleaseSequence();
@@ -42,8 +42,6 @@ private:
     UPROPERTY(Transient) TObjectPtr<USoundBase> UseSound;
     UPROPERTY(Transient) TObjectPtr<USoundBase> ImpactSound;
     EStage Stage = EStage::Attach;
-    int32 UseLoopCount = 0;
-    float UsePlayRate = 1.f;
     float ImpactDelay = 0.f;
     bool bImpactSoundPlayed = false;
     bool bDetachAfterUse = true;

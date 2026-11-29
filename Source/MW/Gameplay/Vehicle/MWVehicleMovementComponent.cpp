@@ -279,6 +279,7 @@ void UMWVehicleMovementComponent::TickComponent(float DeltaTime, ELevelTick Tick
 	{
 		// 복제 도착 순서나 늦은 소유권 연결도 다음 이동 계산 전에 다시 확인한다.
 		Vehicle->RefreshDrivePermission();
+		Vehicle->TickBodyTransition(DeltaTime);
 	}
 	if (GetNetMode() != NM_Standalone)
 	{
@@ -408,6 +409,11 @@ void UMWVehicleMovementComponent::CaptureDriveSnapshot(FMWVehicleDriveSnapshot& 
 	OutSnapshot.ImpactYawRate = ImpactYawRate;
 	OutSnapshot.ItemControlLockRemaining = ItemControlLockRemaining;
 	OutSnapshot.ItemSpinYawRate = ItemSpinYawRate;
+	if (const auto* Vehicle = Cast<AMWVehiclePawn>(PawnOwner))
+	{
+		OutSnapshot.SizeMultiplier = Vehicle->BodySizeMultiplier;
+		OutSnapshot.MassMultiplier = Vehicle->BodyMassMultiplier;
+	}
 	// 보정 이후 같은 스프링 상태에서 재실행해야 높이가 튀지 않는다.
 	OutSnapshot.SuspensionSpeed = SuspensionSpeed;
 	OutSnapshot.GroundNormal = GroundNormal.GetSafeNormal();
@@ -504,7 +510,8 @@ const UMWItemComponent* UMWVehicleMovementComponent::GetActiveItemBooster() cons
 
 FMWVehicleContactTuning UMWVehicleMovementComponent::GetContactTuning() const
 {
-	return {DriveConfig.VehicleMass, DriveConfig.CollisionRestitution,
+	const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(PawnOwner);
+	return {DriveConfig.VehicleMass * (Vehicle ? Vehicle->BodyMassMultiplier : 1.f), DriveConfig.CollisionRestitution,
 		DriveConfig.CollisionMomentumRetention, DriveConfig.MinBounceSpeed};
 }
 

@@ -47,6 +47,7 @@ bool AMWVehiclePawn::NeedsDriveCorrection(const FMWVehicleDriveSnapshot& Predict
 			&& !Prediction.GroundNormal.Equals(Server.GroundNormal, GroundNormalTolerance))
 		|| FMath::Abs(Prediction.ImpactYawRate - Server.ImpactYawRate) > 2.f
 		|| Prediction.ItemSpinYawRate != Server.ItemSpinYawRate
+		|| Prediction.SizeMultiplier != Server.SizeMultiplier || Prediction.MassMultiplier != Server.MassMultiplier
 		|| (Prediction.ItemControlLockRemaining > 0.f) != (Server.ItemControlLockRemaining > 0.f)
 		|| FMath::Abs(Prediction.ItemControlLockRemaining - Server.ItemControlLockRemaining) > DriveStep
 		|| FMath::Abs(Prediction.SuspensionSpeed - Server.SuspensionSpeed) > 10.f;
@@ -100,6 +101,10 @@ void AMWVehiclePawn::ResetDriveStream()
 
 void AMWVehiclePawn::OnRep_ServerDriveSnapshot()
 {
+	if (GetLocalRole() != ROLE_SimulatedProxy)
+	{
+		ApplyBodyMultipliers(ServerDriveSnapshot.SizeMultiplier, ServerDriveSnapshot.MassMultiplier);
+	}
 	// Controller가 없는 표시 차량도 동일한 충돌 해제/복원 경로를 실행한다.
 	RefreshDrivePermission();
 }
@@ -117,7 +122,8 @@ void AMWVehiclePawn::ApplyItemHit(const FVector& Direction, float Speed, float C
 	}
 
 	constexpr float MaxItemKnockbackSpeed = 2000.f;
-	VehicleMovement->ApplyExternalVelocityChange(Direction.GetSafeNormal() * FMath::Min(Speed, MaxItemKnockbackSpeed));
+	VehicleMovement->ApplyExternalVelocityChange(
+		Direction.GetSafeNormal() * (FMath::Min(Speed, MaxItemKnockbackSpeed) / BodyMassMultiplier));
 
 	if (FMath::IsFinite(ControlLockDuration) && ControlLockDuration > KINDA_SMALL_NUMBER && FMath::IsFinite(SpinDegrees))
 	{
@@ -125,7 +131,7 @@ void AMWVehiclePawn::ApplyItemHit(const FVector& Direction, float Speed, float C
 		VehicleMovement->ItemControlLockRemaining = FMath::Max(VehicleMovement->ItemControlLockRemaining, Duration);
 		const float SpinSign = FVector::DotProduct(Direction, GetActorRightVector()) < -KINDA_SMALL_NUMBER ? -1.f : 1.f;
 		VehicleMovement->ItemSpinYawRate = SpinSign * FMath::Clamp(
-			SpinDegrees / VehicleMovement->ItemControlLockRemaining, 0.f, 1440.f);
+			SpinDegrees / VehicleMovement->ItemControlLockRemaining, 0.f, 1440.f) / BodyMassMultiplier;
 	}
 	PublishDriveSnapshot(false);
 	ForceNetUpdate();
@@ -152,6 +158,8 @@ void AMWVehiclePawn::PublishDriveSnapshot(bool bNewStream)
 		&& Snapshot.ItemControlLockRemaining == ServerDriveSnapshot.ItemControlLockRemaining
 		&& Snapshot.ItemSpinYawRate == ServerDriveSnapshot.ItemSpinYawRate
 		&& Snapshot.SuspensionSpeed == ServerDriveSnapshot.SuspensionSpeed
+		&& Snapshot.SizeMultiplier == ServerDriveSnapshot.SizeMultiplier
+		&& Snapshot.MassMultiplier == ServerDriveSnapshot.MassMultiplier
 		&& Snapshot.bGrounded == ServerDriveSnapshot.bGrounded
 		&& (!Snapshot.bGrounded || Snapshot.GroundNormal.Equals(ServerDriveSnapshot.GroundNormal, GroundNormalTolerance)))
 	{
@@ -700,6 +708,7 @@ void AMWVehiclePawn::ResetDrivePresentation()
 void AMWVehiclePawn::TickProxyDrive(float DeltaTime)
 {
 	FMWVehicleDriveSnapshot Presentation = GetProxyDrivePresentation(DeltaTime);
+	ApplyBodyMultipliers(Presentation.SizeMultiplier, Presentation.MassMultiplier);
 	UpdateNearbyPresentation(Presentation, DeltaTime);
 	VehicleMovement->ApplyDriveSnapshot(Presentation);
 }
@@ -725,6 +734,12 @@ bool AMWVehiclePawn::GetContactPrediction(const AMWVehiclePawn* Other, double Se
 	OutContact.Revision = Snapshot.Revision;
 	OutContact.Extent = Other->CollisionRoot->GetScaledBoxExtent();
 	OutContact.Tuning = Other->VehicleMovement->GetContactTuning();
+	if (!HasAuthority())
+	{
+		// 접촉 예측에는 화면의 보간 크기 대신 위치와 같은 시각의 서버 차체 상태를 쓴다.
+		OutContact.Extent *= Snapshot.SizeMultiplier / Other->BodySizeMultiplier;
+		OutContact.Tuning.Mass *= Snapshot.MassMultiplier / Other->BodyMassMultiplier;
+	}
 	OutContact.SourceTime = Snapshot.ServerTimeSeconds;
 	OutContact.SourceLocation = Snapshot.Location;
 	OutContact.SourceVelocity = Snapshot.Velocity;
@@ -990,6 +1005,8 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		Presentation.Rotation = FQuat::Slerp(First.Rotation.Quaternion(), Next.Rotation.Quaternion(), Alpha).Rotator();
 		Presentation.Velocity = FMath::Lerp(FVector(First.Velocity), FVector(Next.Velocity), Alpha);
 		Presentation.ImpactYawRate = FMath::Lerp(First.ImpactYawRate, Next.ImpactYawRate, Alpha);
+		Presentation.SizeMultiplier = FMath::Lerp(First.SizeMultiplier, Next.SizeMultiplier, Alpha);
+		Presentation.MassMultiplier = FMath::Lerp(First.MassMultiplier, Next.MassMultiplier, Alpha);
 		Presentation.bGrounded = Alpha < 0.5 ? First.bGrounded : Next.bGrounded;
 		Presentation.GroundNormal = Alpha < 0.5 ? First.GroundNormal : Next.GroundNormal;
 	}

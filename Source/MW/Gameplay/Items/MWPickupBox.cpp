@@ -152,22 +152,17 @@ void AMWPickupBox::HandleOverlap(UPrimitiveComponent*, AActor* OtherActor, UPrim
         return;
     }
 
-    const int32 First = FMath::RandHelper(ItemPool.Num());
-    for (int32 Offset = 0; Offset < ItemPool.Num(); ++Offset)
+    const EMWItemId Item = Items->TryGrantRandomItem(ItemPool);
+    if (Item == EMWItemId::None)
     {
-        const EMWItemId Item = ItemPool[(First + Offset) % ItemPool.Num()];
-        if (!Items->TryGrantItem(Item))
-        {
-            continue;
-        }
-        bAvailable = false;
-        UpdateAvailability();
-        ForceNetUpdate();
-        UE_LOG(LogMWServer, Log, TEXT("[MWPickup] box=%s vehicle=%s location=%s speed=%.1f item=%s"),
-            *GetName(), *GetNameSafe(Vehicle), *Vehicle->GetActorLocation().ToCompactString(), Vehicle->GetVelocity().Size2D(),
-            *StaticEnum<EMWItemId>()->GetNameStringByValue(static_cast<int64>(Item)));
         return;
     }
+    bAvailable = false;
+    UpdateAvailability();
+    ForceNetUpdate();
+    UE_LOG(LogMWServer, Log, TEXT("[MWPickup] box=%s vehicle=%s location=%s speed=%.1f item=%s"),
+        *GetName(), *GetNameSafe(Vehicle), *Vehicle->GetActorLocation().ToCompactString(), Vehicle->GetVelocity().Size2D(),
+        *StaticEnum<EMWItemId>()->GetNameStringByValue(static_cast<int64>(Item)));
 }
 
 void AMWPickupBox::UpdateAvailability()

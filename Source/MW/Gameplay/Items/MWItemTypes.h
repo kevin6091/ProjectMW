@@ -9,7 +9,7 @@ enum class EMWItemId : uint8
     None,
     Booster,
     Hammer,
-    MachineGun,
+    MachineGun UMETA(Hidden),
     Shotgun,
     MortarLauncher,
     MineLayer,

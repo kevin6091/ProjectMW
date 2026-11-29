@@ -4,7 +4,7 @@
 
 UMWItemDefinitionData* UMWItemDefinitionData::FindById(EMWItemId Id)
 {
-	if (Id == EMWItemId::None)
+	if (Id == EMWItemId::None || Id == EMWItemId::MachineGun)
 	{
 		return nullptr;
 	}
@@ -25,11 +25,6 @@ bool UMWItemDefinitionData::HasValidDefinition() const
 	const auto IsPositive = [](float Value) { return FMath::IsFinite(Value) && Value > 0.f; };
 	const bool bHasMountedSequence = !Presentation.VisualClass.IsNull() && !Presentation.Attach.IsNull()
 		&& !Presentation.Use.IsNull() && !Presentation.Detach.IsNull();
-	if (UsesBurstFire())
-	{
-		return bHasMountedSequence && BurstFire.ShotCount > 0 && IsPositive(BurstFire.ShotInterval)
-			&& IsPositive(BurstFire.Range) && IsPositive(BurstFire.KnockbackSpeed) && !BurstFire.TraceStartOffset.ContainsNaN();
-	}
 	switch (ItemId)
 	{
 	case EMWItemId::Booster:
@@ -44,8 +39,32 @@ bool UMWItemDefinitionData::HasValidDefinition() const
 			&& FMath::IsFinite(AreaHit.ControlLockDuration) && AreaHit.ControlLockDuration >= 0.f
 			&& FMath::IsFinite(AreaHit.SpinDegrees) && AreaHit.SpinDegrees >= 0.f;
 	case EMWItemId::None:
+	case EMWItemId::MachineGun:
 		return false;
+	case EMWItemId::GrowPotion:
+		return bHasMountedSequence && FMath::IsWithinInclusive(Growth.SizeMultiplier, 1.f, 10.f)
+			&& FMath::IsFinite(Growth.MassMultiplier) && Growth.MassMultiplier >= 1.f && IsPositive(Growth.Duration)
+			&& FMath::IsWithinInclusive(Growth.TransitionDuration, 0.f, Growth.Duration);
+	case EMWItemId::MineLayer:
+		return bHasMountedSequence && IsPositive(Mine.PlacementDelay) && IsPositive(Mine.ArmingDelay)
+			&& FMath::IsFinite(Mine.Lifetime) && Mine.Lifetime > Mine.ArmingDelay
+			&& IsPositive(Mine.PlacementClearance) && IsPositive(Mine.GroundSearchDistance)
+			&& IsPositive(Mine.TriggerRadius) && IsPositive(Mine.KnockbackSpeed);
 	default:
 		return bHasMountedSequence;
+	}
+}
+
+bool UMWItemDefinitionData::HasGameplayEffect() const
+{
+	switch (ItemId)
+	{
+	case EMWItemId::Booster:
+	case EMWItemId::Hammer:
+	case EMWItemId::MineLayer:
+	case EMWItemId::GrowPotion:
+		return true;
+	default:
+		return false;
 	}
 }

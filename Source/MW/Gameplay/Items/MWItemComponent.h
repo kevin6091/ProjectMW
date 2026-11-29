@@ -11,7 +11,11 @@
 class ALevelSequenceActor;
 class AMWGameplayGameState;
 class AMWMountedItemPresentation;
+class AMWPlacedMine;
+class AMWVehiclePawn;
 class UMWItemDefinitionData;
+struct FMWItemMineData;
+struct FMWItemGrowthData;
 class ULevelSequence;
 class USceneComponent;
 class UStaticMesh;
@@ -86,6 +90,7 @@ public:
 
     // 서버 권한·소유 차량·허용 단계·빈 슬롯을 검사한 뒤 지급 ID와 보유 상태를 갱신한다.
     bool TryGrantItem(EMWItemId ItemId);
+    EMWItemId TryGrantRandomItem(TConstArrayView<EMWItemId> Pool);
 
     // 사용 연출이 남아 있으면 종료 후 한 번만 무작위 지급을 처리한다.
     bool RequestRandomItem();
@@ -165,11 +170,11 @@ private:
     // 보유 값과 외형 상태를 함께 갱신하고 실제 변경만 소유자 UI에 알린다.
     void SetCurrentItem(EMWItemId ItemId);
     void ResolveHammerHit();
-    void ResolveBurstShot();
-    void StopBurst();
-
-    UFUNCTION(NetMulticast, Unreliable)
-    void MulticastDrawBurstTrace(FVector_NetQuantize Start, FVector_NetQuantize End, bool bBlocked, bool bHitVehicle);
+    bool BeginGrowth(AMWVehiclePawn& Vehicle, const FMWItemGrowthData& Growth);
+    void FinishGrowth();
+    void EndGrowth();
+    bool QueueMinePlacement(const AMWVehiclePawn& Vehicle, const FMWItemMineData& Mine);
+    void ClearMines();
 
     const UMWItemDefinitionData* GetMountedItemDefinition(EMWItemId ItemId) const;
     void RemoveMountedVisual();
@@ -184,8 +189,10 @@ private:
     EMWItemId PresentedMountedItem = EMWItemId::None;
     double LastPresentedUseEnd = -1.0;
     FTimerHandle HammerImpactTimer;
-    FTimerHandle BurstShotTimer;
-    uint8 BurstShotsRemaining = 0;
+    FTimerHandle GrowthTimer;
+    float GrowthTransitionDuration = 0.f;
+    FTimerHandle MinePlacementTimer;
+    TArray<TWeakObjectPtr<AMWPlacedMine>> PlacedMines;
     FTimerHandle RandomItemRequestTimer;
 
     // 기본 외형과 음원을 준비하되 원본 시퀀스는 CDO 시점에 강제로 로드하지 않는다.

@@ -5,6 +5,7 @@
 #include "Data/MWItemDefinitionData.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
+#include "Gameplay/Items/MWCoursePickupSettings.h"
 #include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "LogChannel.h"
@@ -45,9 +46,10 @@ void UMWItemComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().ClearTimer(HammerImpactTimer);
+        World->GetTimerManager().ClearTimer(GrowthTimer);
         World->GetTimerManager().ClearTimer(RandomItemRequestTimer);
     }
-    StopBurst();
+    ClearMines();
     RemoveMountedVisual();
     RemoveBoosterVisual();
     Super::EndPlay(EndPlayReason);
@@ -147,6 +149,31 @@ bool UMWItemComponent::TryGrantItem(EMWItemId ItemId)
     return true;
 }
 
+EMWItemId UMWItemComponent::TryGrantRandomItem(TConstArrayView<EMWItemId> Pool)
+{
+    TArray<EMWItemId, TInlineAllocator<8>> Candidates;
+    for (const EMWItemId Id : Pool)
+    {
+        const UMWItemDefinitionData* Definition = Id == EMWItemId::Booster
+            ? BoosterDefinition.Get() : GetMountedItemDefinition(Id);
+        if (Definition && Definition->HasGameplayEffect())
+        {
+            Candidates.Add(Id);
+        }
+    }
+    while (!Candidates.IsEmpty())
+    {
+        const int32 Index = FMath::RandHelper(Candidates.Num());
+        const EMWItemId Id = Candidates[Index];
+        if (TryGrantItem(Id))
+        {
+            return Id;
+        }
+        Candidates.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+    }
+    return EMWItemId::None;
+}
+
 bool UMWItemComponent::RequestRandomItem()
 {
     const auto* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
@@ -179,18 +206,7 @@ bool UMWItemComponent::RequestRandomItem()
         return true;
     }
 
-    const UEnum* ItemEnum = StaticEnum<EMWItemId>();
-    TArray<EMWItemId, TInlineAllocator<12>> Candidates;
-    // 마지막 항목은 UHT가 추가한 MAX 센티널이다.
-    for (int32 Index = 0; Index < ItemEnum->NumEnums() - 1; ++Index)
-    {
-        const EMWItemId Id = static_cast<EMWItemId>(ItemEnum->GetValueByIndex(Index));
-        if (Id == EMWItemId::Booster ? BoosterDefinition != nullptr : GetMountedItemDefinition(Id) != nullptr)
-        {
-            Candidates.Add(Id);
-        }
-    }
-    return !Candidates.IsEmpty() && TryGrantItem(Candidates[FMath::RandHelper(Candidates.Num())]);
+    return TryGrantRandomItem(GetDefault<UMWCoursePickupSettings>()->ItemPool) != EMWItemId::None;
 }
 
 // 로컬 소유 차량의 실제 보유 아이템만 서버 사용 요청으로 전달한다.
@@ -207,7 +223,7 @@ void UMWItemComponent::RequestUseItem()
 // 서버가 지급 ID·보유 상태·단계를 재검사해 중복 사용을 막고 종료 시각을 확정한다.
 void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint8 ExpectedUsesRemaining)
 {
-    const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
+    AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
     if (!Vehicle || !Vehicle->GetController() || !IsItemPlayAllowed() || Vehicle->IsItemControlLocked()
         || ExpectedGrantId != GrantId)
     {
@@ -239,6 +255,11 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
         {
             return;
         }
+        if ((CurrentItemId == EMWItemId::GrowPotion && !BeginGrowth(*Vehicle, Definition->Growth))
+            || (CurrentItemId == EMWItemId::MineLayer && !QueueMinePlacement(*Vehicle, Definition->Mine)))
+        {
+            return;
+        }
         --MountedPresentation.UsesRemaining;
         bKeepHeldItem = !bFinalUse;
         if (CurrentItemId == EMWItemId::Hammer)
@@ -250,12 +271,6 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
         else
         {
             MountedPresentation.UseEndsAt = Now + PresentationDuration;
-            if (Definition->UsesBurstFire())
-            {
-                BurstShotsRemaining = Definition->BurstFire.ShotCount;
-                GetWorld()->GetTimerManager().SetTimer(BurstShotTimer, this, &ThisClass::ResolveBurstShot,
-                    Definition->BurstFire.ShotInterval, true, 0.f);
-            }
         }
     }
     else
@@ -274,7 +289,8 @@ void UMWItemComponent::ResetItemState()
     {
         GetWorld()->GetTimerManager().ClearTimer(HammerImpactTimer);
         GetWorld()->GetTimerManager().ClearTimer(RandomItemRequestTimer);
-        StopBurst();
+        ClearMines();
+        EndGrowth();
         MountedPresentation = {};
         BoosterEndsAt = 0.0;
         SetCurrentItem(EMWItemId::None);

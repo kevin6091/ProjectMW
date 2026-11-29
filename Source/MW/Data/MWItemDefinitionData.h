@@ -58,25 +58,48 @@ struct FMWItemAreaHitData
 };
 
 USTRUCT(BlueprintType)
-struct FMWItemBurstFireData
+struct FMWItemGrowthData
 {
 	GENERATED_BODY()
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", ClampMax = "10"))
+	float SizeMultiplier = 3.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1"))
-	uint8 ShotCount = 6;
+	float MassMultiplier = 3.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "s"))
+	float TransitionDuration = 0.65f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
-	float ShotInterval = 1.f / 6.f;
+	float Duration = 5.f;
+};
+
+USTRUCT(BlueprintType)
+struct FMWItemMineData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
+	float PlacementDelay = 0.25f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
+	float ArmingDelay = 0.4f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
+	float Lifetime = 30.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm"))
-	float Range = 1000.f;
+	float PlacementClearance = 65.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm"))
+	float GroundSearchDistance = 250.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm"))
+	float TriggerRadius = 75.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm/s"))
-	float KnockbackSpeed = 100.f;
-
-	// 차체 충돌 박스 앞면 중앙을 기준으로 한 판정 시작점이다.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (Units = "cm"))
-	FVector TraceStartOffset = FVector(-1.0, 0.0, 20.0);
+	float KnockbackSpeed = 1000.f;
 };
 
 USTRUCT(BlueprintType)
@@ -144,8 +167,12 @@ public:
 	FMWItemAreaHitData AreaHit;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect",
-		meta = (EditCondition = "ItemId == EMWItemId::MachineGun", EditConditionHides))
-	FMWItemBurstFireData BurstFire;
+		meta = (EditCondition = "ItemId == EMWItemId::GrowPotion", EditConditionHides))
+	FMWItemGrowthData Growth;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect",
+		meta = (EditCondition = "ItemId == EMWItemId::MineLayer", EditConditionHides))
+	FMWItemMineData Mine;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	FMWItemPresentationData Presentation;
@@ -155,5 +182,5 @@ public:
 	static UMWItemDefinitionData* FindById(EMWItemId Id);
 
 	bool HasValidDefinition() const;
-	bool UsesBurstFire() const { return ItemId == EMWItemId::MachineGun; }
+	bool HasGameplayEffect() const;
 };

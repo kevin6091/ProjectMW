@@ -10,9 +10,11 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "Gameplay/Items/MWPickupBox.h"
+#include "Gameplay/Items/MWPlacedMine.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -31,6 +33,11 @@ bool FMWMountedItemCatalog::RunTest(const FString& Parameters)
     for (int32 Index = 0; Index < ItemEnum->NumEnums() - 1; ++Index)
     {
         const EMWItemId Id = static_cast<EMWItemId>(ItemEnum->GetValueByIndex(Index));
+        if (Id == EMWItemId::MachineGun)
+        {
+            TestNull(TEXT("The retired machine gun is not available at runtime"), UMWItemDefinitionData::FindById(Id));
+            continue;
+        }
         if (Id == EMWItemId::None || Id == EMWItemId::Booster)
         {
             continue;
@@ -56,11 +63,13 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     const auto* Booster = UMWItemDefinitionData::FindById(EMWItemId::Booster);
     const auto* Hammer = UMWItemDefinitionData::FindById(EMWItemId::Hammer);
     const auto* TeslaCoil = UMWItemDefinitionData::FindById(EMWItemId::TeslaCoil);
-    const auto* MachineGun = UMWItemDefinitionData::FindById(EMWItemId::MachineGun);
+    const auto* Growth = UMWItemDefinitionData::FindById(EMWItemId::GrowPotion);
+    const auto* Mine = UMWItemDefinitionData::FindById(EMWItemId::MineLayer);
     if (!TestNotNull(TEXT("Booster definition is available through the catalog"), Booster)
         || !TestNotNull(TEXT("Hammer definition is available through the catalog"), Hammer)
         || !TestNotNull(TEXT("Tesla coil definition is available through the catalog"), TeslaCoil)
-        || !TestNotNull(TEXT("Machine gun definition is available through the catalog"), MachineGun))
+        || !TestNotNull(TEXT("Growth definition is available through the catalog"), Growth)
+        || !TestNotNull(TEXT("Mine definition is available through the catalog"), Mine))
     {
         return false;
     }
@@ -149,7 +158,6 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
              Items->GetCurrentItemId() == EMWItemId::None && !Items->IsBoosterActive());
     TestEqual(TEXT("Normal speed limit is restored"), Movement->GetMaxSpeed(), NormalMaxSpeed);
 
-    Left->SetItemPool({EMWItemId::Hammer});
     MoveTo(FVector(1000, 0, 200));
     FMWGameplayProgress Progress = State->GetProgress();
     Progress.Phase = EMWRoomPhase::Racing;
@@ -178,8 +186,9 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     TestFalse(TEXT("Pressing again does not queue a second draw"), Items->RequestRandomItem());
     TestEqual(TEXT("An early draw does not give a guaranteed booster"), Items->GetCurrentItemId(), EMWItemId::None);
     AdvanceThroughDetach();
-    TestTrue(TEXT("The queued draw grants an item when the detach window ends"),
-             Items->GetCurrentItemId() != EMWItemId::None);
+    const auto* RandomItem = UMWItemDefinitionData::FindById(Items->GetCurrentItemId());
+    TestTrue(TEXT("The queued draw grants a gameplay item when the detach window ends"),
+             RandomItem && RandomItem->HasGameplayEffect());
     Items->ResetItemState();
 
     TestTrue(TEXT("The preview can be granted again after a reset"), Items->TryGrantItem(EMWItemId::TeslaCoil));
@@ -189,8 +198,15 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     AdvanceThroughDetach();
     TestEqual(TEXT("Resetting cancels any queued draw"), Items->GetCurrentItemId(), EMWItemId::None);
 
+    Left->SetItemPool({EMWItemId::TeslaCoil});
     MoveTo(Left->GetActorLocation());
-    TestEqual(TEXT("A configured pickup grants a hammer through the same slot"),
+    TestTrue(TEXT("A box with only presentation items stays available and grants nothing"),
+             Items->GetCurrentItemId() == EMWItemId::None && IsAvailable(Left));
+    MoveTo(FVector(1000, 0, 200));
+
+    Left->SetItemPool({EMWItemId::TeslaCoil, EMWItemId::Hammer});
+    MoveTo(Left->GetActorLocation());
+    TestEqual(TEXT("A box with mixed items only grants the implemented hammer"),
               Items->GetCurrentItemId(), EMWItemId::Hammer);
     TestFalse(TEXT("The hammer pickup is consumed"), IsAvailable(Left));
 
@@ -270,62 +286,95 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     World->GetTimerManager().Tick(Hammer->AreaHit.ImpactDelay + .01f);
     TestTrue(TEXT("An exhausted hammer cannot hit again"), Edge->GetVelocity().Equals(VelocityAfterFinalSwing));
 
-    const FMWItemBurstFireData& Burst = MachineGun->BurstFire;
-    const FVector BurstOrigin = AttackOrigin + FVector(0, 650, 0);
-    MoveTo(BurstOrigin);
-    AMWVehiclePawn* Front = SpawnTarget(FVector(400, 650, 0));
-    AMWVehiclePawn* Behind = SpawnTarget(FVector(750, 650, 0));
-    AMWVehiclePawn* Side = SpawnTarget(FVector(0, 1050, 0));
-    const auto TickBurst = [World](float Step)
+    const auto AdvanceTimers = [World](float Step)
     {
         ++GFrameCounter;
         World->Tick(LEVELTICK_TimeOnly, Step);
         World->GetTimerManager().Tick(Step);
     };
 
+    const FVector EffectsOrigin = AttackOrigin + FVector(0, 2000, 0);
+    MoveTo(EffectsOrigin);
     Items->ResetItemState();
-    TestTrue(TEXT("The machine gun can be granted through the shared slot"), Items->TryGrantItem(EMWItemId::MachineGun));
+    const FVector BaseExtent = CastChecked<UBoxComponent>(Vehicle->GetRootComponent())->GetScaledBoxExtent();
+    TestTrue(TEXT("Growth can be held"), Items->TryGrantItem(EMWItemId::GrowPotion));
     Items->RequestUseItem();
-    Items->RequestUseItem();
-    TestEqual(TEXT("Starting a burst consumes the item once"), Items->GetCurrentItemId(), EMWItemId::None);
-    TickBurst(.01f);
-    TestTrue(TEXT("The first burst shot hits immediately"),
-        Front->GetVelocity().Equals(FVector(Burst.KnockbackSpeed, 0, 0), 1.0));
-    for (int32 Shot = 1; Shot <= Burst.ShotCount; ++Shot)
+    TestEqual(TEXT("Using growth empties the slot"), Items->GetCurrentItemId(), EMWItemId::None);
+    const auto HullExtentNow = [Vehicle]()
     {
-        TickBurst(Burst.ShotInterval);
+        return CastChecked<UBoxComponent>(Vehicle->GetRootComponent())->GetScaledBoxExtent();
+    };
+    if (Growth->Growth.TransitionDuration > 0.f)
+    {
+        TestTrue(TEXT("The hull starts at its original size"), HullExtentNow().Equals(BaseExtent));
+        Movement->TickComponent(Growth->Growth.TransitionDuration * .5f, LEVELTICK_All, nullptr);
+        TestTrue(TEXT("Midway through growth the hull has reached an intermediate size"),
+            HullExtentNow().Equals(BaseExtent * FMath::Lerp(1.f, Growth->Growth.SizeMultiplier, .5f), .01));
+        Movement->TickComponent(Growth->Growth.TransitionDuration * .5f, LEVELTICK_All, nullptr);
     }
-    TestTrue(TEXT("Only the configured shots hit the front vehicle, with no input lock"),
-        Front->GetVelocity().Equals(FVector(Burst.ShotCount * Burst.KnockbackSpeed, 0, 0), 1.0)
-        && !Front->IsItemControlLocked());
-    TestTrue(TEXT("A vehicle behind the first hit receives no knockback"), Behind->GetVelocity().IsNearlyZero());
-    TestTrue(TEXT("A vehicle outside the firing line receives no knockback"), Side->GetVelocity().IsNearlyZero());
-
-    AActor* WallActor = World->SpawnActor<AActor>();
-    UBoxComponent* Wall = NewObject<UBoxComponent>(WallActor);
-    WallActor->SetRootComponent(Wall);
-    Wall->SetBoxExtent(FVector(20, 150, 140));
-    Wall->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-    Wall->SetCollisionObjectType(ECC_WorldStatic);
-    Wall->SetCollisionResponseToAllChannels(ECR_Block);
-    Wall->RegisterComponent();
-    WallActor->SetActorLocation(BurstOrigin + FVector(250, 0, 0));
+    TestTrue(TEXT("Growth scales the collision hull"), CastChecked<UBoxComponent>(Vehicle->GetRootComponent())
+        ->GetScaledBoxExtent().Equals(BaseExtent * Growth->Growth.SizeMultiplier));
+    const FVector BeforeHit = Vehicle->GetVelocity();
+    constexpr float TestKnockback = 900.f;
+    Vehicle->ApplyItemHit(FVector::ForwardVector, TestKnockback, 0.f, 0.f);
+    TestTrue(TEXT("The same hit pushes the heavier vehicle less"),
+        (Vehicle->GetVelocity() - BeforeHit).Equals(FVector(TestKnockback / Growth->Growth.MassMultiplier, 0, 0), 1.0));
+    AdvanceTimers(Growth->Growth.Duration + .01f);
+    if (Growth->Growth.TransitionDuration > 0.f)
+    {
+        TestTrue(TEXT("Ending growth starts shrinking from the current size"),
+            HullExtentNow().Equals(BaseExtent * Growth->Growth.SizeMultiplier));
+        Movement->TickComponent(Growth->Growth.TransitionDuration, LEVELTICK_All, nullptr);
+    }
+    TestTrue(TEXT("The hull goes back to its original size after growth expires"),
+        CastChecked<UBoxComponent>(Vehicle->GetRootComponent())->GetScaledBoxExtent().Equals(BaseExtent));
 
     Items->ResetItemState();
-    TestTrue(TEXT("A new machine gun can be granted after a reset"), Items->TryGrantItem(EMWItemId::MachineGun));
-    const FVector FrontVelocityBeforeWall = Front->GetVelocity();
+    MoveTo(EffectsOrigin);
+    TestTrue(TEXT("A mine can be held"), Items->TryGrantItem(EMWItemId::MineLayer));
     Items->RequestUseItem();
-    TickBurst(.01f);
-    TestTrue(TEXT("A wall in front of the target blocks the shot"), Front->GetVelocity().Equals(FrontVelocityBeforeWall));
+    TestEqual(TEXT("A mine stays in the slot if there is no surface"), Items->GetCurrentItemId(), EMWItemId::MineLayer);
 
-    Vehicle->SetActorRotation(FRotator(0, 90, 0));
-    TickBurst(Burst.ShotInterval);
-    TestTrue(TEXT("The next shot uses the current vehicle heading"),
-        Side->GetVelocity().Equals(FVector(0, Burst.KnockbackSpeed, 0), 1.0));
-    Items->ResetItemState();
-    const FVector SideVelocityBeforeReset = Side->GetVelocity();
-    TickBurst(Burst.ShotInterval);
-    TestTrue(TEXT("Resetting cancels the remaining shots"), Side->GetVelocity().Equals(SideVelocityBeforeReset));
+    AActor* FloorActor = World->SpawnActor<AActor>();
+    UBoxComponent* Floor = NewObject<UBoxComponent>(FloorActor);
+    FloorActor->SetRootComponent(Floor);
+    Floor->InitBoxExtent(FVector(1000.0, 1000.0, 10.0));
+    Floor->SetCollisionObjectType(ECC_WorldStatic);
+    Floor->SetCollisionResponseToAllChannels(ECR_Block);
+    Floor->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Floor->RegisterComponent();
+    FloorActor->SetActorLocation(EffectsOrigin - FVector(0.0, 0.0, 70.0));
+    auto* Opponent = SpawnTarget(FVector(0.0, 2600.0, 0.0));
+    const FVector OpponentStart = Opponent->GetActorLocation();
+    for (AMWVehiclePawn* Target : {Opponent, Vehicle})
+    {
+        MoveTo(EffectsOrigin);
+        if (Target == Vehicle)
+        {
+            Items->ResetItemState();
+            TestTrue(TEXT("A second mine can be held"), Items->TryGrantItem(EMWItemId::MineLayer));
+        }
+        Items->RequestUseItem();
+        TestEqual(TEXT("Valid placement consumes the mine"), Items->GetCurrentItemId(), EMWItemId::None);
+        AdvanceTimers(Mine->Mine.PlacementDelay + .01f);
+        TActorIterator<AMWPlacedMine> PlacedMine(World);
+        if (!TestTrue(TEXT("A mine is placed on the road"), static_cast<bool>(PlacedMine)))
+        {
+            break;
+        }
+        const TWeakObjectPtr<AMWPlacedMine> Placed(*PlacedMine);
+        const FVector MineLocation = Placed->GetActorLocation();
+
+        // 설치 차량을 먼저 떨어뜨려 놓고 활성화된 지뢰에 다시 접근시킨다.
+        MoveTo(EffectsOrigin + FVector(400.0, 0.0, 0.0));
+        AdvanceTimers(Mine->Mine.ArmingDelay + .01f);
+        const double BeforeHitZ = Target->GetVelocity().Z;
+        Target->SetActorLocation(MineLocation + FVector(0.0, 0.0, BaseExtent.Z + 5.0));
+        TestFalse(Target == Vehicle ? TEXT("The placer can detonate its own mine") : TEXT("An opponent can detonate the mine"),
+            Placed.IsValid());
+        TestTrue(TEXT("The triggering vehicle is pushed away"), Target->GetVelocity().Z > BeforeHitZ);
+        Opponent->SetActorLocation(OpponentStart);
+    }
 
     // 파괴 뒤 구독이 남는 회귀를 검사한다. 실제 화면 클릭이나 효과음 재생까지 보증하는 검사는 아니다.
     const FName StateChangedFunction(TEXT("HandleGameStateChanged"));

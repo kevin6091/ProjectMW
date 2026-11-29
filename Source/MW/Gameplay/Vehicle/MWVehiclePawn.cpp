@@ -604,7 +604,16 @@ bool AMWVehiclePawn::RespawnAtCheckpoint(const FVector& Location, const FRotator
 
 	// 텔레포트 성공 콜백에서만 이 요청을 체크포인트 복귀로 구분하고 호출이 끝나면 플래그를 복원한다.
 	TGuardValue<bool> RespawnGuard(bRespawningAtCheckpoint, true);
-	return TeleportTo(Location, Rotation);
+	// 복귀 지점은 기본 크기로 검사한다. 실패한 후보는 현재 크기와 질량을 바꾸지 않는다.
+	const float PreviousSize = BodySizeMultiplier;
+	const float PreviousMass = BodyMassMultiplier;
+	ApplyBodyMultipliers(1.f, 1.f);
+	if (TeleportTo(Location, Rotation))
+	{
+		return true;
+	}
+	ApplyBodyMultipliers(PreviousSize, PreviousMass);
+	return false;
 }
 
 void AMWVehiclePawn::TeleportSucceeded(bool bIsATest)

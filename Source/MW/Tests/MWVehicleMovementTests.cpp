@@ -307,6 +307,15 @@ bool FMWDriveCollisionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Lands on floor"), Scene.Movement->IsGrounded());
 	TestTrue(TEXT("Landing clears downward speed"), FMath::Abs(Scene.Movement->Velocity.Z) < 1);
 	TestTrue(TEXT("Landing retains clearance"), FMath::IsNearlyEqual(Scene.Vehicle->GetActorLocation().Z, 31.f, 0.5f));
+	const FVector BeforeGrowth = Scene.Vehicle->GetActorLocation();
+	UBoxComponent* GrowthBlocker = Scene.AddBox(FVector(220, 0, 100), FVector(20, 1000, 100));
+	TestFalse(TEXT("Growth rejects a blocking wall inside the enlarged hull"), Scene.Vehicle->SetBodyMultipliers(3.f, 3.f));
+	TestTrue(TEXT("Rejected growth leaves the vehicle in place"), Scene.Vehicle->GetActorLocation().Equals(BeforeGrowth));
+	GrowthBlocker->GetOwner()->Destroy();
+	TestTrue(TEXT("The vehicle grows on unobstructed ground"), Scene.Vehicle->SetBodyMultipliers(3.f, 3.f));
+	Scene.Step(0.1f);
+	TestTrue(TEXT("Growth keeps the vehicle grounded"), Scene.Movement->IsGrounded());
+	TestTrue(TEXT("The vehicle returns to normal size"), Scene.Vehicle->SetBodyMultipliers(1.f, 1.f));
 	Scene.Movement->Velocity = FVector(0, 0, 600);
 	Scene.Step(0.1f);
 	TestFalse(TEXT("Upward impulse releases ground"), Scene.Movement->IsGrounded());
@@ -536,6 +545,14 @@ bool FMWDriveVehicleContactTest::RunTest(const FString& Parameters)
 		Scene.Movement->Velocity.X, Other->Velocity.X));
 	TestTrue(TEXT("A rear impact pushes the target without launching it"), Other->Velocity.X > 100 && Other->Velocity.X < 300);
 	TestTrue(TEXT("Contact leaves vehicles separating"), Other->Velocity.X > Scene.Movement->Velocity.X);
+	const double DefaultTargetSpeed = Other->Velocity.X;
+	Scene.Reset();
+	OtherPawn->SetActorLocation(FVector(202, 0, 31));
+	Other->StopMovementImmediately();
+	TestTrue(TEXT("Target mass can change independently of the hull"), OtherPawn->SetBodyMultipliers(1.f, 3.f));
+	Scene.Movement->Velocity = FVector(900, 0, 0);
+	Scene.Step(1.f / 120.f, 1.f / 120.f);
+	TestTrue(TEXT("The same rear impact pushes a heavier target less"), Other->Velocity.X > 0 && Other->Velocity.X < DefaultTargetSpeed);
 	return true;
 }
 
@@ -590,10 +607,13 @@ bool FMWCheckpointVelocityTest::RunTest(const FString& Parameters)
 	AActor* Track = Scene.World->SpawnActor<AActor>();
 	const FVector Checkpoint = Target + FVector(0, 500, 0);
 	Tracks->ProcessRaceTrigger(*Scene.Vehicle, *Track, EMWTrackTrigger::Checkpoint, { FTransform(Checkpoint) });
+	const FVector OriginalScale = Scene.Vehicle->GetActorScale3D();
+	TestTrue(TEXT("Vehicle grows before the checkpoint respawn"), Scene.Vehicle->SetBodyMultipliers(3.f, 3.f));
 	TestTrue(TEXT("기록된 체크포인트 복귀"), Tracks->RespawnAtTrackCheckpoint(Scene.Vehicle));
 	TestTrue(TEXT("저장 위치로 복귀"), Scene.Vehicle->GetActorLocation().Equals(Checkpoint, 1.f));
 	TestTrue(TEXT("체크포인트의 진행 방향 적용"), Scene.Vehicle->GetActorForwardVector().Equals(FVector::RightVector));
 	TestTrue(TEXT("복귀 직후 정지"), Scene.Movement->Velocity.IsNearlyZero());
+	TestTrue(TEXT("Checkpoint respawn restores the original size"), Scene.Vehicle->GetActorScale3D().Equals(OriginalScale));
 	Scene.Input(1.f);
 	Scene.Step(.3f);
 	TestTrue(TEXT("복귀 후 새 방향으로 재출발"), Scene.Movement->Velocity.Y > 0.f);
@@ -1522,6 +1542,8 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		Sent.ItemSpinYawRate = bAllowed ? -400.f : 0.f;
 		// 높이 보정을 재실행할 때 서스펜션 속도가 누락되지 않는지 함께 검사한다.
 		Sent.SuspensionSpeed = -32.5f;
+		Sent.SizeMultiplier = bAllowed ? 3.f : 1.f;
+		Sent.MassMultiplier = bAllowed ? 2.5f : 1.f;
 		Sent.GroundNormal = FVector(0, 0.6, 0.8);
 		Sent.bGrounded = true;
 		Sent.ServerTimeSeconds = 17.25;
@@ -1534,6 +1556,8 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		Received.bFinishCollisionDisabled = bAllowed;
 		Received.ItemControlLockRemaining = 0.8f;
 		Received.ItemSpinYawRate = 200.f;
+		Received.SizeMultiplier = 2.f;
+		Received.MassMultiplier = 4.f;
 		FMemoryReader Reader(Bytes);
 		bool bRead = false;
 		Received.NetSerialize(Reader, nullptr, bRead);
@@ -1545,6 +1569,8 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("ACK survives serialization"), Received.LastProcessedMoveId, Sent.LastProcessedMoveId);
 		TestTrue(TEXT("Drive snapshots transmit and clear item hit state"),
 			Received.ItemControlLockRemaining == Sent.ItemControlLockRemaining && Received.ItemSpinYawRate == Sent.ItemSpinYawRate);
+		TestTrue(TEXT("Drive snapshots transmit both body multipliers and clear them on reset"),
+			Received.SizeMultiplier == Sent.SizeMultiplier && Received.MassMultiplier == Sent.MassMultiplier);
 		TestTrue(TEXT("Pose and motion survive serialization"), Received.Location.Equals(Sent.Location, 0.1)
 			&& Received.Velocity.Equals(Sent.Velocity, 0.1) && Received.ImpactYawRate == Sent.ImpactYawRate
 			&& Received.SuspensionSpeed == Sent.SuspensionSpeed
