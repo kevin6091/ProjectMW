@@ -309,7 +309,7 @@ public:
         const FVector2D PixelToOverlay = Geometry.GetLocalSize() / FVector2D(ViewportWidth, ViewportHeight);
         if (const auto* Recovering = GetRecoveringVehicle())
         {
-            DrawRecoverySlots(*PC, *Recovering, Geometry, PixelToOverlay, DrawElements, TopLayer + 1);
+            DrawRecoverySlot(*PC, *Recovering, Geometry, PixelToOverlay, DrawElements, TopLayer + 1);
         }
         const auto FontMeasure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
         const double NameScale = FMath::Min(Geometry.GetLocalSize().X / 1920.0, Geometry.GetLocalSize().Y / 1080.0);
@@ -372,7 +372,7 @@ private:
         if (!Vehicle)
         {
             RecoveryVehicle.Reset();
-            RecoverySlots.Reset();
+            RecoverySlot.Reset();
             RecoveryPulse = 0.f;
             return;
         }
@@ -384,7 +384,7 @@ private:
             RecoveryStarted = CurrentTime;
             RecoveryInitialRemaining = Remaining;
             if (RecoveryMarker.IsValid()) RecoveryMarker->SetBrushColor(GetPlayerTint(Vehicle->GetPlayerState()));
-            CacheRecoverySlots(*Vehicle);
+            CacheRecoverySlot(*Vehicle);
         }
 
         const float FlashElapsed = static_cast<float>(CurrentTime - RecoveryStarted) - RecoveryLayout.FlashDelaySeconds;
@@ -407,41 +407,22 @@ private:
         }
     }
 
-    void CacheRecoverySlots(const AMWVehiclePawn& Vehicle)
+    void CacheRecoverySlot(const AMWVehiclePawn& Vehicle)
     {
-        RecoverySlots.Reset();
+        RecoverySlot.Reset();
         const auto* Box = Cast<UBoxComponent>(Vehicle.GetRootComponent());
         if (!Box) return;
         RecoveryExtent = Box->GetScaledBoxExtent();
         const FVector Up = Box->GetUpVector();
         const FVector Base = Box->GetComponentLocation() - Up * RecoveryExtent.Z;
-        const FQuat Rotation = Box->GetComponentQuat();
-        RecoverySlots.Emplace(Rotation, Base);
-
-        // 보조 슬롯은 복귀 시점에 지지면을 확인한 곳에만 그리는 화면용 가이드다.
-        FCollisionQueryParams Params(SCENE_QUERY_STAT(MWRecoverySlotSupport), true, &Vehicle);
-        const FVector Lateral = Box->GetRightVector() * RecoveryExtent.Y * 2.f * RecoveryLayout.SlotSpacingInVehicleWidths;
-        const FVector Advance = Box->GetForwardVector() * RecoveryExtent.X * 2.f;
-        const FVector Probe = Up * RecoveryExtent.Z;
-        for (const float Side : {-1.f, 1.f})
-        {
-            for (const FVector& Row : {FVector::ZeroVector, Advance})
-            {
-                const FVector Center = Base + Row + Lateral * Side;
-                FHitResult Surface;
-                if (Vehicle.GetWorld()->LineTraceSingleByChannel(Surface, Center + Probe, Center - Probe, ECC_Visibility, Params)
-                    && FVector::DotProduct(Surface.ImpactNormal, Up) > .5f)
-                {
-                    RecoverySlots.Emplace(Rotation, Surface.ImpactPoint);
-                }
-            }
-        }
-        UE_LOG(LogMWInGameUI, Verbose, TEXT("World=%s RecoveryGuides=%d"), *Vehicle.GetWorld()->GetName(), RecoverySlots.Num());
+        // 실제 복귀 차량의 위치에만 가이드를 남긴다. 주변 노면을 추정해 빈 슬롯을 만들지 않는다.
+        RecoverySlot.Emplace(Box->GetComponentQuat(), Base);
     }
 
-    void DrawRecoverySlots(const APlayerController& PC, const AMWVehiclePawn& Vehicle, const FGeometry& Geometry,
+    void DrawRecoverySlot(const APlayerController& PC, const AMWVehiclePawn& Vehicle, const FGeometry& Geometry,
         const FVector2D& PixelToOverlay, FSlateWindowElementList& DrawElements, int32 Layer) const
     {
+        if (!RecoverySlot.IsSet()) return;
         const float Remaining = Vehicle.GetCheckpointRecoveryRemaining();
         const float Scale = Geometry.GetLocalSize().Y / MWGameplayUI::DesignHeight;
         const float Thickness = FMath::Max(1.f, RecoveryLayout.SlotThickness * Scale);
@@ -449,49 +430,39 @@ private:
             ? 1.f - FMath::Clamp(Remaining / RecoveryLayout.SlotBreakSeconds, 0.f, 1.f) : 0.f;
         const FVector Corners[] = {{-RecoveryExtent.X, -RecoveryExtent.Y, 0}, {RecoveryExtent.X, -RecoveryExtent.Y, 0},
             {RecoveryExtent.X, RecoveryExtent.Y, 0}, {-RecoveryExtent.X, RecoveryExtent.Y, 0}};
-        for (int32 Index = 0; Index < RecoverySlots.Num(); ++Index)
+        TArray<FVector2f> Line;
+        Line.Reserve(UE_ARRAY_COUNT(Corners));
+        FVector2f Center = FVector2f::ZeroVector;
+        for (const FVector& Corner : Corners)
         {
-            const FTransform& Slot = RecoverySlots[Index];
-            TArray<FVector2f> Line;
-            Line.Reserve(UE_ARRAY_COUNT(Corners) + 1);
-            FVector2f Center = FVector2f::ZeroVector;
-            for (const FVector& Corner : Corners)
-            {
-                FVector2D Pixel;
-                if (!PC.ProjectWorldLocationToScreen(Slot.TransformPositionNoScale(Corner), Pixel)) break;
-                const FVector2f Point(Pixel * PixelToOverlay);
-                Line.Add(Point);
-                Center += Point;
-            }
-            if (Line.Num() != UE_ARRAY_COUNT(Corners)) continue;
-            Center /= UE_ARRAY_COUNT(Corners);
-            const FVector2f First = Line[0];
-            Line.Add(First);
-            if (Index == 0)
-            {
-                DrawRecoveryRing(PC, Center, Remaining, Scale, Thickness, Geometry, DrawElements, Layer);
-            }
+            FVector2D Pixel;
+            if (!PC.ProjectWorldLocationToScreen(RecoverySlot->TransformPositionNoScale(Corner), Pixel)) return;
+            const FVector2f Point(Pixel * PixelToOverlay);
+            Line.Add(Point);
+            Center += Point;
+        }
+        Center /= UE_ARRAY_COUNT(Corners);
+        DrawRecoveryRing(PC, Center, Remaining, Scale, Thickness, Geometry, DrawElements, Layer);
 
-            FLinearColor Tint = RecoveryLayout.SlotColor;
-            Tint.A *= (Index == 0 ? 1.f : .64f) * (1.f - BreakAlpha);
-            if (BreakAlpha <= 0.f)
-            {
-                FSlateDrawElement::MakeLines(DrawElements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Line),
-                    ESlateDrawEffect::None, Tint, true, Thickness);
-                continue;
-            }
+        FLinearColor Tint = RecoveryLayout.SlotColor;
+        Tint.A *= 1.f - BreakAlpha;
+        if (BreakAlpha <= 0.f)
+        {
+            FSlateDrawElement::MakeLines(DrawElements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Line),
+                ESlateDrawEffect::None, Tint, true, Thickness);
+            return;
+        }
 
-            // 복귀 직전에 각 슬롯의 변이 바깥 방향으로 흩어진다.
-            for (int32 Edge = 0; Edge < UE_ARRAY_COUNT(Corners); ++Edge)
-            {
-                const FVector2f Midpoint = (Line[Edge] + Line[Edge + 1]) * .5f;
-                const FVector2f Offset = (Midpoint - Center).GetSafeNormal()
-                    * (BreakAlpha * RecoveryLayout.SlotBreakDistance * Scale);
-                TArray<FVector2f> Fragment{FMath::Lerp(Line[Edge], Midpoint, BreakAlpha) + Offset,
-                    FMath::Lerp(Line[Edge + 1], Midpoint, BreakAlpha) + Offset};
-                FSlateDrawElement::MakeLines(DrawElements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Fragment),
-                    ESlateDrawEffect::None, Tint, true, Thickness);
-            }
+        // 열린 가이드의 세 변만 복귀 직전에 바깥으로 흩어진다.
+        for (int32 Edge = 0; Edge + 1 < Line.Num(); ++Edge)
+        {
+            const FVector2f Midpoint = (Line[Edge] + Line[Edge + 1]) * .5f;
+            const FVector2f Offset = (Midpoint - Center).GetSafeNormal()
+                * (BreakAlpha * RecoveryLayout.SlotBreakDistance * Scale);
+            TArray<FVector2f> Fragment{FMath::Lerp(Line[Edge], Midpoint, BreakAlpha) + Offset,
+                FMath::Lerp(Line[Edge + 1], Midpoint, BreakAlpha) + Offset};
+            FSlateDrawElement::MakeLines(DrawElements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Fragment),
+                ESlateDrawEffect::None, Tint, true, Thickness);
         }
     }
 
@@ -749,7 +720,7 @@ private:
     FSlateColorBrush RecoverySweepBrush{FLinearColor::White};
     FLinearColor RecoverySweepTint = FLinearColor::Transparent;
     TWeakObjectPtr<const AMWVehiclePawn> RecoveryVehicle;
-    TArray<FTransform, TInlineAllocator<5>> RecoverySlots;
+    TOptional<FTransform> RecoverySlot;
     FVector RecoveryExtent = FVector::ZeroVector;
     double RecoveryStarted = 0.0;
     float RecoveryInitialRemaining = 0.f;

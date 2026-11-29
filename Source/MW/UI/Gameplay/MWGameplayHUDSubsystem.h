@@ -92,10 +92,6 @@ struct FMWCheckpointRecoveryLayout
 
     UPROPERTY(EditAnywhere, meta = (ClampMin = "1"))
     float SlotThickness = 3.f;
-
-    // 양옆 가이드의 간격을 차량 폭 단위로 지정한다.
-    UPROPERTY(EditAnywhere, meta = (ClampMin = "1"))
-    float SlotSpacingInVehicleWidths = 1.3f;
 };
 
 // 월드 시작 때 한 번 결정하는 개발 맵 전용 표시 옵션이다.
