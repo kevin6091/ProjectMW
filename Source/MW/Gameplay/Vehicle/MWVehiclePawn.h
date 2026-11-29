@@ -117,6 +117,16 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MW|Visual|Skid Marks")
     TArray<FMWVehicleVirtualSkidWheel> VirtualSkidWheels;
 
+    // 차종의 바퀴가 클수록 같은 비율로 자국 너비가 커진다.
+    UPROPERTY(EditDefaultsOnly, Category = "MW|Visual|Skid Marks", meta = (ClampMin = "0", ClampMax = "1"))
+    float SkidMarkWidthPerRadius = 0.36f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "MW|Visual|Skid Marks", meta = (ClampMin = "0.01", Units = "s"))
+    float SkidMarkLifetime = 0.55f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "MW|Visual|Skid Marks", meta = (ClampMin = "0", ClampMax = "1"))
+    float SkidMarkOpacity = 0.48f;
+
     // 시각 조향 응답의 단위는 1/초다. 12는 약 0.25초에 95% 도달하며 0이면 보간하지 않는다.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MW|Visual|Wheels", meta = (ClampMin = "0", UIMax = "30"))
     float WheelSteeringInterpSpeed = 12.f;

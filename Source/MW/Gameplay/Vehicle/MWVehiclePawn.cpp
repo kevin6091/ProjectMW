@@ -335,6 +335,7 @@ void AMWVehiclePawn::UpdateSkidMarks(bool bResetTrail, double ActorScale)
     if (!SkidMarks)
     {
         SkidMarks = NewObject<UMWVehicleSkidMarkComponent>(this, TEXT("SkidMarks"), RF_Transient);
+        SkidMarks->Configure(SkidMarkWidthPerRadius, SkidMarkLifetime, SkidMarkOpacity);
         SkidMarks->RegisterComponent();
     }
     if (bResetTrail)
