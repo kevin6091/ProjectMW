@@ -5,6 +5,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/BlueprintGeneratedClass.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
 #include "Engine/SkeletalMesh.h"
@@ -13,6 +15,7 @@
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
+#include "SceneView.h"
 
 namespace
 {
@@ -187,10 +190,12 @@ bool AMWWinnerVehicleShowcase::Present(const FMWWinnerVehicleShot& Shot, float A
 {
     const APlayerController* Controller = Viewer.Get();
     if (!Controller || !Controller->PlayerCameraManager) return false;
-    int32 Width = 0;
-    int32 Height = 0;
-    Controller->GetViewportSize(Width, Height);
-    if (Width <= 0 || Height <= 0) return false;
+    const ULocalPlayer* Player = Controller->GetLocalPlayer();
+    FSceneViewProjectionData Projection;
+    if (!Player || !Player->ViewportClient || !Player->ViewportClient->Viewport
+        || !Player->GetProjectionData(Player->ViewportClient->Viewport, Projection)) return false;
+    const FIntRect Rect = Projection.GetConstrainedViewRect();
+    if (Rect.IsEmpty()) return false;
 
     const int32 NextIndex = Shot.Keys.IndexOfByPredicate([Alpha](const FMWWinnerVehicleKey& Key) { return Key.Time >= Alpha; });
     const int32 End = FMath::Clamp(NextIndex == INDEX_NONE ? Shot.Keys.Num() - 1 : NextIndex, 1, Shot.Keys.Num() - 1);
@@ -198,18 +203,20 @@ bool AMWWinnerVehicleShowcase::Present(const FMWWinnerVehicleShot& Shot, float A
     const FMWWinnerVehicleKey& To = Shot.Keys[End];
     const float Amount = FMath::SmoothStep(From.Time, To.Time, Alpha);
     const FVector2D Anchor = FMath::Lerp(From.ScreenAnchor, To.ScreenAnchor, Amount);
+    // 시상차는 레터박스를 제외한 카메라 영상에 정렬한다. 창 전체 픽셀은 여기서 기준점이 아니다.
+    const FVector2D Position(Rect.Min.X + Anchor.X * Rect.Width(), Rect.Min.Y + Anchor.Y * Rect.Height());
     FVector RayOrigin, RayDirection;
-    if (!Controller->DeprojectScreenPositionToWorld(Anchor.X * Width, Anchor.Y * Height, RayOrigin, RayDirection)) return false;
+    FSceneView::DeprojectScreenToWorld(Position, Rect, Projection.ComputeViewProjectionMatrix().InverseFast(), RayOrigin, RayDirection);
 
     const auto& View = Controller->PlayerCameraManager->GetCameraCacheView();
     const FQuat Rotation = View.Rotation.Quaternion() * FQuat::Slerp(From.ViewRotation.Quaternion(), To.ViewRotation.Quaternion(), Amount);
     const double ProjectedWidth = FMath::Lerp(From.WidthFraction, To.WidthFraction, Amount);
-    const double HalfFovTangent = FMath::Tan(FMath::DegreesToRadians(View.FOV * .5));
+    const double ProjectionScale = Projection.ProjectionMatrix.M[0][0];
     const double Facing = FVector::DotProduct(RayDirection, View.Rotation.Vector());
-    if (HalfFovTangent <= UE_SMALL_NUMBER || Facing <= UE_SMALL_NUMBER) return false;
+    if (ProjectionScale <= UE_SMALL_NUMBER || Facing <= UE_SMALL_NUMBER) return false;
     // 외형의 원래 크기를 유지하고 카메라까지의 거리를 바꿔 화면에서 다가오게 한다.
-    const double Distance = ModelBounds.GetExtent().Size() / (HalfFovTangent * ProjectedWidth * Facing);
-    const FVector Center = View.Location + RayDirection * Distance;
+    const double Distance = ModelBounds.GetExtent().Size() * ProjectionScale / (ProjectedWidth * Facing);
+    const FVector Center = Projection.ViewOrigin + RayDirection * Distance;
     SetActorLocationAndRotation(Center - Rotation.RotateVector(ModelBounds.GetCenter()), Rotation);
     SetActorHiddenInGame(false);
     UpdateTrail(Shot, Alpha);

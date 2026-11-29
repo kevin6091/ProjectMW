@@ -35,6 +35,28 @@ enum class EMWMatchResultsScreen : uint8
     AwaitingFinalResults
 };
 
+USTRUCT(BlueprintType)
+struct FMWPodiumMedalMotion
+{
+    GENERATED_BODY()
+
+    // 메달 중심의 출발점이다. 화면 밖에서 들어오는 경우 0~1 범위를 벗어날 수 있다.
+    UPROPERTY(EditAnywhere)
+    FVector2D StartAnchor = FVector2D::ZeroVector;
+
+    UPROPERTY(EditAnywhere, meta = (ClampMin = "0", Units = "s"))
+    float Delay = 0.f;
+
+    UPROPERTY(EditAnywhere, meta = (ClampMin = "0", Units = "s"))
+    float Duration = 0.f;
+
+    UPROPERTY(EditAnywhere, meta = (ClampMin = "1"))
+    float StartScale = 1.f;
+
+    UPROPERTY(EditAnywhere, meta = (ClampMin = "1"))
+    float EaseOutExponent = 1.f;
+};
+
 // 집계 열과 순위 카드는 동일한 참가자 데이터를 각 WBP의 바인딩으로 표시한다.
 UCLASS(Abstract)
 class MW_API UMWMatchResultRowWidget : public UUserWidget
@@ -47,7 +69,8 @@ public:
     void ShowRank(int32 Rank);
     void SetVehiclePortraitSuppressed(bool bSuppressed);
     void SetPodiumEntry(float MedalAlpha, float PlateAlpha, float NameAlpha, float PortraitAlpha,
-        const FVector2D& PlateStart, FVector2D MedalStart, const FGeometry* ViewGeometry = nullptr);
+        const FVector2D& PlateStart, FVector2D MedalStart, const FGeometry* ViewGeometry = nullptr,
+        const FMWPodiumMedalMotion* MedalMotion = nullptr);
 
 private:
     UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UBorder> MemberAccent;
@@ -96,6 +119,7 @@ private:
     float InitialNameScale = 1.f;
 
     TOptional<int32> ShownScore;
+    TOptional<FVector2D> MedalRestScale;
     int32 ShownScaleScore = 0;
     bool bVehiclePortraitSuppressed = false;
 };
@@ -125,6 +149,9 @@ class MW_API UMWMatchResultsWidget : public UUserWidget
     GENERATED_BODY()
 
 public:
+    DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnFinalCameraSet, APlayerController&, ACameraActor&, const FVector&);
+    static FOnFinalCameraSet OnFinalCameraSet;
+
     bool Present(const AMWGameplayGameState& State, bool bPlayTally);
     bool HasPresentedRoundTally() const { return Screen == EMWMatchResultsScreen::RoundPositions; }
     bool RestoreInput(APlayerController& Controller);
@@ -264,6 +291,10 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "MW|Winner", meta = (Units = "s", ClampMin = "0"))
     float PodiumMedalEntrySeconds = 0.f;
 
+    // 1위부터 각 메달의 궤적을 편집한다. 항목이 없는 순위는 기존 진입을 사용한다.
+    UPROPERTY(EditDefaultsOnly, Category = "MW|Winner")
+    TArray<FMWPodiumMedalMotion> PodiumMedalMotions;
+
     UPROPERTY(EditDefaultsOnly, Category = "MW|Winner")
     FVector2D CardEntryOffset = FVector2D::ZeroVector;
 
@@ -276,6 +307,10 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "MW|Winner", meta = (ClampMin = "0", ClampMax = "0.95"))
     float PlateEntryFraction = 0.f;
+
+    // 순위별 이름판 시작 비율이다. 설정하지 않은 순위는 공통 비율을 사용한다.
+    UPROPERTY(EditDefaultsOnly, Category = "MW|Winner", meta = (ClampMin = "0", ClampMax = "0.95"))
+    TArray<float> PodiumPlateEntryFractions;
 
     UPROPERTY(EditDefaultsOnly, Category = "MW|Winner", meta = (ClampMin = "0", ClampMax = "0.95"))
     float PortraitEntryFraction = 0.35f;

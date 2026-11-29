@@ -36,6 +36,8 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogMWMatchResults, Log, All);
 
+UMWMatchResultsWidget::FOnFinalCameraSet UMWMatchResultsWidget::OnFinalCameraSet;
+
 #define LOCTEXT_NAMESPACE "MWMatchResults"
 
 void UMWMatchResultRowWidget::SetResult(const FMWPlayerRoundState& Result, const FText& PlayerName, int32 Rank, UTexture2D* Portrait)
@@ -118,12 +120,41 @@ void UMWMatchResultRowWidget::ShowRank(int32 Rank)
 }
 
 void UMWMatchResultRowWidget::SetPodiumEntry(float MedalAlpha, float PlateAlpha, float NameAlpha, float PortraitAlpha,
-    const FVector2D& PlateStart, FVector2D MedalStart, const FGeometry* ViewGeometry)
+    const FVector2D& PlateStart, FVector2D MedalStart, const FGeometry* ViewGeometry,
+    const FMWPodiumMedalMotion* MedalMotion)
 {
     // 새 WBP는 메달과 판을 같은 부모의 별도 슬롯에 둔다. 기존 카드는 전체 단위로 진입한다.
     if (PodiumMedal && CardBackground)
     {
-        if (ViewGeometry)
+        if (MedalRestScale.IsSet() && !MedalMotion)
+        {
+            PodiumMedal->SetRenderScale(MedalRestScale.GetValue());
+        }
+        float MedalOpacity = MedalAlpha;
+        if (ViewGeometry && MedalMotion && PodiumMedal->GetParent())
+        {
+            const FGeometry& MedalGeometry = PodiumMedal->GetCachedGeometry();
+            const FGeometry& ParentGeometry = PodiumMedal->GetParent()->GetCachedGeometry();
+            const auto& ParentLayout = ParentGeometry.GetAccumulatedLayoutTransform();
+            const float LayoutScale = MedalGeometry.GetAccumulatedLayoutTransform().GetScale();
+            if (LayoutScale > UE_SMALL_NUMBER && ParentLayout.GetScale() > UE_SMALL_NUMBER
+                && MedalGeometry.GetLocalSize().GetMin() > UE_SMALL_NUMBER && ViewGeometry->GetLocalSize().GetMin() > UE_SMALL_NUMBER)
+            {
+                if (!MedalRestScale.IsSet()) MedalRestScale = PodiumMedal->GetRenderTransform().Scale;
+                // 레이아웃 중심은 이전 프레임의 메달 확대·이동에 영향받지 않는다. 부모 회전은 좌표 변환에 포함한다.
+                const FVector2D Center = TransformPoint(Inverse(ParentLayout), MedalGeometry.GetLayoutBoundingRect().GetCenter());
+                const FVector2D Start = ParentGeometry.AbsoluteToLocal(
+                    ViewGeometry->LocalToAbsolute(ViewGeometry->GetLocalSize() * MedalMotion->StartAnchor));
+                MedalStart = (Start - Center) * (ParentLayout.GetScale() / LayoutScale);
+                PodiumMedal->SetRenderScale(MedalRestScale.GetValue() * FMath::Lerp(MedalMotion->StartScale, 1.f, MedalAlpha));
+                MedalOpacity = MedalAlpha > 0.f ? 1.f : 0.f;
+            }
+            else
+            {
+                MedalOpacity = 0.f;
+            }
+        }
+        else if (ViewGeometry)
         {
             const FGeometry& MedalGeometry = PodiumMedal->GetCachedGeometry();
             const float LayoutScale = MedalGeometry.GetAccumulatedLayoutTransform().GetScale();
@@ -141,10 +172,10 @@ void UMWMatchResultRowWidget::SetPodiumEntry(float MedalAlpha, float PlateAlpha,
             else
             {
                 // 첫 레이아웃 전 임시 오프셋이 보이면 다음 프레임에 메달이 왼쪽으로 튄다.
-                MedalAlpha = 0.f;
+                MedalOpacity = 0.f;
             }
         }
-        PodiumMedal->SetRenderOpacity(MedalAlpha);
+        PodiumMedal->SetRenderOpacity(MedalOpacity);
         PodiumMedal->SetRenderTranslation(MedalStart * (1.f - MedalAlpha));
         CardBackground->SetRenderOpacity(PlateAlpha);
         CardBackground->SetRenderTranslation(PlateStart * (1.f - PlateAlpha));
@@ -386,35 +417,40 @@ bool UMWMatchResultsWidget::BeginFinishShot(const AMWGameplayGameState& State)
     PodiumCameraTravelScale = FVector::ZeroVector;
     if ((!AlternateCameraOffsets.IsEmpty() || bHasMotion) && !LookAt.ContainsNaN() && !CameraLocation.ContainsNaN())
     {
-        // 가시성 충돌이 없는 트랙 장식도 시야를 가릴 수 있어 렌더 메시 경계까지 검사한다.
-        TArray<FBox> TrackBounds;
-        TArray<FBox> FinishApproachBounds;
+        struct FTrackOccluder
+        {
+            UStaticMeshComponent* Mesh;
+            FBox LocalBounds;
+        };
+        TArray<FTrackOccluder> Occluders;
         for (const FMWPlacedTrack& Piece : Course.PlacedTracks)
         {
             if (Piece.PieceId == Finish.PieceId || !IsValid(Piece.Actor.Get())) continue;
-            auto& Bounds = bHasMotion && Piece.PieceId == Finish.ConnectedTo.PieceId
-                ? FinishApproachBounds : TrackBounds;
             TInlineComponentArray<UStaticMeshComponent*> Meshes(Piece.Actor.Get(), true);
-            for (const UStaticMeshComponent* Mesh : Meshes)
+            for (UStaticMeshComponent* Mesh : Meshes)
             {
-                if (Mesh->IsVisible() && Mesh->GetStaticMesh()) Bounds.Add(Mesh->Bounds.GetBox());
+                if (!Mesh->IsVisible() || !Mesh->GetStaticMesh()) continue;
+                FVector Min, Max;
+                Mesh->GetLocalBounds(Min, Max);
+                Occluders.Add({Mesh, FBox(Min, Max)});
             }
         }
         FCollisionQueryParams Query(SCENE_QUERY_STAT(MWFinishShotVisibility), true);
         if (IsValid(Finish.Actor.Get())) Query.AddIgnoredActor(Finish.Actor.Get());
         const auto IsObstructed = [&](const FVector& Location, const FVector& Aim)
         {
-            const auto BlocksSight = [&](const FBox& Bounds)
-            {
-                return FMath::LineBoxIntersection(Bounds, Location, Aim, Aim - Location);
-            };
             return FVector::DistSquared(Location, Aim) <= UE_KINDA_SMALL_NUMBER
                 || GetWorld()->LineTraceTestByChannel(Location, Aim, ECC_Visibility, Query)
-                || TrackBounds.ContainsByPredicate(BlocksSight)
-                || FinishApproachBounds.ContainsByPredicate([&](const FBox& Bounds)
+                || Occluders.ContainsByPredicate([&](const FTrackOccluder& Occluder)
                 {
-                    // 결승에 연결된 도로의 상자가 주시점까지 감싸는 경우다. 실제 가림은 위의 충돌 검사로 확인한다.
-                    return Bounds.IsInsideOrOn(Location) || (!Bounds.IsInsideOrOn(Aim) && BlocksSight(Bounds));
+                    const FTransform& Transform = Occluder.Mesh->GetComponentTransform();
+                    const FVector Start = Transform.InverseTransformPosition(Location);
+                    const FVector End = Transform.InverseTransformPosition(Aim);
+                    if (!FMath::LineBoxIntersection(Occluder.LocalBounds, Start, End, End - Start)) return false;
+                    // U자 트랙의 빈 공간을 통과하는 선도 경계 상자에는 닿을 수 있다.
+                    // 월드 Visibility를 끈 부품은 컴포넌트의 실제 복합 충돌로 확인한다.
+                    FHitResult Hit;
+                    return Occluder.Mesh->LineTraceComponent(Hit, Location, Aim, Query);
                 });
         };
         const auto& Keys = PodiumCameraKeys;
@@ -506,6 +542,8 @@ bool UMWMatchResultsWidget::BeginFinishShot(const AMWGameplayGameState& State)
         }
         if (ViewIndex == INDEX_NONE && bCanAnimate)
         {
+            UE_LOG(LogMWMatchResults, Log, TEXT("World=%s FinishShot blocked Piece=%d Epoch=%d"),
+                *GetWorld()->GetOutermost()->GetName(), Finish.PieceId, Progress.ResultsEpoch);
             return false;
         }
     }
@@ -534,6 +572,10 @@ bool UMWMatchResultsWidget::BeginFinishShot(const AMWGameplayGameState& State)
     const float Blend = !bHasMotion && FMath::IsFinite(CameraBlendSeconds)
         ? FMath::Clamp(CameraBlendSeconds, 0.f, ShotSeconds) : 0.f;
     Controller->SetViewTargetWithBlend(FinishCamera, Blend, VTBlend_EaseInOut, 0.f, true);
+    if (bFinalResults)
+    {
+        OnFinalCameraSet.Broadcast(*Controller, *FinishCamera, LookAt);
+    }
 
     UE_LOG(LogMWMatchResults, Log, TEXT("World=%s Screen=FinishShot Piece=%d Epoch=%d View=%d Camera=%s TravelScale=%.2f SideScale=%.2f"),
         *GetWorld()->GetOutermost()->GetName(), Finish.PieceId, Progress.ResultsEpoch, ViewIndex,
@@ -887,7 +929,7 @@ void UMWMatchResultsWidget::BeginPodiumApproach()
     }
 
     TallyPanel->SetVisibility(ESlateVisibility::Collapsed);
-    if (PodiumPanel && PodiumMedalEntrySeconds > 0.f && !PodiumMedalDelaySeconds.IsEmpty())
+    if (PodiumPanel && (!PodiumMedalMotions.IsEmpty() || (PodiumMedalEntrySeconds > 0.f && !PodiumMedalDelaySeconds.IsEmpty())))
     {
         // 첫 메달이 제 좌표에서 들어오도록 결승 접근 중 투명하게 배치만 준비한다.
         PodiumPanel->SetRenderOpacity(0.f);
@@ -939,18 +981,28 @@ void UMWMatchResultsWidget::UpdatePodium(float DeltaTime)
             return FMath::SmoothStep(CardSeconds * FMath::Clamp(Fraction, 0.f, .95f), CardSeconds, Elapsed);
         };
         float MedalAlpha = EntryAlpha(0.f);
-        if (PodiumMedalDelaySeconds.IsValidIndex(Index) && FMath::IsFinite(PodiumMedalEntrySeconds))
+        const FMWPodiumMedalMotion* MedalMotion = PodiumMedalMotions.IsValidIndex(Index) ? &PodiumMedalMotions[Index] : nullptr;
+        if (MedalMotion && (MedalMotion->StartAnchor.ContainsNaN() || !FMath::IsFinite(MedalMotion->Delay)
+            || MedalMotion->Delay < 0.f || !FMath::IsFinite(MedalMotion->Duration)
+            || MedalMotion->Duration <= UE_SMALL_NUMBER || !FMath::IsFinite(MedalMotion->StartScale)
+            || MedalMotion->StartScale < 1.f || !FMath::IsFinite(MedalMotion->EaseOutExponent) || MedalMotion->EaseOutExponent < 1.f))
         {
-            const float Delay = PodiumMedalDelaySeconds[Index];
-            const float Duration = FMath::Min(PodiumMedalEntrySeconds, TotalSeconds - Delay);
+            MedalMotion = nullptr;
+        }
+        if (MedalMotion || (PodiumMedalDelaySeconds.IsValidIndex(Index) && FMath::IsFinite(PodiumMedalEntrySeconds)))
+        {
+            const float Delay = MedalMotion ? MedalMotion->Delay : PodiumMedalDelaySeconds[Index];
+            const float Duration = FMath::Min(MedalMotion ? MedalMotion->Duration : PodiumMedalEntrySeconds, TotalSeconds - Delay);
             if (FMath::IsFinite(Delay) && Delay >= 0.f && Duration > UE_SMALL_NUMBER)
             {
                 // 메달은 먼저 들어오고 끝에서 감속한다. 판과 이름은 기존 순위별 시간으로 재생한다.
                 const float Progress = FMath::Clamp((RevealElapsed - Delay) / Duration, 0.f, 1.f);
-                MedalAlpha = 1.f - FMath::Cube(1.f - Progress);
+                MedalAlpha = 1.f - (MedalMotion ? FMath::Pow(1.f - Progress, MedalMotion->EaseOutExponent) : FMath::Cube(1.f - Progress));
             }
         }
-        const float PlateAlpha = EntryAlpha(PlateEntryFraction);
+        const float PlateFraction = PodiumPlateEntryFractions.IsValidIndex(Index) && FMath::IsFinite(PodiumPlateEntryFractions[Index])
+            ? PodiumPlateEntryFractions[Index] : PlateEntryFraction;
+        const float PlateAlpha = EntryAlpha(PlateFraction);
         FVector2D EntryStart = CardEntryOffset;
         FVector2D MedalStart = CardEntryOffset;
         const FGeometry& CardGeometry = Card->GetCachedGeometry();
@@ -963,10 +1015,11 @@ void UMWMatchResultsWidget::UpdatePodium(float DeltaTime)
             EntryStart.X = FMath::Min(EntryStart.X, ViewLeft.X - CardGeometry.GetLocalSize().X);
             const FVector2D ViewBottom = CardGeometry.AbsoluteToLocal(ViewGeometry.LocalToAbsolute(
                 FVector2D(0.f, ViewGeometry.GetLocalSize().Y)));
-            MedalStart = FVector2D(EntryStart.X, (ViewBottom.Y - ViewLeft.Y) * MedalEntryHeightFractions[Index]);
+            const float HeightFraction = Index < 3 ? MedalEntryHeightFractions[Index] : 0.f;
+            MedalStart = FVector2D(EntryStart.X, (ViewBottom.Y - ViewLeft.Y) * HeightFraction);
         }
         Card->SetPodiumEntry(MedalAlpha, PlateAlpha, EntryAlpha(DetailsEntryFraction),
-            EntryAlpha(PortraitEntryFraction), EntryStart, MedalStart, &ViewGeometry);
+            EntryAlpha(PortraitEntryFraction), EntryStart, MedalStart, &ViewGeometry, MedalMotion);
     }
     if (RevealElapsed >= TotalSeconds)
     {

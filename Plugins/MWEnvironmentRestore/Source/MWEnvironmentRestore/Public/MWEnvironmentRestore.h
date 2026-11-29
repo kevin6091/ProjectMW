@@ -4,6 +4,8 @@
 #include "GameFramework/Actor.h"
 #include "MWEnvironmentRestore.generated.h"
 
+struct FSceneViewProjectionData;
+
 class ACameraActor;
 class APlayerController;
 class UDirectionalLightComponent;
@@ -227,6 +229,9 @@ public:
     // 실제 바닥 렌더러와 동일한 평면 높이를 설치 트랙 연출에서 사용한다.
     bool TryGetFloorZ(double& OutZ) const;
 
+    // 로컬 카메라가 이 연출 시점을 사용하는 동안에만 결승 앞의 장식을 가린다.
+    void BeginForegroundClearance(AActor& Camera, const FVector& Focus);
+
 protected:
     // 지정된 테마 입력이 준비된 뒤 배경을 초기화하고 설정된 가시성 갱신을 시작한다.
     virtual void BeginPlay() override;
@@ -331,6 +336,10 @@ private:
     bool UsingPlayerProjection = false;
 
     TWeakObjectPtr<AActor> PreparedView;
+    TWeakObjectPtr<AActor> ForegroundCamera;
+    FVector ForegroundFocus = FVector::ZeroVector;
+    TOptional<FMatrix> LastForegroundProjection;
+    TMap<TWeakObjectPtr<UInstancedStaticMeshComponent>, TMap<int32, FTransform>> HiddenForegroundInstances;
     bool InitialViewPending = true;
     bool bAllowInitialControllerView = false;
 
@@ -361,6 +370,9 @@ private:
 
     // 재사용 정책에 맞춰 타일 표시를 숨기거나 해제해 렌더러 수를 제한한다.
     void ReleaseTileRenderers(FTile& Tile);
+
+    void ClearForeground(const FSceneViewProjectionData& Projection, const FVector& Eye, const FVector& Forward);
+    void RestoreForeground();
 
     bool UsesPrewarm() const
     {
