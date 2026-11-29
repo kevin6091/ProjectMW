@@ -7,6 +7,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Gameplay/Construction/MWTrackSelectionExposure.h"
+#include "Gameplay/Construction/MWTrackPlacementViewComponent.h"
 #include "Gameplay/Construction/MWTrackPresentationSettings.h"
 #include "UI/Cursor/MWCursorProjection.h"
 #include "Engine/LocalPlayer.h"
@@ -146,12 +147,14 @@ void AMWTrackSelectionBoard::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 	const auto* PC = Viewer.IsValid() ? Viewer.Get() : Cast<AMWGameplayPlayerController>(GetWorld()->GetFirstPlayerController());
 	if (PC && PC->GetConstructionPresentationPhase() == EMWRoomPhase::PreparingConstruction)
 	{
+		PlacementCameraLocation.Reset();
 		FrameSelection(OutResult, PC);
 		OutResult.Location += StageOffset;
 		return;
 	}
 	if (!bUseTopDownPlacementCamera || GS->GetRoomPhase() != EMWRoomPhase::TrackPlacement)
 	{
+		PlacementCameraLocation.Reset();
 		return;
 	}
 
@@ -161,17 +164,51 @@ void AMWTrackSelectionBoard::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 		return;
 	}
 
-	FBox Bounds(Session.BuildOrigin, Session.BuildOrigin);
-	Bounds += Session.CourseBounds;
-	for (const FMWOpenTrackEnd& End : Session.OpenEnds)
-	{
-		Bounds += End.WorldFrame.GetLocation();
-	}
-	// 끝점 너머에도 다음 조각의 중심을 옮겨 놓을 공간을 남긴다.
+	const auto& Settings = *GetDefault<UMWTrackPresentationSettings>();
+	const auto* Placement = PC ? PC->FindComponentByClass<UMWTrackPlacementViewComponent>() : nullptr;
 	// 기존 배치 카메라 각도를 출발 트랙의 방향에 맞춰 수평으로 돌린다.
 	OutResult.Rotation = Camera->GetRelativeRotation();
 	OutResult.Rotation.Yaw = FRotator::NormalizeAxis(OutResult.Rotation.Yaw + Session.PreviewYaw);
-	FrameBounds(OutResult, Bounds.ExpandBy(FVector(400.0, 400.0, 120.0) * Session.LayoutScale), Aspect, 0.9);
+	if (PlacementCameraSession != Session.SessionId)
+	{
+		PlacementCameraSession = Session.SessionId;
+		PlacementCameraLocation.Reset();
+	}
+	if (PlacementCameraLocation.IsSet() && PlacementCameraCourseRevision == Session.CourseRevision
+		&& Placement && Placement->HasTrackedCameraEndpoint())
+	{
+		// 맞물릴 때 카메라 이동으로 같은 화면 좌표의 월드 판정이 바뀌지 않게 한다.
+		OutResult.Location = PlacementCameraLocation.GetValue();
+		OutResult.ProjectionMode = ECameraProjectionMode::Perspective;
+		OutResult.AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
+		return;
+	}
+	PlacementCameraCourseRevision = Session.CourseRevision;
+	const FVector End = Session.OpenEnds.IsEmpty()
+		? Session.BuildOrigin : Session.OpenEnds[0].WorldFrame.GetLocation();
+	FBox Bounds(End, End);
+	if (Placement)
+	{
+		if (const TOptional<FVector>& Pointer = Placement->GetCameraPointer(); Pointer.IsSet())
+		{
+			// 끝점에서 멀어지는 포인터 때문에 전체 코스를 다시 프레이밍하지 않는다.
+			const FVector Offset = (Pointer.GetValue() - End).GetClampedToMaxSize(Settings.PlacementCameraMaxLead * Session.LayoutScale);
+			Bounds += End + Offset;
+			if (const FBox& Preview = Placement->GetCameraPreviewBounds(); Preview.IsValid)
+			{
+				// 루프와 경사는 포인터 하나보다 높다. 현재 조각의 높이까지 한 화면에 담는다.
+				Bounds += Preview.ShiftBy(End + Offset - Pointer.GetValue());
+			}
+		}
+	}
+	const double Padding = Settings.PlacementCameraPadding * Session.LayoutScale;
+	FrameBounds(OutResult, Bounds.ExpandBy(FVector(Padding, Padding, Padding * 0.3)), Aspect, 0.9);
+	if (PlacementCameraLocation.IsSet())
+	{
+		OutResult.Location = FMath::VInterpTo(PlacementCameraLocation.GetValue(), OutResult.Location,
+			DeltaTime, Settings.PlacementCameraFollowRate);
+	}
+	PlacementCameraLocation = OutResult.Location;
 }
 
 TOptional<double> AMWTrackSelectionBoard::GetBackdropTop() const

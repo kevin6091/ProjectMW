@@ -49,5 +49,17 @@ public:
 	float HeldSwayMaxDegrees = 0.f;
 
 	UPROPERTY(Config, EditAnywhere, Category="Placement", meta=(ClampMin="0"))
-	double HeldSwayDegreesPerWidthPerSecond = 0.0;
+	double HeldSwayFullSpeed = 1800.0;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement", meta=(ClampMin="0", Units="s"))
+	double SnapPulseSeconds = 0.17;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="1", Units="cm"))
+	double PlacementCameraPadding = 550.0;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="0", Units="cm"))
+	double PlacementCameraMaxLead = 700.0;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="0"))
+	double PlacementCameraFollowRate = 6.0;
 };

@@ -69,6 +69,9 @@ private:
 	void RefreshOffers(const AMWGameplayGameState& GameState, const FMWTrackSelectionSession& Session, float DeltaSeconds);
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<AActor>> Offers;
 	TWeakObjectPtr<AMWGameplayPlayerController> Viewer;
+	TOptional<FVector> PlacementCameraLocation;
+	int32 PlacementCameraSession = 0;
+	int32 PlacementCameraCourseRevision = INDEX_NONE;
 	int32 SessionId = 0;
 	int32 Revision = 0;
 	FVector StageOffset = FVector::ZeroVector;
