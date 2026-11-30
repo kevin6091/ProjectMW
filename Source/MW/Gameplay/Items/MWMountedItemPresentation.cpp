@@ -132,8 +132,7 @@ bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDef
     Visual->SetActorEnableCollision(false);
     Visual->AttachToComponent(Vehicle.GetRootComponent(), FAttachmentTransformRules::KeepRelativeTransform);
     const FVector Extent = Hull->GetUnscaledBoxExtent();
-    FTransform Mount = Art.MountOffset;
-    Mount.AddToTranslation(FVector(0.0, 0.0, Extent.Z));
+    FTransform Mount = Art.GetMountRelativeToHull(Extent.Z);
     if (Definition.ItemId == EMWItemId::Hammer)
     {
         // 기존 망치는 차량 길이에 맞춰 머리 크기를 보정한다.

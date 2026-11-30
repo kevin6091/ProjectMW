@@ -29,6 +29,7 @@ bool AMWVehiclePawn::SetBodyMultipliers(float Size, float Mass, float Transition
 		return true;
 	}
 
+	// 전환을 시작하기 전에 목표 크기의 충돌체가 들어갈 공간을 확인한다.
 	FVector Target;
 	if (!FindBodyResizeLocation(Size, Target))
 	{

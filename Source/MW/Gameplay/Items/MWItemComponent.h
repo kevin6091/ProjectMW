@@ -10,6 +10,7 @@
 
 class ALevelSequenceActor;
 class AMWGameplayGameState;
+class AMWItemBallisticProjectile;
 class AMWMountedItemPresentation;
 class AMWPlacedMine;
 class AMWVehiclePawn;
@@ -120,6 +121,7 @@ protected:
     virtual void BeginPlay() override;
 
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
     // 기존 BP 장착값을 최우선으로 사용한다. 차량 에셋에 저장된 override는 그대로 유지한다.
     UPROPERTY(EditDefaultsOnly, Category = "MW|Items|Booster Visual")
@@ -154,6 +156,9 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UMWItemDefinitionData> HammerDefinition;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UMWItemDefinitionData> MortarDefinition;
+
     // Config의 차량별 기본값이다. BP override가 없을 때만 사용한다.
     UPROPERTY(Config)
     TArray<FMWBoosterMountPreset> BoosterMountPresets;
@@ -175,6 +180,8 @@ private:
     void EndGrowth();
     bool QueueMinePlacement(const AMWVehiclePawn& Vehicle, const FMWItemMineData& Mine);
     void ClearMines();
+    bool LaunchBallisticProjectile(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition);
+    void ClearProjectiles();
 
     const UMWItemDefinitionData* GetMountedItemDefinition(EMWItemId ItemId) const;
     void RemoveMountedVisual();
@@ -193,6 +200,7 @@ private:
     float GrowthTransitionDuration = 0.f;
     FTimerHandle MinePlacementTimer;
     TArray<TWeakObjectPtr<AMWPlacedMine>> PlacedMines;
+    TArray<TWeakObjectPtr<AMWItemBallisticProjectile>> ActiveProjectiles;
     FTimerHandle RandomItemRequestTimer;
 
     // 기본 외형과 음원을 준비하되 원본 시퀀스는 CDO 시점에 강제로 로드하지 않는다.

@@ -5,12 +5,17 @@
 #include "Misc/AutomationTest.h"
 
 #include "Components/BoxComponent.h"
+#include "Components/LineBatchComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Data/MWItemDefinitionData.h"
 #include "Data/MWVehicleDriveData.h"
+#include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Gameplay/Items/MWCoursePickupSettings.h"
+#include "Gameplay/Items/MWItemBallisticProjectile.h"
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "Gameplay/Items/MWPickupBox.h"
@@ -18,6 +23,7 @@
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "LevelSequence.h"
 #include "System/GameState/MWGameplayGameState.h"
 #include "System/MWPlayerState.h"
@@ -32,12 +38,9 @@ bool FMWMountedItemCatalog::RunTest(const FString& Parameters)
     const UEnum* ItemEnum = StaticEnum<EMWItemId>();
     for (int32 Index = 0; Index < ItemEnum->NumEnums() - 1; ++Index)
     {
-        const EMWItemId Id = static_cast<EMWItemId>(ItemEnum->GetValueByIndex(Index));
-        if (Id == EMWItemId::MachineGun)
-        {
-            TestNull(TEXT("The retired machine gun is not available at runtime"), UMWItemDefinitionData::FindById(Id));
-            continue;
-        }
+        const int64 Value = ItemEnum->GetValueByIndex(Index);
+        TestEqual(TEXT("Replicated item IDs are consecutive"), Value, static_cast<int64>(Index));
+        const EMWItemId Id = static_cast<EMWItemId>(Value);
         if (Id == EMWItemId::None || Id == EMWItemId::Booster)
         {
             continue;
@@ -62,12 +65,12 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
 {
     const auto* Booster = UMWItemDefinitionData::FindById(EMWItemId::Booster);
     const auto* Hammer = UMWItemDefinitionData::FindById(EMWItemId::Hammer);
-    const auto* TeslaCoil = UMWItemDefinitionData::FindById(EMWItemId::TeslaCoil);
+    const auto* Mortar = UMWItemDefinitionData::FindById(EMWItemId::MortarLauncher);
     const auto* Growth = UMWItemDefinitionData::FindById(EMWItemId::GrowPotion);
     const auto* Mine = UMWItemDefinitionData::FindById(EMWItemId::MineLayer);
     if (!TestNotNull(TEXT("Booster definition is available through the catalog"), Booster)
         || !TestNotNull(TEXT("Hammer definition is available through the catalog"), Hammer)
-        || !TestNotNull(TEXT("Tesla coil definition is available through the catalog"), TeslaCoil)
+        || !TestNotNull(TEXT("Mortar definition is available through the catalog"), Mortar)
         || !TestNotNull(TEXT("Growth definition is available through the catalog"), Growth)
         || !TestNotNull(TEXT("Mine definition is available through the catalog"), Mine))
     {
@@ -162,18 +165,31 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     FMWGameplayProgress Progress = State->GetProgress();
     Progress.Phase = EMWRoomPhase::Racing;
     State->ApplyProgressFromServer(Progress);
-    TestTrue(TEXT("A presentation-only item uses the shared slot"), Items->TryGrantItem(EMWItemId::TeslaCoil));
+    TestTrue(TEXT("Mortar uses the shared slot"), Items->TryGrantItem(EMWItemId::MortarLauncher));
+#if ENABLE_DRAW_DEBUG
+    TestTrue(TEXT("Holding the mortar enables the trajectory preview tick"), Items->IsComponentTickEnabled());
+    const ULineBatchComponent* Lines = World->GetLineBatcher(UWorld::ELineBatcherType::Foreground);
+    if (TestNotNull(TEXT("The world can draw foreground debug lines"), Lines))
+    {
+        const int32 BeforePreview = Lines->BatchedLines.Num();
+        static_cast<UActorComponent*>(Items)->TickComponent(0.f, LEVELTICK_All, &Items->PrimaryComponentTick);
+        TestTrue(TEXT("The equipped mortar submits debug line segments"), Lines->BatchedLines.Num() > BeforePreview);
+    }
+#endif
     TestFalse(TEXT("A random grant does not replace a held item"), Items->RequestRandomItem());
-    const FVector VelocityBeforePreview = Vehicle->GetVelocity();
+    const FVector VelocityBeforeLaunch = Vehicle->GetVelocity();
     Items->RequestUseItem();
-    TestTrue(TEXT("The visual cycle consumes the slot without an effect on driving"),
+    TestTrue(TEXT("Launching consumes the slot and leaves the launcher's driving state intact"),
              Items->GetCurrentItemId() == EMWItemId::None && !Items->IsBoosterActive()
-             && !Vehicle->IsItemControlLocked() && Vehicle->GetVelocity().Equals(VelocityBeforePreview));
+             && !Vehicle->IsItemControlLocked() && Vehicle->GetVelocity().Equals(VelocityBeforeLaunch));
+#if ENABLE_DRAW_DEBUG
+    TestFalse(TEXT("Using the mortar stops the trajectory preview tick"), Items->IsComponentTickEnabled());
+#endif
 
-    auto AdvanceThroughDetach = [World, TeslaCoil]()
+    auto AdvanceThroughDetach = [World, Mortar]()
     {
         constexpr float Step = .05f;
-        const int32 Steps = FMath::CeilToInt(AMWMountedItemPresentation::GetUseDuration(*TeslaCoil, true) / Step) + 2;
+        const int32 Steps = FMath::CeilToInt(AMWMountedItemPresentation::GetUseDuration(*Mortar, true) / Step) + 2;
         // 이동은 진행하지 않고 서버 시각과 예약 지급 타이머만 진행한다.
         for (int32 Tick = 0; Tick < Steps; ++Tick)
         {
@@ -186,29 +202,32 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     TestFalse(TEXT("Pressing again does not queue a second draw"), Items->RequestRandomItem());
     TestEqual(TEXT("An early draw does not give a guaranteed booster"), Items->GetCurrentItemId(), EMWItemId::None);
     AdvanceThroughDetach();
-    const auto* RandomItem = UMWItemDefinitionData::FindById(Items->GetCurrentItemId());
-    TestTrue(TEXT("The queued draw grants a gameplay item when the detach window ends"),
-             RandomItem && RandomItem->HasGameplayEffect());
+    const auto& CoursePool = GetDefault<UMWCoursePickupSettings>()->ItemPool;
+    TestTrue(TEXT("The shared random pool contains the mortar"), CoursePool.Contains(EMWItemId::MortarLauncher));
+    TestTrue(TEXT("The queued draw grants an item from the shared pool after detach"),
+             CoursePool.Contains(Items->GetCurrentItemId()));
     Items->ResetItemState();
 
-    TestTrue(TEXT("The preview can be granted again after a reset"), Items->TryGrantItem(EMWItemId::TeslaCoil));
+    TestTrue(TEXT("The mortar can be granted again after a reset"), Items->TryGrantItem(EMWItemId::MortarLauncher));
     Items->RequestUseItem();
     TestTrue(TEXT("A second draw can be queued before a reset"), Items->RequestRandomItem());
     Items->ResetItemState();
     AdvanceThroughDetach();
     TestEqual(TEXT("Resetting cancels any queued draw"), Items->GetCurrentItemId(), EMWItemId::None);
+    TestFalse(TEXT("Resetting clears projectiles still in flight"), static_cast<bool>(TActorIterator<AMWItemBallisticProjectile>(World)));
 
-    Left->SetItemPool({EMWItemId::TeslaCoil});
+    Left->SetItemPool({EMWItemId::None});
     MoveTo(Left->GetActorLocation());
-    TestTrue(TEXT("A box with only presentation items stays available and grants nothing"),
+    TestTrue(TEXT("A box with no grantable item stays available"),
              Items->GetCurrentItemId() == EMWItemId::None && IsAvailable(Left));
     MoveTo(FVector(1000, 0, 200));
 
-    Left->SetItemPool({EMWItemId::TeslaCoil, EMWItemId::Hammer});
+    Left->SetItemPool({EMWItemId::None, EMWItemId::MortarLauncher});
     MoveTo(Left->GetActorLocation());
-    TestEqual(TEXT("A box with mixed items only grants the implemented hammer"),
-              Items->GetCurrentItemId(), EMWItemId::Hammer);
-    TestFalse(TEXT("The hammer pickup is consumed"), IsAvailable(Left));
+    TestEqual(TEXT("A random box can grant the mortar"), Items->GetCurrentItemId(), EMWItemId::MortarLauncher);
+    TestFalse(TEXT("Granting the mortar consumes the pickup"), IsAvailable(Left));
+    Items->ResetItemState();
+    TestTrue(TEXT("The hammer can be granted after the mortar slot is cleared"), Items->TryGrantItem(EMWItemId::Hammer));
 
     const FVector AttackOrigin(0, 1000, 200);
     MoveTo(AttackOrigin);
@@ -374,6 +393,43 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
             Placed.IsValid());
         TestTrue(TEXT("The triggering vehicle is pushed away"), Target->GetVelocity().Z > BeforeHitZ);
         Opponent->SetActorLocation(OpponentStart);
+    }
+
+    // 발사 후 차량이 착탄 범위에 진입해도 실제 착탄 시점에 맞아야 한다.
+    Items->ResetItemState();
+    MoveTo(EffectsOrigin);
+    const auto& Ballistics = Mortar->Ballistic;
+    const double GroundHalfWidth = Ballistics.LaunchSpeed * Ballistics.MaxFlightTime + Ballistics.MuzzleOffset.Size();
+    Floor->SetBoxExtent(FVector(GroundHalfWidth, GroundHalfWidth, Floor->GetUnscaledBoxExtent().Z));
+    TestTrue(TEXT("Mortar can be held before a ground shot"), Items->TryGrantItem(EMWItemId::MortarLauncher));
+    Items->RequestUseItem();
+    TActorIterator<AMWItemBallisticProjectile> Shot(World);
+    if (TestTrue(TEXT("Using the mortar spawns a projectile"), static_cast<bool>(Shot)))
+    {
+        FPredictProjectilePathResult ExpectedPath;
+        FPredictProjectilePathParams Params(Ballistics.ProjectileRadius, Shot->GetActorLocation(),
+            Shot->GetActorForwardVector() * Ballistics.LaunchSpeed, Ballistics.MaxFlightTime, Ballistics.TraceChannel.GetValue(), Vehicle);
+        Params.SimFrequency = Ballistics.SamplesPerSecond;
+        Params.OverrideGravityZ = World->GetGravityZ() * Ballistics.GravityScale;
+        if (TestTrue(TEXT("The shot has a ground impact"), UGameplayStatics::PredictProjectilePath(World, Params, ExpectedPath)))
+        {
+            const float ImpactTime = ExpectedPath.PathData.Last().Time;
+            Shot->Tick(ImpactTime * .5f);
+            const auto* Shell = Shot->FindComponentByClass<UStaticMeshComponent>();
+            if (TestNotNull(TEXT("The projectile has a shell mesh"), Shell))
+            {
+                const FVector MeshForward = Ballistics.ProjectileMeshRotation.UnrotateVector(FVector::ForwardVector);
+                TestTrue(TEXT("The corrected mesh nose follows the flight direction"),
+                    Shell->GetComponentQuat().RotateVector(MeshForward).Equals(Shot->GetActorForwardVector(), .001));
+            }
+            const FVector ImpactPoint = ExpectedPath.HitResult.ImpactPoint;
+            Opponent->SetActorLocation(ImpactPoint + FVector::UpVector * BaseExtent.Z);
+            const double BeforeImpactZ = Opponent->GetVelocity().Z;
+            const TWeakObjectPtr<AMWItemBallisticProjectile> Projectile(*Shot);
+            Shot->Tick(ImpactTime);
+            TestFalse(TEXT("The projectile is removed at impact"), Projectile.IsValid());
+            TestTrue(TEXT("The blast pushes a vehicle that moved into range after launch"), Opponent->GetVelocity().Z > BeforeImpactZ);
+        }
     }
 
     // 파괴 뒤 구독이 남는 회귀를 검사한다. 실제 화면 클릭이나 효과음 재생까지 보증하는 검사는 아니다.

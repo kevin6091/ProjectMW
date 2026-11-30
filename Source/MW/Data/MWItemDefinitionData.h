@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Engine/EngineTypes.h"
 #include "Gameplay/Items/MWItemTypes.h"
 #include "MWItemDefinitionData.generated.h"
 
@@ -65,12 +66,15 @@ struct FMWItemGrowthData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", ClampMax = "10"))
 	float SizeMultiplier = 3.f;
 
+	// 차체 크기와 별개로 차량 충돌과 아이템 넉백 계산에 적용하는 질량 배율이다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1"))
 	float MassMultiplier = 3.f;
 
+	// 확대와 축소 각각에 적용한다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "s"))
 	float TransitionDuration = 0.65f;
 
+	// 사용 시점부터 축소가 시작되기까지의 시간이다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
 	float Duration = 5.f;
 };
@@ -80,15 +84,19 @@ struct FMWItemMineData
 {
 	GENERATED_BODY()
 
+	// 사용 위치를 확정한 뒤 지뢰 액터가 생성되기까지 기다리는 시간이다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
 	float PlacementDelay = 0.25f;
 
+	// 생성된 지뢰가 차량을 감지하기 전까지의 유예 시간이다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
 	float ArmingDelay = 0.4f;
 
+	// 감지 유예 시간을 포함해 생성 시점부터 센다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
 	float Lifetime = 30.f;
 
+	// 현재 크기의 차량 충돌체 뒤쪽 끝에서 노면 탐색 기준점까지의 거리다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm"))
 	float PlacementClearance = 65.f;
 
@@ -100,6 +108,59 @@ struct FMWItemMineData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm/s"))
 	float KnockbackSpeed = 1000.f;
+};
+
+USTRUCT(BlueprintType)
+struct FMWItemBallisticData
+{
+	GENERATED_BODY()
+
+	// 장착 애니메이션이 끝난 포구 중앙을 장착 외형의 로컬 좌표로 기록한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Launch", meta = (Units = "cm"))
+	FVector MuzzleOffset = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Launch", meta = (ClampMin = "0", Units = "cm/s"))
+	float LaunchSpeed = 0.f;
+
+	// 차량의 수평 전방을 기준으로 발사 각도를 설정한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Launch", meta = (ClampMin = "-90", ClampMax = "90", Units = "deg"))
+	float LaunchPitch = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight", meta = (ClampMin = "0"))
+	float GravityScale = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight", meta = (ClampMin = "0", Units = "cm"))
+	float ProjectileRadius = 0.f;
+
+	// 이 시간 안에 막히는 표면을 만나지 않으면 탄은 사라진다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight", meta = (ClampMin = "0", Units = "s"))
+	float MaxFlightTime = 0.f;
+
+	// 발사와 미리보기가 공유하는 초당 궤적 샘플 수다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight", meta = (ClampMin = "1", Units = "Hz"))
+	uint8 SamplesPerSecond = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight")
+	TEnumAsByte<ECollisionChannel> TraceChannel = ECC_Visibility;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight")
+	TObjectPtr<UStaticMesh> ProjectileMesh;
+
+	// 메시의 앞쪽 축을 발사체의 전방(+X)에 맞추는 로컬 회전이다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight")
+	FRotator ProjectileMeshRotation = FRotator::ZeroRotator;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact", meta = (ClampMin = "0", Units = "cm"))
+	float ImpactRadius = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact", meta = (ClampMin = "0", Units = "cm/s"))
+	float KnockbackSpeed = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Debug")
+	FColor PreviewColor = FColor::White;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Debug", meta = (ClampMin = "0"))
+	float PreviewThickness = 0.f;
 };
 
 USTRUCT(BlueprintType)
@@ -137,6 +198,14 @@ struct FMWItemPresentationData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TSoftObjectPtr<UStaticMesh> ExhaustMesh;
+
+	// 연출과 발사 위치 계산이 같은 차량 상단 기준을 사용한다.
+	FTransform GetMountRelativeToHull(double HullHalfHeight) const
+	{
+		FTransform Mount = MountOffset;
+		Mount.AddToTranslation(FVector::UpVector * HullHalfHeight);
+		return Mount;
+	}
 };
 
 // MWAssetData의 Asset.Item.<ItemId> 항목으로 등록하는 아이템 정적 정의다.
@@ -174,6 +243,10 @@ public:
 		meta = (EditCondition = "ItemId == EMWItemId::MineLayer", EditConditionHides))
 	FMWItemMineData Mine;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect",
+		meta = (EditCondition = "ItemId == EMWItemId::MortarLauncher", EditConditionHides))
+	FMWItemBallisticData Ballistic;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	FMWItemPresentationData Presentation;
 
@@ -182,5 +255,4 @@ public:
 	static UMWItemDefinitionData* FindById(EMWItemId Id);
 
 	bool HasValidDefinition() const;
-	bool HasGameplayEffect() const;
 };

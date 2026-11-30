@@ -3,6 +3,7 @@
 #include "Gameplay/Items/MWItemComponent.h"
 
 #include "Data/MWItemDefinitionData.h"
+#include "DrawDebugHelpers.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "Gameplay/Items/MWCoursePickupSettings.h"
@@ -17,6 +18,11 @@
 UMWItemComponent::UMWItemComponent()
 {
     SetIsReplicatedByDefault(true);
+#if ENABLE_DRAW_DEBUG
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bStartWithTickEnabled = false;
+    PrimaryComponentTick.TickGroup = TG_PostPhysics;
+#endif
 }
 
 // 실제 구독한 경기 GameState를 보관하고 현재 복제 외형을 초기 표시한다.
@@ -25,6 +31,7 @@ void UMWItemComponent::BeginPlay()
     Super::BeginPlay();
     BoosterDefinition = UMWItemDefinitionData::FindById(EMWItemId::Booster);
     HammerDefinition = UMWItemDefinitionData::FindById(EMWItemId::Hammer);
+    MortarDefinition = UMWItemDefinitionData::FindById(EMWItemId::MortarLauncher);
     if (AMWGameplayGameState* State = GetWorld()->GetGameState<AMWGameplayGameState>())
     {
         // 종료 시 다른 월드를 조회하지 않고 실제로 구독했던 상태 객체에서 연결을 해제한다.
@@ -50,6 +57,7 @@ void UMWItemComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
         World->GetTimerManager().ClearTimer(RandomItemRequestTimer);
     }
     ClearMines();
+    ClearProjectiles();
     RemoveMountedVisual();
     RemoveBoosterVisual();
     Super::EndPlay(EndPlayReason);
@@ -151,16 +159,8 @@ bool UMWItemComponent::TryGrantItem(EMWItemId ItemId)
 
 EMWItemId UMWItemComponent::TryGrantRandomItem(TConstArrayView<EMWItemId> Pool)
 {
-    TArray<EMWItemId, TInlineAllocator<8>> Candidates;
-    for (const EMWItemId Id : Pool)
-    {
-        const UMWItemDefinitionData* Definition = Id == EMWItemId::Booster
-            ? BoosterDefinition.Get() : GetMountedItemDefinition(Id);
-        if (Definition && Definition->HasGameplayEffect())
-        {
-            Candidates.Add(Id);
-        }
-    }
+    // 목록에서 무작위로 후보를 뽑고 실제 지급 조건은 TryGrantItem에서 확인한다.
+    TArray<EMWItemId, TInlineAllocator<8>> Candidates(Pool);
     while (!Candidates.IsEmpty())
     {
         const int32 Index = FMath::RandHelper(Candidates.Num());
@@ -255,8 +255,10 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
         {
             return;
         }
+        // 공간 검사나 발사가 성공하면 슬롯을 소비하고 사용 연출을 시작한다.
         if ((CurrentItemId == EMWItemId::GrowPotion && !BeginGrowth(*Vehicle, Definition->Growth))
-            || (CurrentItemId == EMWItemId::MineLayer && !QueueMinePlacement(*Vehicle, Definition->Mine)))
+            || (CurrentItemId == EMWItemId::MineLayer && !QueueMinePlacement(*Vehicle, Definition->Mine))
+            || (CurrentItemId == EMWItemId::MortarLauncher && !LaunchBallisticProjectile(*Vehicle, *Definition)))
         {
             return;
         }
@@ -280,16 +282,18 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
     SetCurrentItem(bKeepHeldItem ? CurrentItemId : EMWItemId::None);
 }
 
-// 복귀나 경기 단계 전환에서 보유 아이템과 지연된 타격을 함께 정리한다.
+// 복귀나 경기 단계 전환에서는 슬롯, 진행 중인 효과, 생성한 지뢰와 발사체를 함께 정리한다.
 void UMWItemComponent::ResetItemState()
 {
     AActor* Owner = GetOwner();
     if (Owner && Owner->HasAuthority()
-        && (CurrentItemId != EMWItemId::None || BoosterEndsAt > 0.0 || MountedPresentation.ItemId != EMWItemId::None))
+        && (CurrentItemId != EMWItemId::None || BoosterEndsAt > 0.0 || MountedPresentation.ItemId != EMWItemId::None
+            || !ActiveProjectiles.IsEmpty()))
     {
         GetWorld()->GetTimerManager().ClearTimer(HammerImpactTimer);
         GetWorld()->GetTimerManager().ClearTimer(RandomItemRequestTimer);
         ClearMines();
+        ClearProjectiles();
         EndGrowth();
         MountedPresentation = {};
         BoosterEndsAt = 0.0;
@@ -329,5 +333,9 @@ void UMWItemComponent::SetCurrentItem(EMWItemId ItemId)
 // 서버가 보낸 보유 상태를 슬롯 구독자에게 전달한다. UI가 지급 결과를 다시 정하지 않는다.
 void UMWItemComponent::OnRep_CurrentItem()
 {
+#if ENABLE_DRAW_DEBUG
+    // 박격포를 보유한 동안에만 디버그 궤적을 갱신한다.
+    SetComponentTickEnabled(CurrentItemId == EMWItemId::MortarLauncher && GetNetMode() != NM_DedicatedServer);
+#endif
     OnHeldItemChanged.Broadcast(CurrentItemId);
 }

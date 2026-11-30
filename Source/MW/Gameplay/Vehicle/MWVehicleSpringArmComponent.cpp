@@ -1,8 +1,9 @@
 #include "Gameplay/Vehicle/MWVehicleSpringArmComponent.h"
 
-#include "Engine/World.h"
-#include "PhysicsEngine/PhysicsSettings.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/World.h"
+#include "Gameplay/Vehicle/MWVehiclePawn.h"
+#include "PhysicsEngine/PhysicsSettings.h"
 
 double UMWVehicleSpringArmComponent::GetMovingTargetWeight(double TimeScale, double Decay)
 {
@@ -32,7 +33,11 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 	{
 		DeltaTime = FMath::Min(DeltaTime, UPhysicsSettings::Get()->MaxPhysicsDeltaTime);
 	}
-	const FVector ArmOrigin = GetComponentLocation() + TargetOffset;
+	// 커지기에서 보간한 차체 배율만큼 카메라 거리와 오프셋을 함께 늘려 차체의 화면 비율을 유지한다.
+	const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
+	const float BodyScale = Vehicle ? Vehicle->GetBodySizeMultiplier() : 1.f;
+	const float ArmLength = TargetArmLength * BodyScale;
+	const FVector ArmOrigin = GetComponentLocation() + TargetOffset * BodyScale;
 	const FQuat TargetRotation = GetTargetRotation().Quaternion();
 	FVector DesiredLocation = ArmOrigin;
 	FQuat DesiredRotation = TargetRotation;
@@ -87,13 +92,12 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 	}
 #endif
 
-	// 팔 길이, 소켓 오프셋과 카메라 충돌 검사는 기존 SpringArm 방식으로 유지한다.
-	DesiredLocation -= DesiredRotation.GetForwardVector() * TargetArmLength;
-	DesiredLocation += DesiredRotation.RotateVector(SocketOffset);
+	DesiredLocation -= DesiredRotation.GetForwardVector() * ArmLength;
+	DesiredLocation += DesiredRotation.RotateVector(SocketOffset * BodyScale);
 	FVector ResultLocation = DesiredLocation;
 	UnfixedCameraPosition = DesiredLocation;
 	bIsCameraFixed = false;
-	if (bDoTrace && TargetArmLength != 0.f)
+	if (bDoTrace && ArmLength != 0.f)
 	{
 		FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MWVehicleCamera), false, GetOwner());
 		FHitResult Hit;

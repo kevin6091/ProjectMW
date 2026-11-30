@@ -55,6 +55,7 @@ void AMWPlacedMine::BeginPlay()
     }
     if (HasAuthority())
     {
+        // 서버에서만 감지 범위를 활성화하고 기폭을 판정한다. 수명은 생성 시점부터 센다.
         Trigger->OnComponentBeginOverlap.AddUniqueDynamic(this, &ThisClass::HandleOverlap);
         FTimerHandle ArmTimer;
         GetWorldTimerManager().SetTimer(ArmTimer, this, &ThisClass::Arm, ArmingDelay, false);
@@ -76,9 +77,11 @@ void AMWPlacedMine::HandleOverlap(UPrimitiveComponent*, AActor* OtherActor, UPri
         return;
     }
 
+    // 설치 차량도 밟을 수 있다. 첫 차량에만 적용되도록 넉백 전에 감지를 끈다.
     bArmed = false;
     Trigger->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     const FVector Direction = (Vehicle->GetActorLocation() - GetActorLocation()).GetSafeNormal();
+    // 지뢰의 피격 효과는 중심에서 바깥으로 향하는 넉백이다.
     Vehicle->ApplyItemHit(Direction.IsNearlyZero() ? GetActorUpVector() : Direction, KnockbackSpeed, 0.f, 0.f);
     MulticastExplode();
     Destroy();

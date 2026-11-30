@@ -33,7 +33,9 @@ class UMWCoursePickupSettings : public UDeveloperSettings
 public:
     // 일반 경기 상자와 개발 맵 랜덤 지급이 같은 기본 목록을 사용한다.
     UPROPERTY(Config, EditAnywhere, Category = "Items")
-    TArray<EMWItemId> ItemPool = {EMWItemId::Booster, EMWItemId::Hammer, EMWItemId::MineLayer, EMWItemId::GrowPotion};
+    TArray<EMWItemId> ItemPool = {
+        EMWItemId::Booster, EMWItemId::Hammer, EMWItemId::MortarLauncher, EMWItemId::MineLayer, EMWItemId::GrowPotion
+    };
 
     UPROPERTY(Config, EditAnywhere, Category = "Placement")
     bool bEnabled = false;

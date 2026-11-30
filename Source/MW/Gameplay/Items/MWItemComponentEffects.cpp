@@ -11,12 +11,14 @@
 bool UMWItemComponent::BeginGrowth(AMWVehiclePawn& Vehicle, const FMWItemGrowthData& Growth)
 {
     FTimerManager& Timers = GetWorld()->GetTimerManager();
+    // 효과를 중첩하지 않는다. 목표 크기가 들어갈 공간이 없으면 아이템도 소비하지 않는다.
     if (Timers.IsTimerActive(GrowthTimer)
         || !Vehicle.SetBodyMultipliers(Growth.SizeMultiplier, Growth.MassMultiplier, Growth.TransitionDuration))
     {
         return false;
     }
     GrowthTransitionDuration = Growth.TransitionDuration;
+    // 확대 진행이 장애물 때문에 멈춰도 축소 시작 시각은 사용 시점을 기준으로 한다.
     Timers.SetTimer(GrowthTimer, this, &ThisClass::FinishGrowth, Growth.Duration, false);
     return true;
 }
@@ -54,6 +56,7 @@ bool UMWItemComponent::QueueMinePlacement(const AMWVehiclePawn& Vehicle, const F
         return false;
     }
 
+    // 사용 순간의 노면 위치와 경사를 보관한다. 연출 도중 차량이 움직여도 설치 위치는 그 자리에 남는다.
     const FTransform Transform(FRotationMatrix::MakeFromZX(Ground.ImpactNormal, Hull->GetForwardVector()).ToQuat(), Ground.ImpactPoint);
     GetWorld()->GetTimerManager().SetTimer(MinePlacementTimer,
         FTimerDelegate::CreateWeakLambda(this, [this, Mine, Transform]

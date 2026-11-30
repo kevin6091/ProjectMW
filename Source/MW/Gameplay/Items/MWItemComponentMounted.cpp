@@ -10,6 +10,10 @@ const UMWItemDefinitionData* UMWItemComponent::GetMountedItemDefinition(EMWItemI
     {
         return HammerDefinition;
     }
+    if (ItemId == EMWItemId::MortarLauncher)
+    {
+        return MortarDefinition;
+    }
     return ItemId == EMWItemId::Booster ? nullptr : UMWItemDefinitionData::FindById(ItemId);
 }
 

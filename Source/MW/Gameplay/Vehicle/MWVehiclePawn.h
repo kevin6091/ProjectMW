@@ -92,6 +92,7 @@ public:
     bool RespawnAtCheckpoint(const FVector& Location, const FRotator& Rotation);
     void ApplyItemHit(const FVector& Direction, float Speed, float ControlLockDuration, float SpinDegrees);
     bool SetBodyMultipliers(float Size, float Mass, float TransitionDuration = 0.f);
+    float GetBodySizeMultiplier() const { return BodySizeMultiplier; }
     bool FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit) const;
 
     UFUNCTION(BlueprintPure, Category = "MW|Drive")

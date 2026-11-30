@@ -101,6 +101,7 @@ void AMWVehiclePawn::ResetDriveStream()
 
 void AMWVehiclePawn::OnRep_ServerDriveSnapshot()
 {
+	// 소유 차량은 서버 배율로 충돌과 예측을 보정한다. 원격 차량은 TickProxyDrive에서 보간한다.
 	if (GetLocalRole() != ROLE_SimulatedProxy)
 	{
 		ApplyBodyMultipliers(ServerDriveSnapshot.SizeMultiplier, ServerDriveSnapshot.MassMultiplier);
@@ -122,6 +123,7 @@ void AMWVehiclePawn::ApplyItemHit(const FVector& Direction, float Speed, float C
 	}
 
 	constexpr float MaxItemKnockbackSpeed = 2000.f;
+	// 커지기로 질량이 늘면 피격 속도와 회전 속도가 줄어든다. 입력 제한 시간은 별도로 계산한다.
 	VehicleMovement->ApplyExternalVelocityChange(
 		Direction.GetSafeNormal() * (FMath::Min(Speed, MaxItemKnockbackSpeed) / BodyMassMultiplier));
 
