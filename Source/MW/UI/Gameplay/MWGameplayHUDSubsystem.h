@@ -63,6 +63,25 @@ struct FMWWaitingBoardLayout
     float RowFontSize = 32.f;
 };
 
+// 복귀 화면의 참가자 표식과 화면 플래시 시간이다.
+USTRUCT()
+struct FMWCheckpointRecoveryLayout
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, meta = (ClampMin = "0", Units = "s"))
+    float FlashSeconds = 0.36f;
+
+    UPROPERTY(EditAnywhere, meta = (ClampMin = "0", Units = "s"))
+    float FlashDelaySeconds = 0.12f;
+
+    UPROPERTY(EditAnywhere, meta = (ClampMin = "0", Units = "s"))
+    float FlashAttackSeconds = 0.08f;
+
+    UPROPERTY(EditAnywhere, meta = (ClampMin = "0", Units = "s"))
+    float MarkerFadeSeconds = 0.28f;
+};
+
 // 월드 시작 때 한 번 결정하는 개발 맵 전용 표시 옵션이다.
 struct FMWPIEHUDPreview
 {
@@ -104,6 +123,9 @@ public:
 
     UPROPERTY(Config)
     TSoftClassPtr<UMWMatchResultsWidget> MatchResultsWidgetClass;
+
+    UPROPERTY(Config, EditAnywhere, Category = "MW|UI|Recovery")
+    FMWCheckpointRecoveryLayout CheckpointRecoveryLayout;
 
     UPROPERTY(Config)
     TSoftObjectPtr<UFont> DisplayFont;

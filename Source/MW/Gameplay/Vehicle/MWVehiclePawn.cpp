@@ -277,6 +277,18 @@ void AMWVehiclePawn::CacheCheckpointBlinkMeshes()
 	}
 }
 
+float AMWVehiclePawn::GetCheckpointRecoveryPresentationRemaining() const
+{
+    // HUD는 기존 복귀 점멸의 서버 시작 시각을 소비한다. 주행 권한과 복귀 규칙은 같은 경로를 사용한다.
+    if (!GetWorld() || CheckpointBlinkStartedAt < 0.0 || ServerDriveSnapshot.ServerTimeSeconds < CheckpointBlinkStartedAt
+        || CheckpointBlinkInterval <= 0.f || bFinishCollisionDisabled)
+    {
+        return 0.f;
+    }
+    const double Elapsed = FMath::Max(0.0, GetDriveServerTime() - CheckpointBlinkStartedAt);
+    return static_cast<float>(FMath::Max(0.0, CheckpointBlinkSeconds - Elapsed));
+}
+
 void AMWVehiclePawn::UpdateCheckpointBlink()
 {
 	if (CheckpointBlinkMeshes.IsEmpty()) return;
