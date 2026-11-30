@@ -165,6 +165,10 @@ bool FMWDriveConfigTest::RunTest(const FString& Parameters)
 	Reject(TEXT("Negative acceleration"), [](auto& C) { C.DriveAcceleration = -1; });
 	Reject(TEXT("NaN speed"), [](auto& C) { C.MaxForwardSpeed = std::numeric_limits<float>::quiet_NaN(); });
 	Reject(TEXT("Invalid angle"), [](auto& C) { C.MaxGroundAngle = 90; });
+	Reject(TEXT("Negative rollover delay"), [](auto& C) { C.RolloverRecoveryDelay = -1.f; });
+	Reject(TEXT("Zero rollover duration"), [](auto& C) { C.RolloverRecoveryDuration = 0.f; });
+	Reject(TEXT("Rollover tilt outside range"), [](auto& C) { C.RolloverRecoveryMinTilt = 181.f; });
+	Reject(TEXT("Negative rollover speed"), [](auto& C) { C.RolloverRecoveryMaxSpeed = -1.f; });
 	Reject(TEXT("No ground probe margin"), [](auto& C) { C.GroundProbeDistance = C.GroundClearance; });
 	Reject(TEXT("Zero fall speed"), [](auto& C) { C.MaxFallSpeed = 0; });
 	Reject(TEXT("Negative gravity scale"), [](auto& C) { C.GravityScale = -1; });
@@ -607,6 +611,98 @@ bool FMWDriveNearVehicleContactTest::RunTest(const FString& Parameters)
 		OwnBox->GetComponentLocation().Equals(Start, UE_KINDA_SMALL_NUMBER));
 	TestFalse(TEXT("A failed escape also restores normal vehicle collision"),
 		OwnBox->GetMoveIgnoreComponents().Contains(OtherBox));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWVehicleRolloverRecoveryTest, "MW.Vehicle.RolloverRecovery",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FMWVehicleRolloverRecoveryTest::RunTest(const FString& Parameters)
+{
+	const FMWVehicleDriveConfig Config;
+	MWVehicleTests::FScene Scene(Config);
+	const auto* Root = CastChecked<UBoxComponent>(Scene.Vehicle->GetRootComponent());
+	const FVector Extent = Root->GetScaledBoxExtent();
+	const FVector RestPosition(0.0, 0.0, Extent.Z + Config.GroundClearance);
+	const FRotator Upright(0.0, 90.0, 0.0);
+	const FRotator UpsideDown(0.0, 90.0, 180.0);
+	const auto Advance = [](MWVehicleTests::FScene& Fixture, float Seconds)
+	{
+		// 월드 시계와 Pawn의 실제 복원 검사를 실행하되, 지정한 충돌 자세는 유지한다.
+		constexpr float SampleStep = 0.1f;
+		for (float Elapsed = 0.f; Elapsed < Seconds; Elapsed += SampleStep)
+		{
+			Fixture.World->Tick(LEVELTICK_TimeOnly, SampleStep);
+			Fixture.Vehicle->Tick(SampleStep);
+		}
+	};
+
+	Scene.Reset(RestPosition + FVector::UpVector * Extent.Size(), UpsideDown);
+	Advance(Scene, 2.f);
+	TestTrue(TEXT("A flipped actor away from the road is not recovered"),
+		Root->GetComponentQuat().Equals(UpsideDown.Quaternion()));
+
+	Scene.Reset(RestPosition, UpsideDown);
+	const uint32 BeforeRecovery = Scene.Vehicle->ServerDriveSnapshot.StreamId;
+	Advance(Scene, Config.RolloverRecoveryDelay);
+	TestTrue(TEXT("A rollover is not recovered before the hold window"),
+		Root->GetComponentQuat().Equals(UpsideDown.Quaternion()));
+
+	// 목표 자세는 들어가지만 회전 중간의 Box가 벽에 걸리는 간격을 만든다.
+	const double WallHalfWidth = Extent.Z;
+	const double SideGap = (FMath::Sqrt(FMath::Square(Extent.Y) + FMath::Square(Extent.Z)) - Extent.Y) * 0.5;
+	UBoxComponent* Wall = Scene.AddBox(
+		RestPosition + FVector(Extent.Y + WallHalfWidth + SideGap, 0.0, 0.0), FVector(WallHalfWidth, Extent.X, Extent.X));
+	Advance(Scene, 2.f);
+	TestTrue(TEXT("A blocked rotation preserves the overturned transform"),
+		Root->GetComponentLocation().Equals(RestPosition) && Root->GetComponentQuat().Equals(UpsideDown.Quaternion()));
+	TestEqual(TEXT("A blocked recovery does not publish a new stream"), Scene.Vehicle->ServerDriveSnapshot.StreamId, BeforeRecovery);
+
+	Wall->GetOwner()->Destroy();
+	int32 IntermediatePoses = 0;
+	uint32 RecoveryStream = 0;
+	for (float Elapsed = 0.f; Elapsed < 2.f; Elapsed += 0.1f)
+	{
+		Advance(Scene, 0.1f);
+		if (Scene.Vehicle->ServerDriveSnapshot.bRolloverRecovering)
+		{
+			RecoveryStream = Scene.Vehicle->ServerDriveSnapshot.StreamId;
+			const FQuat Pose = Root->GetComponentQuat();
+			if (!Pose.Equals(UpsideDown.Quaternion()) && !Pose.Equals(Upright.Quaternion()))
+			{
+				++IntermediatePoses;
+			}
+		}
+	}
+	TestTrue(TEXT("Recovery publishes several intermediate poses before reaching upright"), IntermediatePoses > 1);
+	TestTrue(TEXT("The car recovers at the same location and keeps its heading"),
+		Root->GetComponentLocation().Equals(RestPosition) && Root->GetComponentQuat().Equals(Upright.Quaternion()));
+	TestTrue(TEXT("The recovery stream finishes with a grounded and stopped vehicle"), Scene.Movement->IsGrounded()
+		&& RecoveryStream != BeforeRecovery && Scene.Vehicle->ServerDriveSnapshot.StreamId == RecoveryStream
+		&& !Scene.Vehicle->ServerDriveSnapshot.bRolloverRecovering && Scene.Movement->Velocity.IsNearlyZero());
+	Scene.Input(1.f);
+	Scene.Step(0.25f);
+	TestTrue(TEXT("The recovered car can accelerate"), Scene.Vehicle->GetActorLocation().Y > RestPosition.Y);
+
+	// 중력 영향을 제거해 루프 천장에 정상 접지한 자세를 정지한 채 검증한다.
+	FMWVehicleDriveConfig CeilingConfig = Config;
+	CeilingConfig.GravityScale = 0.f;
+	MWVehicleTests::FScene Ceiling(CeilingConfig);
+	Ceiling.AddBox(RestPosition + FVector::UpVector * (2.0 * Extent.Z + Config.GroundClearance), Extent);
+	Ceiling.Reset(RestPosition, UpsideDown);
+	Ceiling.Step(0.1f);
+	TestTrue(TEXT("The inverted loop fixture has normal ground support"), Ceiling.Movement->IsGrounded());
+	const uint32 OnCeiling = Ceiling.Vehicle->ServerDriveSnapshot.StreamId;
+	Advance(Ceiling, 2.f);
+	TestTrue(TEXT("Grounded inverted driving keeps the same pose and stream"), Ceiling.Movement->IsGrounded()
+		&& Ceiling.Vehicle->GetActorQuat().Equals(UpsideDown.Quaternion()) && Ceiling.Vehicle->ServerDriveSnapshot.StreamId == OnCeiling);
+
+	FMWVehicleDriveConfig DisabledConfig = Config;
+	DisabledConfig.RolloverRecoveryDelay = 0.f;
+	MWVehicleTests::FScene Disabled(DisabledConfig);
+	Disabled.Reset(RestPosition, UpsideDown);
+	Advance(Disabled, 2.f);
+	TestTrue(TEXT("Vehicle data can disable automatic recovery"),
+		Disabled.Vehicle->GetActorQuat().Equals(UpsideDown.Quaternion()));
 	return true;
 }
 
@@ -1588,6 +1684,7 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		Sent.LastProcessedMoveId = 7;
 		Sent.bDriveAllowed = bAllowed;
 		Sent.bFinishCollisionDisabled = !bAllowed;
+		Sent.bRolloverRecovering = bAllowed;
 		Sent.RoundEpoch = 42;
 		Sent.Location = FVector(100, 200, 300);
 		Sent.Velocity = FVector(800, 0, 0);
@@ -1608,6 +1705,7 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		FMWVehicleDriveSnapshot Received;
 		Received.bDriveAllowed = !bAllowed;
 		Received.bFinishCollisionDisabled = bAllowed;
+		Received.bRolloverRecovering = !bAllowed;
 		Received.ItemControlLockRemaining = 0.8f;
 		Received.ItemSpinYawRate = 200.f;
 		Received.SizeMultiplier = 2.f;
@@ -1618,6 +1716,7 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Full drive snapshot serializes successfully"), bWrite && bRead && Reader.Tell() == Reader.TotalSize());
 		TestEqual(TEXT("Permission is transmitted"), Received.bDriveAllowed, bAllowed);
 		TestEqual(TEXT("Finish collision state shares the authoritative pose"), Received.bFinishCollisionDisabled, Sent.bFinishCollisionDisabled);
+		TestEqual(TEXT("Rollover recovery is transmitted with the pose"), Received.bRolloverRecovering, Sent.bRolloverRecovering);
 		TestEqual(TEXT("Round epoch is transmitted with the stream"), Received.RoundEpoch, Sent.RoundEpoch);
 		TestEqual(TEXT("Stream survives serialization"), Received.StreamId, Sent.StreamId);
 		TestEqual(TEXT("ACK survives serialization"), Received.LastProcessedMoveId, Sent.LastProcessedMoveId);

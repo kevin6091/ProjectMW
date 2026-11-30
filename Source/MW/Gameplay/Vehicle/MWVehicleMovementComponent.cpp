@@ -295,6 +295,11 @@ void UMWVehicleMovementComponent::TickComponent(float DeltaTime, ELevelTick Tick
 			return;
 		}
 	}
+	if (RolloverRecovery.IsSet())
+	{
+		// 복원 중에는 권한 Pawn의 회전 스텝만 충돌체를 움직인다.
+		return;
+	}
 	if (Vehicle && !Vehicle->CanDrive())
 	{
 		ResetDriveInput();
@@ -408,6 +413,7 @@ void UMWVehicleMovementComponent::CaptureDriveSnapshot(FMWVehicleDriveSnapshot& 
 
 	OutSnapshot.Velocity = Velocity;
 	OutSnapshot.bGrounded = bGrounded;
+	OutSnapshot.bRolloverRecovering = RolloverRecovery.IsSet();
 	OutSnapshot.ImpactYawRate = ImpactYawRate;
 	OutSnapshot.ItemControlLockRemaining = ItemControlLockRemaining;
 	OutSnapshot.ItemSpinYawRate = ItemSpinYawRate;
@@ -621,6 +627,7 @@ void UMWVehicleMovementComponent::ResetDriveInput()
 void UMWVehicleMovementComponent::OnTeleported()
 {
 	Super::OnTeleported();
+	ResetRolloverRecovery();
 	SetTrackLiftBase(nullptr);
 	TrackBoostEndTime = -1.0;
 	TrackSurfaceEndTime = -1.0;
@@ -905,37 +912,6 @@ FQuat UMWVehicleMovementComponent::CalculateSteeringRotation(const FQuat& BaseRo
 
 	// 월드 공간의 노면 축 회전을 기준 자세에 적용한다.
 	return (SteeringRotation * BaseRotation).GetNormalized();
-}
-
-FVector UMWVehicleMovementComponent::CalculateRotationGroundOffset(const FQuat& FromRotation,
-	const FQuat& ToRotation) const
-{
-	if (!bGrounded || !UpdatedPrimitive)
-	{
-		return FVector::ZeroVector;
-	}
-
-	const FVector Normal = GroundNormal.GetSafeNormal();
-
-	if (Normal.IsNearlyZero())
-	{
-		return FVector::ZeroVector;
-	}
-
-	const FCollisionShape Shape = UpdatedPrimitive->GetCollisionShape();
-
-	if (!Shape.IsBox())
-	{
-		return FVector::ZeroVector;
-	}
-
-	// 실제 충돌체 크기를 사용하므로 BP에서 조정한 크기도 반영된다.
-	const FVector Extent = Shape.GetBox();
-
-	const double Before = CalculateBoxSupportRadius(Extent, FromRotation, Normal);
-	const double After = CalculateBoxSupportRadius(Extent, ToRotation, Normal);
-
-	return Normal * (After - Before);
 }
 
 bool UMWVehicleMovementComponent::IsVehiclePoseBlocked(const FVector& Location, const FQuat& Rotation, float ShapeInflation,
@@ -1696,6 +1672,30 @@ bool UMWVehicleMovementComponent::UpdateGroundRotation(float DeltaTime, TArrayVi
 	const FQuat SteeredRotation = CalculateSteeringRotation(AlignedRotation, DeltaTime);
 	const FQuat DesiredRotation = (FQuat(FVector::UpVector, FMath::DegreesToRadians(ImpactAngle)) * SteeredRotation).GetNormalized();
 
+	const bool bRotated = TryApplyGroundRotation(DesiredRotation, Normal, Shape.GetBox(), PredictedContacts);
+	TargetRotation = UpdatedComponent->GetComponentQuat();
+	return bRotated;
+}
+
+bool UMWVehicleMovementComponent::TryMoveVehicleToPose(const FVector& Location, const FQuat& Rotation)
+{
+	// 지상 회전에서 사용하던 위치·회전 오차 범위로 스윕의 도착 여부를 확인한다.
+	constexpr double PositionTolerance = 0.01;
+	FHitResult Hit;
+	SafeMoveUpdatedComponent(Location - UpdatedComponent->GetComponentLocation(), Rotation, true, Hit);
+
+	return IsValid(UpdatedComponent)
+		&& !Hit.bStartPenetrating
+		&& !Hit.IsValidBlockingHit()
+		&& UpdatedComponent->GetComponentLocation().Equals(Location, PositionTolerance)
+		&& UpdatedComponent->GetComponentQuat().Equals(Rotation, UE_KINDA_SMALL_NUMBER);
+}
+
+bool UMWVehicleMovementComponent::TryApplyGroundRotation(const FQuat& DesiredRotation, const FVector& Normal, const FVector& Extent,
+	TArrayView<const FMWVehicleContactSample> PredictedContacts)
+{
+	const double Radius = Extent.Size();
+	const FQuat StartRotation = UpdatedComponent->GetComponentQuat();
 	const double AngleDegrees = FMath::RadiansToDegrees(StartRotation.AngularDistance(DesiredRotation));
 
 	if (AngleDegrees <= KINDA_SMALL_NUMBER)
@@ -1706,28 +1706,7 @@ bool UMWVehicleMovementComponent::UpdateGroundRotation(float DeltaTime, TArrayVi
 	// 일반적인 회전은 약 1도 단위로 나눈다.
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt(AngleDegrees / 1.0), 1, 16);
 
-	const double Radius = Shape.GetBox().Size();
-
 	FScopedMovementUpdate ScopedMove(UpdatedComponent, EScopedUpdate::DeferredUpdates);
-
-	const auto MoveTo = [&](const FVector& Location, const FQuat& Rotation) -> bool
-	{
-		FHitResult Hit;
-
-		SafeMoveUpdatedComponent(
-			Location - UpdatedComponent->GetComponentLocation(),
-			Rotation,
-			true,
-			Hit);
-
-		return IsValid(UpdatedComponent)
-			&& !Hit.bStartPenetrating
-			&& !Hit.IsValidBlockingHit()
-			&& UpdatedComponent->GetComponentLocation().Equals(
-				Location, 0.01)
-			&& UpdatedComponent->GetComponentQuat().Equals(
-				Rotation, 0.0001);
-	};
 
 	for (int32 Step = 1; Step <= Steps; ++Step)
     {
@@ -1745,9 +1724,10 @@ bool UMWVehicleMovementComponent::UpdateGroundRotation(float DeltaTime, TArrayVi
             ToRotation,
             0.5).GetNormalized();
 
-        const FVector Offset = CalculateRotationGroundOffset(FromRotation, ToRotation);
-
-        const FVector MidOffset = CalculateRotationGroundOffset(FromRotation, MidRotation);
+        // 회전 전후에 실제 Box가 법선 방향으로 차지하는 길이만큼 높이를 보정한다.
+        const double FromRadius = CalculateBoxSupportRadius(Extent, FromRotation, Normal);
+        const double Offset = CalculateBoxSupportRadius(Extent, ToRotation, Normal) - FromRadius;
+        const double MidOffset = CalculateBoxSupportRadius(Extent, MidRotation, Normal) - FromRadius;
 
         // 중간 자세에서 이 구간의 회전 궤적을 덮도록
         // 검사 Box의 각 반크기에 여유를 추가한다.
@@ -1767,12 +1747,12 @@ bool UMWVehicleMovementComponent::UpdateGroundRotation(float DeltaTime, TArrayVi
         const double Lift = FMath::Max(
             0.0,
             FMath::Max(
-                FVector::DotProduct(Offset, Normal),
-                FVector::DotProduct(MidOffset, Normal) + Padding * NormalProjection));
+                Offset,
+                MidOffset + Padding * NormalProjection));
 
         const FVector RaisedLocation = FromLocation + Normal * Lift;
 
-        const FVector ToLocation = FromLocation + Offset;
+        const FVector ToLocation = FromLocation + Normal * Offset;
 
         const bool bRotationBlocked = IsVehiclePoseBlocked(
             RaisedLocation,
@@ -1780,20 +1760,17 @@ bool UMWVehicleMovementComponent::UpdateGroundRotation(float DeltaTime, TArrayVi
             static_cast<float>(Padding), PredictedContacts);
 
         if (bRotationBlocked
-            || !MoveTo(RaisedLocation, FromRotation)
-            || !MoveTo(RaisedLocation, ToRotation)
-            || !MoveTo(ToLocation, ToRotation))
+            || !TryMoveVehicleToPose(RaisedLocation, FromRotation)
+            || !TryMoveVehicleToPose(RaisedLocation, ToRotation)
+            || !TryMoveVehicleToPose(ToLocation, ToRotation))
         {
             // 간격 확보와 앞 구간의 회전까지 모두 되돌린다.
             ScopedMove.RevertMove();
 
-            TargetRotation = UpdatedComponent->GetComponentQuat();
-        	
             return false;
         }
     }
 
-    TargetRotation = UpdatedComponent->GetComponentQuat();
     return true;
 }
 
@@ -2716,24 +2693,7 @@ FQuat UMWVehicleMovementComponent::CalculateGroundAlignRotation(const FQuat& Cur
 		return CurrentRotation;
 	}
 
-	// 현재 전방을 노면에 투영해 진행 방향을 유지한다.
-	FVector Forward = FVector::VectorPlaneProject(CurrentRotation.GetAxisX(), Up).GetSafeNormal();
-
-	if (Forward.IsNearlyZero())
-	{
-		// 전방 투영이 불가능하면 현재 오른쪽 방향을 이용한다.
-		const FVector Right = FVector::VectorPlaneProject(CurrentRotation.GetAxisY(), Up).GetSafeNormal();
-
-		Forward = FVector::CrossProduct(Right, Up).GetSafeNormal();
-
-		if (Forward.IsNearlyZero())
-		{
-			return CurrentRotation;
-		}
-	}
-
-	// X는 전방, Z는 노면 법선인 목표 자세를 만든다.
-	const FQuat DesiredRotation = FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat();
+	const FQuat DesiredRotation = MakeGroundRotation(CurrentRotation, Up, CurrentRotation.GetAxisX());
 
 	const double Angle = CurrentRotation.AngularDistance(DesiredRotation);
 
@@ -2750,4 +2710,21 @@ FQuat UMWVehicleMovementComponent::CalculateGroundAlignRotation(const FQuat& Cur
 	const double Alpha = FMath::Min(1.0, MaxStepAngle / Angle);
 
 	return FQuat::Slerp(CurrentRotation, DesiredRotation, Alpha).GetNormalized();
+}
+
+FQuat UMWVehicleMovementComponent::MakeGroundRotation(const FQuat& CurrentRotation, const FVector& Normal,
+	const FVector& PreferredForward)
+{
+	// 선호 진행 방향을 노면에 투영하고, 유효하지 않으면 현재 차체 축을 사용한다.
+	FVector Forward = FVector::VectorPlaneProject(PreferredForward, Normal).GetSafeNormal();
+	if (Forward.IsNearlyZero())
+	{
+		Forward = FVector::VectorPlaneProject(CurrentRotation.GetAxisX(), Normal).GetSafeNormal();
+	}
+	if (Forward.IsNearlyZero())
+	{
+		Forward = FVector::CrossProduct(CurrentRotation.GetAxisY(), Normal).GetSafeNormal();
+	}
+
+	return Forward.IsNearlyZero() ? CurrentRotation : FRotationMatrix::MakeFromXZ(Forward, Normal).ToQuat();
 }

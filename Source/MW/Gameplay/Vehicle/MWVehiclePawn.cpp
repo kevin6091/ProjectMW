@@ -229,14 +229,32 @@ USphereComponent* AMWVehiclePawn::CreateWheelSuspensionCollision(const FVector& 
     return Wheel;
 }
 
-// 기존 Pawn 틱 뒤에 캐시한 바퀴·자국 표시만 갱신한다.
+// 서버의 주행 복귀 판정과 차체·바퀴 표시를 갱신한다.
 void AMWVehiclePawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-	if (HasAuthority() && GetWorld()->GetTimeSeconds() >= NextRaceFailureCheck)
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (HasAuthority() && VehicleMovement->RolloverRecovery.IsSet())
 	{
-		NextRaceFailureCheck = GetWorld()->GetTimeSeconds() + 0.25;
+		// 시작과 끝 사이의 자세는 같은 스트림으로 보내 원격 차량에서 이어서 재생한다.
+		const bool bFinished = VehicleMovement->AdvanceRolloverRecovery(DeltaSeconds);
+		PublishDriveSnapshot();
+		if (bFinished)
+		{
+			ForceNetUpdate();
+		}
+	}
+	if (HasAuthority() && Now >= NextRaceFailureCheck)
+	{
+		NextRaceFailureCheck = Now + 0.25;
 		if (auto* Mode = GetWorld()->GetAuthGameMode<AMWGameplayGameMode>()) Mode->CheckPlayerRaceFailure(*this);
+
+		// 전복 자세에서 새 스트림을 시작해 이전 입력의 재생을 막는다.
+		if (VehicleMovement->TryStartRolloverRecovery(Now))
+		{
+			DriveInput = FMWVehicleDriveInput{};
+			ResetDriveStream();
+		}
 	}
     // main의 차체 완충을 먼저 계산한 뒤 바퀴·자국 표시를 갱신한다.
     UpdateGroundVisual(DeltaSeconds);
