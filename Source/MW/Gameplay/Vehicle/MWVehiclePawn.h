@@ -15,6 +15,7 @@ class UCameraComponent;
 class UNiagaraComponent;
 class UAudioComponent;
 class UBoxComponent;
+class UMeshComponent;
 class USphereComponent;
 class USceneComponent;
 class UMWVehicleMovementComponent;
@@ -202,6 +203,21 @@ private:
     void StopEngineAudio();
 
 	bool IsVisualBranch(USceneComponent* Component);
+	void CacheCheckpointBlinkMeshes();
+	void UpdateCheckpointBlink();
+
+	UPROPERTY(EditDefaultsOnly, Category = "MW|Checkpoint Recovery", meta = (ClampMin = "0", Units = "s"))
+	float CheckpointBlinkSeconds = 0.9f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "MW|Checkpoint Recovery", meta = (ClampMin = "0.05", Units = "s"))
+	float CheckpointBlinkInterval = 0.15f;
+
+	UPROPERTY(Replicated)
+	double CheckpointBlinkStartedAt = -1.0;
+
+	TArray<TWeakObjectPtr<UMeshComponent>> CheckpointBlinkMeshes;
+	TArray<TWeakObjectPtr<UMeshComponent>> HiddenCheckpointBlinkMeshes;
+	bool bCheckpointBlinkHidden = false;
 
 	static constexpr float DriveStep = 1.f / 120.f;
 	static constexpr float MaxDriveStepTime = 12.f * DriveStep;
@@ -401,6 +417,12 @@ private:
 	void SmoothDrivePresentation(float DeltaTime);
 	FTransform GetLocalDrivePresentation() const;
 	void ResetDrivePresentation();
+
+	// 출발 시점에서 평상시 추적 카메라로 돌아오는 로컬 표시 가중치다.
+	float StartCameraBlend = 0.f;
+	TWeakObjectPtr<AActor> StartCameraTrack;
+	FTransform StartCameraFrame;
+	void UpdateStartCamera(float DeltaTime, FMinimalViewInfo& View);
 	double GetDriveServerTime() const;
 	double GetDrivePredictionTime() const;
 
