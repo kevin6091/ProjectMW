@@ -40,6 +40,8 @@ public:
 	void RequestConfirmTrack(int32 SessionId, int32 Revision, int32 OfferId);
 	void RestoreArrivalInput();
 	EMWRoomPhase GetConstructionPresentationPhase() const;
+	AActor* GetTrackPlacementGhost(int32 SessionId, int32 MemberId) const;
+	TOptional<FTransform> GetPendingTrackInstallPose(int32 SessionId) const;
 	void SetTrackSelectionBoard(AMWTrackSelectionBoard* Board);
 	void RequestTrackHover(int32 SessionId, int32 Revision, int32 OfferId);
 	void RequestTrackCursor(int32 SessionId, int32 Revision, bool bVisible, const FVector& Position);

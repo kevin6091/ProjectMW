@@ -227,6 +227,10 @@ public:
     // 실제 바닥 렌더러와 동일한 평면 높이를 설치 트랙 연출에서 사용한다.
     bool TryGetFloorZ(double& OutZ) const;
 
+    void SetTrackCourseClearance(TArray<FBox> Bounds);
+    void SetTrackPreviewClearance(TArray<FBox> Near, TArray<FBox> SightTargets, const FVector& Eye);
+    float TrackClearanceBlendSeconds = 0.f;
+
 protected:
     // 지정된 테마 입력이 준비된 뒤 배경을 초기화하고 설정된 가시성 갱신을 시작한다.
     virtual void BeginPlay() override;
@@ -234,6 +238,7 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+
     static constexpr double CmPerUnityUnit = 100;
     static constexpr double TileUnity = 500;
     static constexpr double TileCm = TileUnity * CmPerUnityUnit;
@@ -258,6 +263,23 @@ private:
         FTransform Transform;
     };
 
+    struct FTrackDecorationPart
+    {
+        TWeakObjectPtr<UInstancedStaticMeshComponent> Renderer;
+        int32 Index;
+        FTransform Original;
+        FBox LocalBounds;
+    };
+
+    struct FTrackDecoration
+    {
+        FVector Pivot;
+        FBox Bounds = FBox(ForceInit);
+        TArray<FTrackDecorationPart, TInlineAllocator<1>> Parts;
+        double Alpha = 1.0;
+        uint8 Mask = 0;
+    };
+
     struct FTile
     {
         bool Generated = false;
@@ -271,6 +293,10 @@ private:
         TArray<FPlacement> Placements;
 
         TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Renderers;
+        FBox DecorationBounds = FBox(ForceInit);
+        TArray<FTrackDecoration> Decorations;
+        uint8 TrackClearanceMask = 0;
+        bool bBlendingClearance = false;
     };
 
     UPROPERTY()
@@ -331,6 +357,23 @@ private:
     bool UsingPlayerProjection = false;
 
     TWeakObjectPtr<AActor> PreparedView;
+
+    static constexpr uint8 TrackPreviewMask = 1;
+    static constexpr uint8 TrackCourseMask = 2;
+
+    struct FTrackSight
+    {
+        FBox Bounds = FBox(ForceInit);
+        TArray<FPlane, TInlineAllocator<12>> Planes;
+    };
+
+    TArray<FBox> TrackCourseBounds;
+    TArray<FBox> TrackPreviewBounds;
+    TArray<FBox> TrackSightTargets;
+    FVector TrackPreviewEye = FVector::ZeroVector;
+    TArray<FTrackSight> TrackSightVolumes;
+    FTimerHandle TrackClearanceTimer;
+    double LastClearanceTick = 0.0;
     bool InitialViewPending = true;
     bool bAllowInitialControllerView = false;
 
@@ -361,6 +404,12 @@ private:
 
     // 재사용 정책에 맞춰 타일 표시를 숨기거나 해제해 렌더러 수를 제한한다.
     void ReleaseTileRenderers(FTile& Tile);
+
+    void RefreshTrackClearance(uint8 Mask);
+    void ApplyTrackClearance(FTile& Tile, uint8 Mask);
+    void TickTrackClearance();
+    void WriteTrackDecoration(const FTrackDecoration& Decoration, TSet<UInstancedStaticMeshComponent*>& DirtyRenderers);
+    static FTrackSight MakeTrackSight(const FVector& Eye, const FBox& Target);
 
     bool UsesPrewarm() const
     {
