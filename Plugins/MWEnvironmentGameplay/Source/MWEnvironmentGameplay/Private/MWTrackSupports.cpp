@@ -19,6 +19,15 @@
 const FName UMWEnvironmentGameplay::ParticleAgeParameter(TEXT("Age"));
 const FName UMWEnvironmentGameplay::ParticleSeedParameter(TEXT("Seed"));
 
+namespace
+{
+bool IsReadySupportRoad(const UPrimitiveComponent& Part)
+{
+    return Part.IsRegistered() && Part.IsQueryCollisionEnabled()
+        && Part.ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag);
+}
+}
+
 bool UMWEnvironmentGameplay::TraceRoad(UPrimitiveComponent& Road, const FVector& At, FVector& Out, bool bFromBelow)
 {
     const FBoxSphereBounds& Bounds = Road.Bounds;
@@ -69,7 +78,7 @@ bool UMWEnvironmentGameplay::FitScaffoldToRoad(const AActor& Piece, FVector& Out
     double Closest = TNumericLimits<double>::Max();
     for (UPrimitiveComponent* Part : Components)
     {
-        if (!Part->ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag) || !Part->IsQueryCollisionEnabled())
+        if (!IsReadySupportRoad(*Part))
         {
             continue;
         }
@@ -134,7 +143,7 @@ double UMWEnvironmentGameplay::FitScaffoldHead(const AActor& Piece, const FVecto
     TInlineComponentArray<UPrimitiveComponent*> Roads(&Piece);
     Roads.RemoveAll([](const UPrimitiveComponent* Part)
     {
-        return !Part->ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag) || !Part->IsQueryCollisionEnabled();
+        return !IsReadySupportRoad(*Part);
     });
 
     double Top = Center.Z;
@@ -170,7 +179,7 @@ TArray<FVector> UMWEnvironmentGameplay::SampleTrackSurfaces(const AActor& Piece,
     TInlineComponentArray<UPrimitiveComponent*> Components(&Piece);
     for (UPrimitiveComponent* Road : Components)
     {
-        if (!Road->ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag) || !Road->IsQueryCollisionEnabled())
+        if (!IsReadySupportRoad(*Road))
         {
             continue;
         }
@@ -237,7 +246,7 @@ int32 UMWEnvironmentGameplay::FindSupportBlockingPiece(const FTrackSupportBuild&
         TInlineComponentArray<UPrimitiveComponent*> Parts(Piece.Actor);
         for (UPrimitiveComponent* Road : Parts)
         {
-            if (!Road->ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag) || !Road->IsQueryCollisionEnabled()) continue;
+            if (!IsReadySupportRoad(*Road)) continue;
             const FBox Overlap = Road->Bounds.GetBox().Overlap(Prism);
             if (!Overlap.IsValid) continue;
 
@@ -313,15 +322,28 @@ void UMWEnvironmentGameplay::RefreshTrackSupports()
     }
     bObservedOpenPlacement |= Session.bIsOpen;
     const bool bCanBuildSupports = !TrackSupportMesh.IsNull() && Generator->TryGetFloorZ(FloorZ);
-    TSet<TWeakObjectPtr<AActor>> ReadyRoads;
+    // 클라이언트에서는 설치 액터가 복제된 다음 틱에 고정 노면 충돌이 붙을 수 있다.
+    // 기존 준비 갱신에서 조회 가능한 컴포넌트가 달라졌을 때만 철골 관통을 다시 검사한다.
+    TSet<TWeakObjectPtr<UPrimitiveComponent>> ReadyRoads;
     for (const FMWPlacedTrack& Piece : Session.PlacedTracks)
     {
-        if (IsValid(Piece.Actor)) ReadyRoads.Add(Piece.Actor.Get());
+        if (!IsValid(Piece.Actor))
+        {
+            continue;
+        }
+        const TInlineComponentArray<UPrimitiveComponent*> Parts(Piece.Actor);
+        for (UPrimitiveComponent* Road : Parts)
+        {
+            if (IsReadySupportRoad(*Road))
+            {
+                ReadyRoads.Add(Road);
+            }
+        }
     }
-    if (SupportRoadActors.Num() != ReadyRoads.Num() || Algo::AnyOf(ReadyRoads,
-        [this](const TWeakObjectPtr<AActor>& Road) { return !SupportRoadActors.Contains(Road); }))
+    if (SupportRoadComponents.Num() != ReadyRoads.Num() || Algo::AnyOf(ReadyRoads,
+        [this](const TWeakObjectPtr<UPrimitiveComponent>& Road) { return !SupportRoadComponents.Contains(Road); }))
     {
-        SupportRoadActors = MoveTemp(ReadyRoads);
+        SupportRoadComponents = MoveTemp(ReadyRoads);
         for (auto& Entry : TrackSupports) UpdateSupportBlockingPiece(Entry.Value, Session);
     }
 
@@ -544,7 +566,7 @@ void UMWEnvironmentGameplay::ResetTrackSupports()
     }
     TrackLaidSprites.Reset();
     ResolvedSupportPieces.Reset();
-    SupportRoadActors.Reset();
+    SupportRoadComponents.Reset();
     PresentedTrackEffects.Reset();
     SupportSessionId = INDEX_NONE;
     bObservedOpenPlacement = false;

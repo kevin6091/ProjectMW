@@ -204,7 +204,7 @@ private:
     int32 SupportSessionId = INDEX_NONE;
     bool bObservedOpenPlacement = false;
     TSet<int32> ResolvedSupportPieces;
-    TSet<TWeakObjectPtr<AActor>> SupportRoadActors;
+    TSet<TWeakObjectPtr<UPrimitiveComponent>> SupportRoadComponents;
     TMap<int32, FTrackSupportBuild> TrackSupports;
     TArray<FTrackLaidSprite> TrackLaidSprites;
     TSet<int32> PresentedTrackEffects;
