@@ -91,7 +91,7 @@ public:
 
     // 서버가 고른 체크포인트 후보로 안전 이동한다. 성공한 후보에서만 속도를 초기화한다.
     bool RespawnAtCheckpoint(const FVector& Location, const FRotator& Rotation);
-    void ApplyItemHit(const FVector& Direction, float Speed, float ControlLockDuration, float SpinDegrees);
+    void ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees = 0.f);
     bool SetBodyMultipliers(float Size, float Mass, float TransitionDuration = 0.f);
     float GetBodySizeMultiplier() const { return BodySizeMultiplier; }
     bool FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit) const;

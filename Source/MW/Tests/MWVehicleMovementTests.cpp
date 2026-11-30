@@ -254,7 +254,7 @@ bool FMWVehicleItemHitTest::RunTest(const FString& Parameters)
 	constexpr int32 LockFrames = 54;
 	constexpr float KnockbackSpeed = 1100.f;
 	Scene.Step(FrameTime);
-	Scene.Vehicle->ApplyItemHit(FVector::ForwardVector, KnockbackSpeed, LockFrames * FrameTime, 360.f);
+	Scene.Vehicle->ApplyItemHit(FVector::ForwardVector * KnockbackSpeed, LockFrames * FrameTime, 360.f);
 	Scene.Input(1.f, 1.f, -1.f, true);
 	double SpinAngle = 0.0;
 	double PreviousYaw = Scene.Vehicle->GetActorRotation().Yaw;
@@ -286,12 +286,26 @@ bool FMWVehicleItemHitTest::RunTest(const FString& Parameters)
 	Scene.Step(0.1f);
 	TestTrue(TEXT("Driver input can accelerate the stopped vehicle again"), Scene.Movement->Velocity.X > 0.f);
 
-	Scene.Vehicle->ApplyItemHit(-FVector::RightVector, KnockbackSpeed, 0.9f, 360.f);
+	Scene.Vehicle->ApplyItemHit(-FVector::RightVector * KnockbackSpeed, 0.9f, 360.f);
 	TestTrue(TEXT("A later hit locks input again"), Scene.Vehicle->IsItemControlLocked());
 	TestTrue(TEXT("Race respawn succeeds"), Scene.Vehicle->RespawnAtCheckpoint(FVector(2500, 0, 31), FRotator::ZeroRotator));
 	TestFalse(TEXT("Respawn clears the hit lock"), Scene.Vehicle->IsItemControlLocked());
 	Scene.Step(FrameTime);
 	TestTrue(TEXT("No hit spin continues after respawn"), Scene.Vehicle->GetActorRotation().IsNearlyZero(0.1));
+
+	Scene.Reset();
+	Scene.Step(FrameTime);
+	constexpr float BlastLockDuration = .25f;
+	Scene.Vehicle->ApplyItemHit(FVector::ForwardVector * KnockbackSpeed, BlastLockDuration);
+	Scene.Input(1.f, 1.f, -1.f, true);
+	Scene.Step(FrameTime);
+	TestTrue(TEXT("A blast locks steering and drift without spinning the vehicle"),
+		Scene.Vehicle->IsItemControlLocked() && Scene.Movement->GetSteeringInput() == 0.f
+		&& !Scene.Movement->IsDriftControlActive() && Scene.Vehicle->GetActorRotation().IsNearlyZero(.1));
+	Scene.Input(0.f);
+	Scene.Step(BlastLockDuration);
+	TestFalse(TEXT("The blast lock expires"), Scene.Vehicle->IsItemControlLocked());
+	TestTrue(TEXT("Blast knockback keeps coasting after input returns"), Scene.Movement->Velocity.X > 0.f);
 	return true;
 }
 

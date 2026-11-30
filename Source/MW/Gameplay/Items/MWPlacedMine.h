@@ -46,5 +46,7 @@ private:
     float ArmingDelay = 0.f;
     float Lifetime = 0.f;
     float KnockbackSpeed = 0.f;
+    float UpwardKnockbackSpeed = 0.f;
+    float ControlLockDuration = 0.f;
     bool bArmed = false;
 };

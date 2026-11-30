@@ -108,6 +108,13 @@ struct FMWItemMineData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm/s"))
 	float KnockbackSpeed = 1000.f;
+
+	// 지뢰 중심에서 멀어지는 넉백에 월드 Z 방향 속도를 더한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "cm/s"))
+	float UpwardKnockbackSpeed = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", ClampMax = "3", Units = "s"))
+	float ControlLockDuration = 0.f;
 };
 
 USTRUCT(BlueprintType)
@@ -155,6 +162,9 @@ struct FMWItemBallisticData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact", meta = (ClampMin = "0", Units = "cm/s"))
 	float KnockbackSpeed = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact", meta = (ClampMin = "0", ClampMax = "3", Units = "s"))
+	float ControlLockDuration = 0.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Debug")
 	FColor PreviewColor = FColor::White;

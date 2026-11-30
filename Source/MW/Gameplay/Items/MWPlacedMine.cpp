@@ -30,6 +30,8 @@ void AMWPlacedMine::Initialize(const FMWItemMineData& Data)
     ArmingDelay = Data.ArmingDelay;
     Lifetime = Data.Lifetime;
     KnockbackSpeed = Data.KnockbackSpeed;
+    UpwardKnockbackSpeed = Data.UpwardKnockbackSpeed;
+    ControlLockDuration = Data.ControlLockDuration;
 }
 
 void AMWPlacedMine::BeginPlay()
@@ -81,8 +83,9 @@ void AMWPlacedMine::HandleOverlap(UPrimitiveComponent*, AActor* OtherActor, UPri
     bArmed = false;
     Trigger->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     const FVector Direction = (Vehicle->GetActorLocation() - GetActorLocation()).GetSafeNormal();
-    // 지뢰의 피격 효과는 중심에서 바깥으로 향하는 넉백이다.
-    Vehicle->ApplyItemHit(Direction.IsNearlyZero() ? GetActorUpVector() : Direction, KnockbackSpeed, 0.f, 0.f);
+    // 바깥쪽 넉백의 수평 성분을 두고 월드 Z로만 추가 속도를 준다.
+    const FVector Knockback = (Direction.IsNearlyZero() ? GetActorUpVector() : Direction) * KnockbackSpeed;
+    Vehicle->ApplyItemHit(Knockback + FVector::UpVector * UpwardKnockbackSpeed, ControlLockDuration);
     MulticastExplode();
     Destroy();
 }

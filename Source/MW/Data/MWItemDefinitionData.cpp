@@ -23,6 +23,7 @@ UMWItemDefinitionData* UMWItemDefinitionData::FindById(EMWItemId Id)
 bool UMWItemDefinitionData::HasValidDefinition() const
 {
 	const auto IsPositive = [](float Value) { return FMath::IsFinite(Value) && Value > 0.f; };
+	const auto IsNonNegative = [](float Value) { return FMath::IsFinite(Value) && Value >= 0.f; };
 	const bool bHasMountedSequence = !Presentation.VisualClass.IsNull() && !Presentation.Attach.IsNull()
 		&& !Presentation.Use.IsNull() && !Presentation.Detach.IsNull();
 	switch (ItemId)
@@ -36,8 +37,7 @@ bool UMWItemDefinitionData::HasValidDefinition() const
 			&& IsPositive(AreaHit.ImpactDelay) && IsPositive(AreaHit.UseDuration)
 			&& AreaHit.UseDuration >= AreaHit.ImpactDelay
 			&& IsPositive(AreaHit.Radius) && IsPositive(AreaHit.HalfHeight) && IsPositive(AreaHit.KnockbackSpeed)
-			&& FMath::IsFinite(AreaHit.ControlLockDuration) && AreaHit.ControlLockDuration >= 0.f
-			&& FMath::IsFinite(AreaHit.SpinDegrees) && AreaHit.SpinDegrees >= 0.f;
+			&& IsNonNegative(AreaHit.ControlLockDuration) && IsNonNegative(AreaHit.SpinDegrees);
 	case EMWItemId::GrowPotion:
 		return bHasMountedSequence && FMath::IsWithinInclusive(Growth.SizeMultiplier, 1.f, 10.f)
 			&& FMath::IsFinite(Growth.MassMultiplier) && Growth.MassMultiplier >= 1.f && IsPositive(Growth.Duration)
@@ -46,14 +46,15 @@ bool UMWItemDefinitionData::HasValidDefinition() const
 		return bHasMountedSequence && IsPositive(Mine.PlacementDelay) && IsPositive(Mine.ArmingDelay)
 			&& FMath::IsFinite(Mine.Lifetime) && Mine.Lifetime > Mine.ArmingDelay
 			&& IsPositive(Mine.PlacementClearance) && IsPositive(Mine.GroundSearchDistance)
-			&& IsPositive(Mine.TriggerRadius) && IsPositive(Mine.KnockbackSpeed);
+			&& IsPositive(Mine.TriggerRadius) && IsPositive(Mine.KnockbackSpeed)
+			&& IsNonNegative(Mine.UpwardKnockbackSpeed) && IsNonNegative(Mine.ControlLockDuration);
 	case EMWItemId::MortarLauncher:
 		return bHasMountedSequence && !Ballistic.MuzzleOffset.ContainsNaN() && IsPositive(Ballistic.LaunchSpeed)
 			&& FMath::IsWithinInclusive(Ballistic.LaunchPitch, -90.f, 90.f) && IsPositive(Ballistic.GravityScale)
 			&& IsPositive(Ballistic.ProjectileRadius) && IsPositive(Ballistic.MaxFlightTime) && Ballistic.SamplesPerSecond > 0
 			&& Ballistic.TraceChannel < ECC_MAX && Ballistic.ProjectileMesh && !Ballistic.ProjectileMeshRotation.ContainsNaN()
 			&& IsPositive(Ballistic.ImpactRadius) && IsPositive(Ballistic.KnockbackSpeed)
-			&& FMath::IsFinite(Ballistic.PreviewThickness) && Ballistic.PreviewThickness >= 0.f;
+			&& IsNonNegative(Ballistic.ControlLockDuration) && IsNonNegative(Ballistic.PreviewThickness);
 	default:
 		return false;
 	}
