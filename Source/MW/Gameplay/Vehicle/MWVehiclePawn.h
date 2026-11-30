@@ -15,6 +15,7 @@ class UCameraComponent;
 class UNiagaraComponent;
 class UAudioComponent;
 class UBoxComponent;
+class UMeshComponent;
 class USphereComponent;
 class USceneComponent;
 class UMWVehicleMovementComponent;
@@ -90,6 +91,13 @@ public:
 
     // 서버가 고른 체크포인트 후보로 안전 이동한다. 성공한 후보에서만 속도를 초기화한다.
     bool RespawnAtCheckpoint(const FVector& Location, const FRotator& Rotation);
+    void ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees = 0.f);
+    bool SetBodyMultipliers(float Size, float Mass, float TransitionDuration = 0.f);
+    float GetBodySizeMultiplier() const { return BodySizeMultiplier; }
+    bool FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit) const;
+
+    UFUNCTION(BlueprintPure, Category = "MW|Drive")
+    bool IsItemControlLocked() const;
 
     // main의 차체 표시 완충 뒤에 캐시한 바퀴·자국 표시를 갱신한다.
     virtual void Tick(float DeltaSeconds) override;
@@ -195,6 +203,21 @@ private:
     void StopEngineAudio();
 
 	bool IsVisualBranch(USceneComponent* Component);
+	void CacheCheckpointBlinkMeshes();
+	void UpdateCheckpointBlink();
+
+	UPROPERTY(EditDefaultsOnly, Category = "MW|Checkpoint Recovery", meta = (ClampMin = "0", Units = "s"))
+	float CheckpointBlinkSeconds = 0.9f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "MW|Checkpoint Recovery", meta = (ClampMin = "0.05", Units = "s"))
+	float CheckpointBlinkInterval = 0.15f;
+
+	UPROPERTY(Replicated)
+	double CheckpointBlinkStartedAt = -1.0;
+
+	TArray<TWeakObjectPtr<UMeshComponent>> CheckpointBlinkMeshes;
+	TArray<TWeakObjectPtr<UMeshComponent>> HiddenCheckpointBlinkMeshes;
+	bool bCheckpointBlinkHidden = false;
 
 	static constexpr float DriveStep = 1.f / 120.f;
 	static constexpr float MaxDriveStepTime = 12.f * DriveStep;
@@ -375,12 +398,34 @@ private:
 	void UpdateNearbyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime);
 	void SmoothProxyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime);
 	void ResetDriveStream();
+	bool FindBodyResizeLocation(float Size, FVector& Target) const;
+	void ResizeBodyAt(float Size, float Mass, const FVector& Target);
+	void TickBodyTransition(float DeltaSeconds);
+	void ApplyBodyMultipliers(float Size, float Mass);
+	float BodySizeMultiplier = 1.f;
+	float BodyMassMultiplier = 1.f;
+	struct FBodyTransition
+	{
+		float StartSize = 1.f;
+		float StartMass = 1.f;
+		float TargetSize = 1.f;
+		float TargetMass = 1.f;
+		float Duration = 0.f;
+		float Elapsed = 0.f;
+	};
+	FBodyTransition BodyTransition;
 	void PublishDriveSnapshot(bool bNewStream = false);
 	void ReconcilePredictedDrive();
 	void SimulatePredictedMove(FPredictedMove& Move, bool bReplaying = false);
 	void SmoothDrivePresentation(float DeltaTime);
 	FTransform GetLocalDrivePresentation() const;
 	void ResetDrivePresentation();
+
+	// 출발 시점에서 평상시 추적 카메라로 돌아오는 로컬 표시 가중치다.
+	float StartCameraBlend = 0.f;
+	TWeakObjectPtr<AActor> StartCameraTrack;
+	FTransform StartCameraFrame;
+	void UpdateStartCamera(float DeltaTime, FMinimalViewInfo& View);
 	double GetDriveServerTime() const;
 	double GetDrivePredictionTime() const;
 

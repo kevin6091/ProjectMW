@@ -1,0 +1,37 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Kismet/GameplayStaticsTypes.h"
+#include "MWItemBallisticProjectile.generated.h"
+
+class UStaticMeshComponent;
+struct FMWItemBallisticData;
+
+// 발사 시 서버가 산출한 경로를 따라가고, 착탄 시점에 실제 차량을 판정한다.
+UCLASS()
+class MW_API AMWItemBallisticProjectile : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AMWItemBallisticProjectile();
+    void Initialize(const FMWItemBallisticData& Data, FPredictProjectilePathResult&& InFlightPath);
+    virtual void Tick(float DeltaSeconds) override;
+
+protected:
+    virtual void BeginPlay() override;
+
+private:
+    void ResolveImpact(const FVector& ImpactPoint);
+
+    UPROPERTY(VisibleAnywhere, Category = "MW|Items")
+    TObjectPtr<UStaticMeshComponent> Mesh;
+
+    FPredictProjectilePathResult FlightPath;
+    float ImpactRadius = 0.f;
+    float KnockbackSpeed = 0.f;
+    float ControlLockDuration = 0.f;
+    float FlightTime = 0.f;
+    int32 NextPointIndex = 1;
+};

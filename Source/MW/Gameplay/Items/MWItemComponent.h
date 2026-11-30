@@ -3,11 +3,20 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Engine/TimerHandle.h"
+#include "Gameplay/Items/MWItemTypes.h"
+#include "Engine/NetSerialization.h"
 #include "UObject/SoftObjectPtr.h"
 #include "MWItemComponent.generated.h"
 
 class ALevelSequenceActor;
 class AMWGameplayGameState;
+class AMWItemBallisticProjectile;
+class AMWMountedItemPresentation;
+class AMWPlacedMine;
+class AMWVehiclePawn;
+class UMWItemDefinitionData;
+struct FMWItemMineData;
+struct FMWItemGrowthData;
 class ULevelSequence;
 class USceneComponent;
 class UStaticMesh;
@@ -44,11 +53,19 @@ struct FMWBoosterPresentation
     double FiringEndsAt = 0.0;
 };
 
-UENUM(BlueprintType)
-enum class EMWItemId : uint8
+USTRUCT()
+struct FMWMountedItemPresentationState
 {
-    None,
-    Booster
+    GENERATED_BODY()
+
+    UPROPERTY()
+    EMWItemId ItemId = EMWItemId::None;
+
+    UPROPERTY()
+    double UseEndsAt = -1.0;
+
+    UPROPERTY()
+    uint8 UsesRemaining = 0;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMWHeldItemChanged, EMWItemId, ItemId);
@@ -73,7 +90,11 @@ public:
     FMWHeldItemChanged OnHeldItemChanged;
 
     // 서버 권한·소유 차량·허용 단계·빈 슬롯을 검사한 뒤 지급 ID와 보유 상태를 갱신한다.
-    bool TryGrantBooster();
+    bool TryGrantItem(EMWItemId ItemId);
+    EMWItemId TryGrantRandomItem(TConstArrayView<EMWItemId> Pool);
+
+    // 사용 연출이 남아 있으면 종료 후 한 번만 무작위 지급을 처리한다.
+    bool RequestRandomItem();
 
     // 로컬 소유 차량의 실제 보유 아이템만 서버 사용 요청으로 전달한다.
     void RequestUseItem();
@@ -88,9 +109,9 @@ public:
     bool IsBoosterJetActive() const;
 
     // 활성 효과에 적용할 설정 배율이다. 아이템 사용 승인·종료 시각·Snapshot은 변경하지 않는다.
-    float GetBoosterSpeedMultiplier() const { return BoosterSpeedMultiplier; }
+    float GetBoosterSpeedMultiplier() const;
 
-    float GetBoosterAccelerationMultiplier() const { return BoosterAccelerationMultiplier; }
+    float GetBoosterAccelerationMultiplier() const;
 
     // 복제된 종료 시각에서 남은 초를 계산하고 이미 끝났으면 0을 반환한다.
     float GetBoosterTimeRemaining() const;
@@ -100,6 +121,7 @@ protected:
     virtual void BeginPlay() override;
 
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
     // 기존 BP 장착값을 최우선으로 사용한다. 차량 에셋에 저장된 override는 그대로 유지한다.
     UPROPERTY(EditDefaultsOnly, Category = "MW|Items|Booster Visual")
@@ -113,7 +135,6 @@ protected:
     float BoosterExhaustLengthScale = 6.2f;
 
 private:
-    static constexpr double BoosterDurationSeconds = 2.0;
     static const FName BoosterBaseTag;
     static const FName BoosterBodyTag;
     static const FName BoosterNozzleTag;
@@ -129,12 +150,14 @@ private:
 
     FBoosterMount GetBoosterMount(const AActor& Vehicle, const AActor& Booster);
 
-    // 예측과 권한 시뮬레이션이 같은 값을 사용해야 하므로 서버·클라이언트에 동일한 Config를 배포한다.
-    UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Items|Booster", meta = (ClampMin = "1"))
-    float BoosterSpeedMultiplier = 1.25f;
+    UPROPERTY(Transient)
+    TObjectPtr<UMWItemDefinitionData> BoosterDefinition;
 
-    UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Items|Booster", meta = (ClampMin = "1"))
-    float BoosterAccelerationMultiplier = 1.5f;
+    UPROPERTY(Transient)
+    TObjectPtr<UMWItemDefinitionData> HammerDefinition;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMWItemDefinitionData> MortarDefinition;
 
     // Config의 차량별 기본값이다. BP override가 없을 때만 사용한다.
     UPROPERTY(Config)
@@ -151,6 +174,34 @@ private:
 
     // 보유 값과 외형 상태를 함께 갱신하고 실제 변경만 소유자 UI에 알린다.
     void SetCurrentItem(EMWItemId ItemId);
+    void ResolveHammerHit();
+    bool BeginGrowth(AMWVehiclePawn& Vehicle, const FMWItemGrowthData& Growth);
+    void FinishGrowth();
+    void EndGrowth();
+    bool QueueMinePlacement(const AMWVehiclePawn& Vehicle, const FMWItemMineData& Mine);
+    void ClearMines();
+    bool LaunchBallisticProjectile(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition);
+    void ClearProjectiles();
+
+    const UMWItemDefinitionData* GetMountedItemDefinition(EMWItemId ItemId) const;
+    void RemoveMountedVisual();
+
+    UFUNCTION()
+    void OnRep_MountedPresentation();
+
+    UPROPERTY(ReplicatedUsing = OnRep_MountedPresentation)
+    FMWMountedItemPresentationState MountedPresentation;
+
+    TWeakObjectPtr<AMWMountedItemPresentation> MountedVisual;
+    EMWItemId PresentedMountedItem = EMWItemId::None;
+    double LastPresentedUseEnd = -1.0;
+    FTimerHandle HammerImpactTimer;
+    FTimerHandle GrowthTimer;
+    float GrowthTransitionDuration = 0.f;
+    FTimerHandle MinePlacementTimer;
+    TArray<TWeakObjectPtr<AMWPlacedMine>> PlacedMines;
+    TArray<TWeakObjectPtr<AMWItemBallisticProjectile>> ActiveProjectiles;
+    FTimerHandle RandomItemRequestTimer;
 
     // 기본 외형과 음원을 준비하되 원본 시퀀스는 CDO 시점에 강제로 로드하지 않는다.
     void LoadBoosterVisualAssets();
@@ -235,7 +286,7 @@ private:
     void OnRep_CurrentItem();
 
     UFUNCTION(Server, Reliable)
-    void ServerUseItem(uint32 ExpectedGrantId);
+    void ServerUseItem(uint32 ExpectedGrantId, uint8 ExpectedUsesRemaining);
 
     UPROPERTY(ReplicatedUsing = OnRep_CurrentItem)
     EMWItemId CurrentItemId = EMWItemId::None;
