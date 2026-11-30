@@ -1,5 +1,6 @@
 #include "MWEnvironmentGameplay.h"
 
+#include "Algo/AnyOf.h"
 #include "CollisionQueryParams.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -9,6 +10,7 @@
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
 #include "Gameplay/Track/MWTrackRuntimeComponent.h"
+#include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "MWEnvironmentRestore.h"
 #include "System/GameState/MWGameplayGameState.h"
@@ -126,6 +128,40 @@ bool UMWEnvironmentGameplay::FitScaffoldToRoad(const AActor& Piece, FVector& Out
     return OutWidth > UE_SMALL_NUMBER;
 }
 
+double UMWEnvironmentGameplay::FitScaffoldHead(const AActor& Piece, const FVector& Center, const FQuat& Rotation,
+    const FVector& HalfFootprint)
+{
+    TInlineComponentArray<UPrimitiveComponent*> Roads(&Piece);
+    Roads.RemoveAll([](const UPrimitiveComponent* Part)
+    {
+        return !Part->ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag) || !Part->IsQueryCollisionEnabled();
+    });
+
+    double Top = Center.Z;
+    // 폭뿐 아니라 앞뒤 깊이의 접점도 검사한다. 경사와 뱅크에서는 중심보다 낮은 노면이 있다.
+    const FVector Along = Rotation.RotateVector(FVector::ForwardVector) * HalfFootprint.X;
+    const FVector Across = Rotation.RotateVector(FVector::RightVector) * HalfFootprint.Y;
+    for (int32 X = 0; X < WidthMeasurements; ++X)
+    {
+        const double U = 2.0 * X / (WidthMeasurements - 1) - 1.0;
+        for (int32 Y = 0; Y < WidthMeasurements; ++Y)
+        {
+            const double V = 2.0 * Y / (WidthMeasurements - 1) - 1.0;
+            const FVector Probe = Center + Along * U + Across * V;
+            for (UPrimitiveComponent* Road : Roads)
+            {
+                const FBox Bounds = Road->Bounds.GetBox();
+                FVector Underside;
+                if (Bounds.Min.Z < Top && Bounds.IsInsideOrOnXY(Probe) && TraceRoad(*Road, Probe, Underside))
+                {
+                    Top = FMath::Min(Top, Underside.Z);
+                }
+            }
+        }
+    }
+    return Top;
+}
+
 TArray<FVector> UMWEnvironmentGameplay::SampleTrackSurfaces(const AActor& Piece, const FVector& Center, double Spacing)
 {
     constexpr int32 GridResolution = 9;
@@ -187,11 +223,84 @@ TArray<FVector> UMWEnvironmentGameplay::SampleTrackSurfaces(const AActor& Piece,
     return Sites;
 }
 
+int32 UMWEnvironmentGameplay::FindSupportBlockingPiece(const FTrackSupportBuild& Build,
+    const FMWTrackPlacementSession& Session) const
+{
+    const FVector HalfFootprint = ActiveTrackSupportMesh->GetBoundingBox().GetExtent() * Build.ScaleXY;
+    const FBox Prism = FBox(FVector(-HalfFootprint.X, -HalfFootprint.Y, -Build.Height),
+        FVector(HalfFootprint.X, HalfFootprint.Y, 0)).TransformBy(FTransform(Build.Rotation, Build.Top));
+    const FVector Drop(0, 0, Build.Height);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(MWTrackSupportClearance));
+    for (const FMWPlacedTrack& Piece : Session.PlacedTracks)
+    {
+        if (Piece.PieceId == Build.PieceId || !IsValid(Piece.Actor)) continue;
+        TInlineComponentArray<UPrimitiveComponent*> Parts(Piece.Actor);
+        for (UPrimitiveComponent* Road : Parts)
+        {
+            if (!Road->ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag) || !Road->IsQueryCollisionEnabled()) continue;
+            const FBox Overlap = Road->Bounds.GetBox().Overlap(Prism);
+            if (!Overlap.IsValid) continue;
+
+            // 맞닿는 영역만 표본으로 삼아 큰 철골 옆을 스치는 좁은 도로도 검사한다.
+            for (int32 X = 0; X < WidthMeasurements; ++X)
+            {
+                const double Px = FMath::Lerp(Overlap.Min.X, Overlap.Max.X, X / (WidthMeasurements - 1.0));
+                for (int32 Y = 0; Y < WidthMeasurements; ++Y)
+                {
+                    const double Py = FMath::Lerp(Overlap.Min.Y, Overlap.Max.Y, Y / (WidthMeasurements - 1.0));
+                    const FVector Head(Px, Py, Build.Top.Z);
+                    const FVector Local = Build.Rotation.UnrotateVector(Head - Build.Top);
+                    if (FMath::Abs(Local.X) > HalfFootprint.X || FMath::Abs(Local.Y) > HalfFootprint.Y) continue;
+                    FHitResult Hit;
+                    if (Road->LineTraceComponent(Hit, Head, Head - Drop, Query)
+                        && (Hit.bStartPenetrating || (Hit.Distance > UE_KINDA_SMALL_NUMBER
+                            && Hit.Distance < Build.Height - UE_KINDA_SMALL_NUMBER)))
+                    {
+                        return Piece.PieceId;
+                    }
+                }
+            }
+        }
+    }
+    return INDEX_NONE;
+}
+
+void UMWEnvironmentGameplay::UpdateSupportBlockingPiece(FTrackSupportBuild& Build, const FMWTrackPlacementSession& Session)
+{
+    const int32 Previous = Build.BlockingPiece;
+    Build.BlockingPiece = FindSupportBlockingPiece(Build, Session);
+    if (Previous == Build.BlockingPiece) return;
+    if (Build.BlockingPiece != INDEX_NONE)
+    {
+        // 나중에 설치된 하부 도로도 보호한다. 해당 철골 층만 지우고 다른 조각의 설치 연출은 건드리지 않는다.
+        for (const TWeakObjectPtr<UStaticMeshComponent>& Entry : Build.Sections)
+        {
+            if (UStaticMeshComponent* Section = Entry.Get()) Section->DestroyComponent();
+        }
+        Build.Sections.Reset();
+        Build.RevealedLayers = 0;
+    }
+    if (IsTrackPlacementVerificationEnabled())
+    {
+        UE_LOG(LogTemp, Display, TEXT("[MWTrackSupports] clearance world=%s session=%d piece=%d oldBlocker=%d blocker=%d"),
+            *GetWorld()->GetOutermost()->GetName(), Session.SessionId, Build.PieceId, Previous, Build.BlockingPiece);
+    }
+}
+
+bool UMWEnvironmentGameplay::HasPendingTrackSupports() const
+{
+    for (const auto& Entry : TrackSupports)
+    {
+        if (Entry.Value.IsPending()) return true;
+    }
+    return false;
+}
+
 void UMWEnvironmentGameplay::RefreshTrackSupports()
 {
-    double FloorZ;
+    double FloorZ = 0.0;
     const auto* Construction = State ? State->GetConstructionComponent() : nullptr;
-    if (!Construction || TrackSupportMesh.IsNull() || !Generator->TryGetFloorZ(FloorZ))
+    if (!Construction)
     {
         return;
     }
@@ -203,6 +312,18 @@ void UMWEnvironmentGameplay::RefreshTrackSupports()
         SupportSessionId = Session.SessionId;
     }
     bObservedOpenPlacement |= Session.bIsOpen;
+    const bool bCanBuildSupports = !TrackSupportMesh.IsNull() && Generator->TryGetFloorZ(FloorZ);
+    TSet<TWeakObjectPtr<AActor>> ReadyRoads;
+    for (const FMWPlacedTrack& Piece : Session.PlacedTracks)
+    {
+        if (IsValid(Piece.Actor)) ReadyRoads.Add(Piece.Actor.Get());
+    }
+    if (SupportRoadActors.Num() != ReadyRoads.Num() || Algo::AnyOf(ReadyRoads,
+        [this](const TWeakObjectPtr<AActor>& Road) { return !SupportRoadActors.Contains(Road); }))
+    {
+        SupportRoadActors = MoveTemp(ReadyRoads);
+        for (auto& Entry : TrackSupports) UpdateSupportBlockingPiece(Entry.Value, Session);
+    }
 
     for (const FMWPlacedTrack& Piece : Session.PlacedTracks)
     {
@@ -219,8 +340,20 @@ void UMWEnvironmentGameplay::RefreshTrackSupports()
         {
             continue;
         }
-        const double Height = Top.Z - FloorZ;
-        if (Height <= UE_SMALL_NUMBER)
+        const double StartedAt = GetWorld()->GetTimeSeconds();
+        // 재선택에서 보존한 도로에는 설치 효과를 반복하지 않는다.
+        const bool bAnimateSupport = bObservedOpenPlacement && Piece.PieceId > Session.BaseCoursePieceCount;
+        if (bAnimateSupport && !UMWTrackRuntimeSubsystem::IsCourseOnlyTrack(Piece.TrackClass)
+            && !PresentedTrackEffects.Contains(Piece.PieceId))
+        {
+            PresentedTrackEffects.Add(Piece.PieceId);
+            PlayTrackLaidEffects(*Piece.Actor, Piece.PieceId, RoadSurface, Width, StartedAt);
+        }
+        if (!bCanBuildSupports)
+        {
+            continue;
+        }
+        if (Top.Z - FloorZ <= UE_SMALL_NUMBER)
         {
             ResolvedSupportPieces.Add(Piece.PieceId);
             continue;
@@ -231,45 +364,48 @@ void UMWEnvironmentGameplay::RefreshTrackSupports()
             ActiveTrackSupportMesh = TrackSupportMesh.LoadSynchronous();
             if (!ActiveTrackSupportMesh)
             {
-                return;
+                continue;
             }
         }
 
-        const FVector MeshSize = ActiveTrackSupportMesh->GetBoundingBox().GetSize();
+        const FBox MeshBounds = ActiveTrackSupportMesh->GetBoundingBox();
+        const FVector MeshSize = MeshBounds.GetSize();
         if (MeshSize.X <= UE_SMALL_NUMBER || MeshSize.Z <= UE_SMALL_NUMBER)
         {
-            return;
+            ResolvedSupportPieces.Add(Piece.PieceId);
+            continue;
         }
 
         const double ScaleXY = Width / MeshSize.X;
+        const FQuat Rotation = Across.Rotation().Quaternion();
+        const double CenterTop = Top.Z;
+        Top.Z = FitScaffoldHead(*Piece.Actor, Top, Rotation, MeshBounds.GetExtent() * ScaleXY);
+        const double Height = Top.Z - FloorZ;
+        ResolvedSupportPieces.Add(Piece.PieceId);
+        if (Height <= UE_SMALL_NUMBER)
+        {
+            continue;
+        }
         // 층을 이어 높은 조각에서도 가로대 사이 간격과 사선 각도가 과하게 늘어나지 않게 한다.
         const int32 Layers = FMath::Clamp(FMath::RoundToInt(Height / (MeshSize.Z * ScaleXY)), 1, 16);
-        const double StartedAt = GetWorld()->GetTimeSeconds();
-        // 재선택으로 세션이 바뀌어도 보존된 도로의 골조는 완성 상태로 복원한다.
-        const bool bAnimateSupport = bObservedOpenPlacement && Piece.PieceId > Session.BaseCoursePieceCount;
         const double RevealDelay = bAnimateSupport ? FMath::Max(0.0f, TrackSupportRevealSeconds) : 0.0;
         const double AssemblyDuration = bAnimateSupport ? FMath::Max(0.0f, TrackSupportAssemblySeconds) : 0.0;
-        const FRotator Rotation = Across.Rotation();
-        PendingSupportBuilds.Add({Piece.PieceId, Top, Rotation.Quaternion(), Height, ScaleXY,
+        FTrackSupportBuild& Build = TrackSupports.Add(Piece.PieceId, FTrackSupportBuild{Piece.PieceId, Top, Rotation, Height, ScaleXY,
             StartedAt, RevealDelay, AssemblyDuration, Layers});
-        ResolvedSupportPieces.Add(Piece.PieceId);
-
-        if (bAnimateSupport)
-        {
-            PlayTrackLaidEffects(*Piece.Actor, Piece.PieceId, RoadSurface, Width, StartedAt);
-        }
+        UpdateSupportBlockingPiece(Build, Session);
+        if (Build.BlockingPiece != INDEX_NONE) continue;
         if (IsTrackPlacementVerificationEnabled())
         {
-            UE_LOG(LogTemp, Display, TEXT("[MWTrackSupports] begin world=%s session=%d piece=%d width=%.2f layers=%d floor=%.2f top=%s delay=%.3f assembly=%.3f"),
+            UE_LOG(LogTemp, Display, TEXT("[MWTrackSupports] begin world=%s session=%d piece=%d width=%.2f layers=%d floor=%.2f top=%s centerTop=%.2f delay=%.3f assembly=%.3f"),
                 *GetWorld()->GetOutermost()->GetName(), Session.SessionId, Piece.PieceId,
-                Width, Layers, FloorZ, *Top.ToCompactString(), RevealDelay, AssemblyDuration);
+                Width, Layers, FloorZ, *Top.ToCompactString(), CenterTop, RevealDelay, AssemblyDuration);
         }
     }
 
-    if (!PendingSupportBuilds.IsEmpty() && !GetWorld()->GetTimerManager().IsTimerActive(SupportBuildTimer))
+    if ((HasPendingTrackSupports() || !TrackLaidSprites.IsEmpty()) && !GetWorld()->GetTimerManager().IsTimerActive(SupportBuildTimer))
     {
         TickTrackSupportBuilds();
-        if (!PendingSupportBuilds.IsEmpty() || !TrackLaidSprites.IsEmpty())
+        if (HasPendingTrackSupports() || !TrackLaidSprites.IsEmpty())
         {
             GetWorld()->GetTimerManager().SetTimer(SupportBuildTimer, this, &ThisClass::TickTrackSupportBuilds, 1.0f / 60.0f, true);
         }
@@ -315,24 +451,29 @@ void UMWEnvironmentGameplay::PlayTrackLaidEffects(const AActor& Piece, int32 Pie
 void UMWEnvironmentGameplay::TickTrackSupportBuilds()
 {
     const double Now = GetWorld()->GetTimeSeconds();
-    const FBox Bounds = ActiveTrackSupportMesh->GetBoundingBox();
-    PendingSupportBuilds.RemoveAll([this, Now, &Bounds](FTrackSupportBuild& Build)
+    const FBox Bounds = ActiveTrackSupportMesh ? ActiveTrackSupportMesh->GetBoundingBox() : FBox(ForceInit);
+    for (auto& Entry : TrackSupports)
     {
+        FTrackSupportBuild& Build = Entry.Value;
+        if (!Build.IsPending()) continue;
         const double Elapsed = Now - Build.StartedAt;
         if (Elapsed < Build.RevealDelay)
         {
-            return false;
+            continue;
         }
 
         const double HeightPerLayer = Build.Height / Build.Layers;
         const double ScaleZ = HeightPerLayer / Bounds.GetSize().Z;
+        const FVector Center = Bounds.GetCenter();
+        const FVector PivotOffset = Build.Rotation.RotateVector(FVector(Center.X, Center.Y, 0) * Build.ScaleXY);
         // 고정된 최종 위치에 위층부터 드러낸다. 프레임이 늦으면 경과한 층까지 따라간다.
         const double Progress = Build.AssemblyDuration > 0.0
             ? FMath::Clamp((Elapsed - Build.RevealDelay) / Build.AssemblyDuration, 0.0, 1.0) : 1.0;
         const int32 LayerCount = 1 + FMath::FloorToInt((Build.Layers - 1) * Progress);
         for (; Build.RevealedLayers < LayerCount; ++Build.RevealedLayers)
         {
-            const FVector Anchor = Build.Top - FVector(0, 0, Build.RevealedLayers * HeightPerLayer + Bounds.Max.Z * ScaleZ);
+            const FVector Anchor = Build.Top - PivotOffset
+                - FVector(0, 0, Build.RevealedLayers * HeightPerLayer + Bounds.Max.Z * ScaleZ);
             const FTransform Transform(Build.Rotation, Anchor, FVector(Build.ScaleXY, Build.ScaleXY, ScaleZ));
             // 공유 재질에 인스턴싱 사용 플래그가 없어도 일반 메시 렌더링 경로에서 원래 재질을 쓴다.
             auto* Section = NewObject<UStaticMeshComponent>(Generator, NAME_None, RF_Transient);
@@ -345,7 +486,7 @@ void UMWEnvironmentGameplay::TickTrackSupportBuilds()
             Section->SetWorldTransform(Transform);
             Generator->AddInstanceComponent(Section);
             Section->RegisterComponent();
-            TrackSupportComponents.Add(Section);
+            Build.Sections.Add(Section);
             if (IsTrackPlacementVerificationEnabled())
             {
                 UE_LOG(LogTemp, Display, TEXT("[MWTrackSupports] layer world=%s session=%d piece=%d layer=%d/%d elapsed=%.3f bottom=%.2f"),
@@ -355,15 +496,14 @@ void UMWEnvironmentGameplay::TickTrackSupportBuilds()
         }
         if (Build.RevealedLayers < Build.Layers)
         {
-            return false;
+            continue;
         }
         if (IsTrackPlacementVerificationEnabled())
         {
             UE_LOG(LogTemp, Display, TEXT("[MWTrackSupports] complete world=%s session=%d piece=%d layers=%d elapsed=%.3f"),
                 *GetWorld()->GetOutermost()->GetName(), SupportSessionId, Build.PieceId, Build.Layers, Elapsed);
         }
-        return true;
-    });
+    }
     TrackLaidSprites.RemoveAll([Now](const FTrackLaidSprite& Particle)
     {
         UMaterialBillboardComponent* Sprite = Particle.Component.Get();
@@ -386,7 +526,7 @@ void UMWEnvironmentGameplay::TickTrackSupportBuilds()
         }
         return false;
     });
-    if (PendingSupportBuilds.IsEmpty() && TrackLaidSprites.IsEmpty())
+    if (!HasPendingTrackSupports() && TrackLaidSprites.IsEmpty())
     {
         GetWorld()->GetTimerManager().ClearTimer(SupportBuildTimer);
     }
@@ -403,14 +543,18 @@ void UMWEnvironmentGameplay::ResetTrackSupports()
         }
     }
     TrackLaidSprites.Reset();
-    PendingSupportBuilds.Reset();
     ResolvedSupportPieces.Reset();
+    SupportRoadActors.Reset();
+    PresentedTrackEffects.Reset();
     SupportSessionId = INDEX_NONE;
     bObservedOpenPlacement = false;
-    for (UStaticMeshComponent* Section : TrackSupportComponents)
+    for (auto& Entry : TrackSupports)
     {
-        Section->DestroyComponent();
+        for (const TWeakObjectPtr<UStaticMeshComponent>& Section : Entry.Value.Sections)
+        {
+            if (UStaticMeshComponent* Component = Section.Get()) Component->DestroyComponent();
+        }
     }
-    TrackSupportComponents.Reset();
+    TrackSupports.Reset();
     ActiveTrackSupportMesh = nullptr;
 }
