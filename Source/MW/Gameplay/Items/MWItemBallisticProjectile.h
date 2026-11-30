@@ -31,6 +31,7 @@ private:
     FPredictProjectilePathResult FlightPath;
     float ImpactRadius = 0.f;
     float KnockbackSpeed = 0.f;
+    float ControlLockDuration = 0.f;
     float FlightTime = 0.f;
     int32 NextPointIndex = 1;
 };

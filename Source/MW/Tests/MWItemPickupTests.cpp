@@ -335,7 +335,7 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
         ->GetScaledBoxExtent().Equals(BaseExtent * Growth->Growth.SizeMultiplier));
     const FVector BeforeHit = Vehicle->GetVelocity();
     constexpr float TestKnockback = 900.f;
-    Vehicle->ApplyItemHit(FVector::ForwardVector, TestKnockback, 0.f, 0.f);
+    Vehicle->ApplyItemHit(FVector::ForwardVector * TestKnockback, 0.f);
     TestTrue(TEXT("The same hit pushes the heavier vehicle less"),
         (Vehicle->GetVelocity() - BeforeHit).Equals(FVector(TestKnockback / Growth->Growth.MassMultiplier, 0, 0), 1.0));
     AdvanceTimers(Growth->Growth.Duration + .01f);
@@ -391,7 +391,10 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
         Target->SetActorLocation(MineLocation + FVector(0.0, 0.0, BaseExtent.Z + 5.0));
         TestFalse(Target == Vehicle ? TEXT("The placer can detonate its own mine") : TEXT("An opponent can detonate the mine"),
             Placed.IsValid());
-        TestTrue(TEXT("The triggering vehicle is pushed away"), Target->GetVelocity().Z > BeforeHitZ);
+        TestTrue(TEXT("The mine adds upward velocity to the radial knockback"), FMath::IsNearlyEqual(
+            Target->GetVelocity().Z - BeforeHitZ, static_cast<double>(Mine->Mine.KnockbackSpeed + Mine->Mine.UpwardKnockbackSpeed), 1.0));
+        TestTrue(TEXT("The mine locks the triggering vehicle's controls"), Target->IsItemControlLocked());
+        Target->GetMovementComponent()->StopMovementImmediately();
         Opponent->SetActorLocation(OpponentStart);
     }
 
@@ -429,6 +432,7 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
             Shot->Tick(ImpactTime);
             TestFalse(TEXT("The projectile is removed at impact"), Projectile.IsValid());
             TestTrue(TEXT("The blast pushes a vehicle that moved into range after launch"), Opponent->GetVelocity().Z > BeforeImpactZ);
+            TestTrue(TEXT("The mortar hit locks the opponent's controls"), Opponent->IsItemControlLocked());
         }
     }
 

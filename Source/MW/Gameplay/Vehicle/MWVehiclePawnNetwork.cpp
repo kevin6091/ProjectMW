@@ -116,9 +116,9 @@ bool AMWVehiclePawn::IsItemControlLocked() const
 	return VehicleMovement && VehicleMovement->IsItemControlLocked();
 }
 
-void AMWVehiclePawn::ApplyItemHit(const FVector& Direction, float Speed, float ControlLockDuration, float SpinDegrees)
+void AMWVehiclePawn::ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees)
 {
-	if (!HasAuthority() || !CanDrive() || Direction.ContainsNaN() || !FMath::IsFinite(Speed) || Speed <= 0.f)
+	if (!HasAuthority() || !CanDrive() || KnockbackVelocity.ContainsNaN() || KnockbackVelocity.IsNearlyZero())
 	{
 		return;
 	}
@@ -126,15 +126,24 @@ void AMWVehiclePawn::ApplyItemHit(const FVector& Direction, float Speed, float C
 	constexpr float MaxItemKnockbackSpeed = 2000.f;
 	// 커지기로 질량이 늘면 피격 속도와 회전 속도가 줄어든다. 입력 제한 시간은 별도로 계산한다.
 	VehicleMovement->ApplyExternalVelocityChange(
-		Direction.GetSafeNormal() * (FMath::Min(Speed, MaxItemKnockbackSpeed) / BodyMassMultiplier));
+		KnockbackVelocity.GetClampedToMaxSize(MaxItemKnockbackSpeed) / BodyMassMultiplier);
 
 	if (FMath::IsFinite(ControlLockDuration) && ControlLockDuration > KINDA_SMALL_NUMBER && FMath::IsFinite(SpinDegrees))
 	{
-		const float Duration = FMath::Min(ControlLockDuration, 3.f);
-		VehicleMovement->ItemControlLockRemaining = FMath::Max(VehicleMovement->ItemControlLockRemaining, Duration);
-		const float SpinSign = FVector::DotProduct(Direction, GetActorRightVector()) < -KINDA_SMALL_NUMBER ? -1.f : 1.f;
-		VehicleMovement->ItemSpinYawRate = SpinSign * FMath::Clamp(
-			SpinDegrees / VehicleMovement->ItemControlLockRemaining, 0.f, 1440.f) / BodyMassMultiplier;
+		const float PreviousDuration = VehicleMovement->ItemControlLockRemaining;
+		const float Duration = FMath::Max(PreviousDuration, FMath::Min(ControlLockDuration, 3.f));
+		VehicleMovement->ItemControlLockRemaining = Duration;
+		if (SpinDegrees > 0.f)
+		{
+			const float SpinSign = FVector::DotProduct(KnockbackVelocity.GetSafeNormal(), GetActorRightVector())
+				< -KINDA_SMALL_NUMBER ? -1.f : 1.f;
+			VehicleMovement->ItemSpinYawRate = SpinSign * FMath::Clamp(SpinDegrees / Duration, 0.f, 1440.f) / BodyMassMultiplier;
+		}
+		else if (Duration > PreviousDuration)
+		{
+			// 지뢰나 박격포가 회전 중인 차량의 제한 시간을 늘려도 남은 회전량은 유지한다.
+			VehicleMovement->ItemSpinYawRate *= PreviousDuration / Duration;
+		}
 	}
 	PublishDriveSnapshot(false);
 	ForceNetUpdate();

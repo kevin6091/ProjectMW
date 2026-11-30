@@ -28,6 +28,7 @@ void AMWItemBallisticProjectile::Initialize(const FMWItemBallisticData& Data, FP
     FlightPath = MoveTemp(InFlightPath);
     ImpactRadius = Data.ImpactRadius;
     KnockbackSpeed = Data.KnockbackSpeed;
+    ControlLockDuration = Data.ControlLockDuration;
     Mesh->SetStaticMesh(Data.ProjectileMesh);
     Mesh->SetRelativeRotation(Data.ProjectileMeshRotation);
 }
@@ -85,6 +86,7 @@ void AMWItemBallisticProjectile::ResolveImpact(const FVector& ImpactPoint)
 
         HitVehicles.Add(Vehicle);
         const FVector Away = (Vehicle->GetActorLocation() - ImpactPoint).GetSafeNormal();
-        Vehicle->ApplyItemHit(Away.IsNearlyZero() ? FVector::UpVector : Away, KnockbackSpeed, 0.f, 0.f);
+        const FVector Knockback = (Away.IsNearlyZero() ? FVector::UpVector : Away) * KnockbackSpeed;
+        Vehicle->ApplyItemHit(Knockback, ControlLockDuration);
     }
 }
