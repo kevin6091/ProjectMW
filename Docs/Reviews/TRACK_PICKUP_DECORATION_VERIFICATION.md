@@ -35,3 +35,9 @@ UVCS에서 이 파일의 최신 수정이 cs:55이고 작업 시작 시 잠금�
 ## 통합 전 확인
 
 원격 main `37f759d9` 기준으로 Git에서 옮길 내용은 이 문서 한 개다. 적용할 BP는 UVCS 대상이며 Git의 시험 병합이 에셋 충돌이나 획득 동작을 검사하지 않는다. 실제 경기는 로컬 수정 BP와 `cb6d7ec` 계열에서 확인했다. 새 버전을 팀에 인계할 때는 위 SHA-256과 서버 리비전 및 파일 예약 상태를 대조한다.
+
+## 서버 에셋 인계와 통합 경기 확인
+
+UVCS `/main` cs:92의 변경은 `Content/Gameplay/Tracks/BP_Track_WoodStraight_PowerUps.uasset` 한 파일이다. 서버에서 `cm cat`으로 다시 읽은 SHA-256은 `39F2B2D16B9E74D1E7DE60B533197403DD45C6F21674DFCE7FB16BE562594D46`이다. 장식용 중복 외형을 제거한 버전을 사용한다.
+
+통합 3인 PIE에서 실제 배치로 열린 코스를 차량 입력으로 주행해 세 명이 각각 지뢰·박격포·망치 아이템을 획득했다. 다음 라운드에는 호스트가 `BP_Track_WoodStraight_PowerUps` 후보를 직접 클릭했고 서버가 2번 후보를 승인했다. 증거는 `Saved/FeatureHandoff/combined/events.jsonl`, `pie-combined.log`, `combined/cua/pickup-course-p1.png`부터 `pickup-course-p3.png`, `round2-powerups-hover.png`에 있다.
