@@ -36,6 +36,10 @@ bool UMWVehicleDriveData::ValidateConfig(TArray<FText>& OutErrors) const
 	RequireRange(TEXT("MaxGroundAngle"), Config.MaxGroundAngle, 0.f, 89.f);
 	RequireRange(TEXT("GroundDetachSpeed"), Config.GroundDetachSpeed, 0.f, Largest);
 	RequireRange(TEXT("GroundAlignSpeed"), Config.GroundAlignSpeed, 0.f, Largest);
+	RequireRange(TEXT("RolloverRecoveryDelay"), Config.RolloverRecoveryDelay, 0.f, Largest);
+	RequireRange(TEXT("RolloverRecoveryDuration"), Config.RolloverRecoveryDuration, 0.01f, Largest);
+	RequireRange(TEXT("RolloverRecoveryMinTilt"), Config.RolloverRecoveryMinTilt, 0.f, 180.f);
+	RequireRange(TEXT("RolloverRecoveryMaxSpeed"), Config.RolloverRecoveryMaxSpeed, 0.f, Largest);
 	// 서스펜션이 120Hz 주행 단계에서 안정적으로 계산되는 범위를 검증한다.
 	RequireRange(TEXT("SuspensionCompressionTravel"), Config.SuspensionCompressionTravel, 1.f, Largest);
 	RequireRange(TEXT("SuspensionReboundTravel"), Config.SuspensionReboundTravel, 1.f, Largest);

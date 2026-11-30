@@ -136,6 +136,7 @@ private:
 	// 현재 회전에서 노면에 정렬된 목표 회전을 계산한다.
 	// 실제 충돌체를 움직이거나 회전시키지는 않는다.
 	FQuat CalculateGroundAlignRotation(const FQuat& CurrentRotation, float DeltaTime) const;
+	static FQuat MakeGroundRotation(const FQuat& CurrentRotation, const FVector& Normal, const FVector& PreferredForward);
 	// 최근 바닥 검사에서 접지 조건을 만족했는지
 	bool bGrounded = false;
 	// 실제 접촉면의 법선.
@@ -159,9 +160,10 @@ private:
 	// 실제 충돌체나 TargetRotation은 변경하지 않는다.
 	FQuat CalculateSteeringRotation(const FQuat& BaseRotation, float DeltaTime) const;
 
-	// 회전 전후에 노면과의 간격을 유지하기 위한 위치 보정량.
-	// 현재 차량의 Box 충돌체를 기준으로 계산한다.
-	FVector CalculateRotationGroundOffset(const FQuat& FromRotation, const FQuat& ToRotation) const;
+	// 지상 회전과 전복 복원에서 같은 차체 스윕 및 중간 자세 검사를 사용한다.
+	bool TryMoveVehicleToPose(const FVector& Location, const FQuat& Rotation);
+	bool TryApplyGroundRotation(const FQuat& DesiredRotation, const FVector& Normal, const FVector& Extent,
+		TArrayView<const FMWVehicleContactSample> PredictedContacts = {});
 
 	// 해당 위치와 회전에 실제 차체 충돌이 발생하는지 검사한다.
 	bool IsVehiclePoseBlocked(const FVector& Location, const FQuat& Rotation, float ShapeInflation = 0.f,
@@ -188,6 +190,30 @@ private:
 	void UpdateGroundState(FVector* OutOrientationNormal = nullptr);
 	// 예측 접촉을 포함해 노면 정렬과 조향을 적용하고, 실제 충돌체를 움직였는지 반환한다.
 	bool UpdateGroundRotation(float DeltaTime, TArrayView<const FMWVehicleContactSample> PredictedContacts);
+
+	// 서버의 저빈도 검사에만 쓰는 실제 차체 샘플이다. 예측/복제 상태에 넣지 않는다.
+	TOptional<double> LastRolloverSampleTime;
+	TOptional<double> RolloverCandidateSince;
+	FVector LastRolloverLocation = FVector::ZeroVector;
+	FQuat LastRolloverRotation = FQuat::Identity;
+	FVector LastGroundedForward = FVector::ZeroVector;
+
+	struct FRolloverRecovery
+	{
+		FQuat StartRotation = FQuat::Identity;
+		FQuat UprightRotation = FQuat::Identity;
+		FVector SupportPoint = FVector::ZeroVector;
+		FVector SupportNormal = FVector::UpVector;
+		TWeakObjectPtr<UPrimitiveComponent> SupportComponent;
+		double ElapsedTime = 0.0;
+	};
+	TOptional<FRolloverRecovery> RolloverRecovery;
+
+	void ResetRolloverRecovery();
+	bool TryStartRolloverRecovery(double SampleTime);
+	bool AdvanceRolloverRecovery(float DeltaTime);
+	bool FindRolloverSupport(const FVector& Extent, FHitResult& OutSupport) const;
+	bool TryApplyRolloverPose(const FVector& Extent, const FRolloverRecovery& Recovery, const FQuat& DesiredRotation);
 	
 	// 이전 노면의 접선 속도를 새 노면으로 회전시킨다.
 	// 외력·점프에 의한 분리 속도와 접지 여부는 호출부에서 판단한다.

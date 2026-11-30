@@ -107,6 +107,7 @@ void AMWVehiclePawn::PublishDriveSnapshot(bool bNewStream)
 		&& Snapshot.ImpactYawRate == ServerDriveSnapshot.ImpactYawRate
 		&& Snapshot.SuspensionSpeed == ServerDriveSnapshot.SuspensionSpeed
 		&& Snapshot.bGrounded == ServerDriveSnapshot.bGrounded
+		&& Snapshot.bRolloverRecovering == ServerDriveSnapshot.bRolloverRecovering
 		&& (!Snapshot.bGrounded || Snapshot.GroundNormal.Equals(ServerDriveSnapshot.GroundNormal, GroundNormalTolerance)))
 	{
 		return;
@@ -151,8 +152,14 @@ void AMWVehiclePawn::TickNetworkDrive(float DeltaTime)
 	{
 		return;
 	}
-	if (bPredicting)
+	if (bPredicting && !ServerDriveSnapshot.bRolloverRecovering)
 	{
+		if (!ProxySnapshots.IsEmpty())
+		{
+			// 복원 재생이 끝난 소유자는 최신 서버 자세·ACK에서 다시 예측한다.
+			ProxySnapshots.Reset();
+			AppliedStreamId = 0;
+		}
 		TickPredictedDrive(DeltaTime);
 	}
 }
@@ -160,7 +167,8 @@ void AMWVehiclePawn::TickNetworkDrive(float DeltaTime)
 void AMWVehiclePawn::ServerSubmitDriveMoves_Implementation(uint32 StreamId, const TArray<FMWVehicleMoveCommand>& Moves)
 {
 	RefreshDrivePermission();
-	if (!CanDrive() || StreamId != ServerDriveSnapshot.StreamId || StreamId == 0 || !GetNetConnection()
+	if (VehicleMovement->RolloverRecovery.IsSet() || !CanDrive()
+		|| StreamId != ServerDriveSnapshot.StreamId || StreamId == 0 || !GetNetConnection()
 		|| !IsPlayerControlled() || IsLocallyControlled() || Moves.Num() > MaxMovesPerPacket)
 	{
 		return;
@@ -182,6 +190,10 @@ void AMWVehiclePawn::ServerSubmitDriveMoves_Implementation(uint32 StreamId, cons
 
 void AMWVehiclePawn::TickAuthorityDrive(float DeltaTime)
 {
+	if (VehicleMovement->RolloverRecovery.IsSet())
+	{
+		return;
+	}
 	if (!CanDrive())
 	{
 		// Tick과 스냅샷 경로는 유지한다. 중력·관성·다른 차량의 충격만 차단한다.
@@ -728,7 +740,19 @@ void AMWVehiclePawn::UpdateDrivePresentation(float DeltaTime)
 	{
 		PresentationTick->SetLocalPrerequisite(nullptr);
 	}
-	if (HasAuthority())
+	if (HasAuthority() && VehicleMovement->RolloverRecovery.IsSet())
+	{
+		// 서버 화면은 이 프레임에 충돌 검사를 마친 자세를 표시한다.
+		DrivePresentation->SetWorldLocationAndRotation(CollisionRoot->GetComponentLocation(), CollisionRoot->GetComponentQuat());
+	}
+	else if (!HasAuthority() && ServerDriveSnapshot.bRolloverRecovering)
+	{
+		// 소유자와 관전자 모두 같은 서버 회전 샘플을 보간한다.
+		const FMWVehicleDriveSnapshot Presentation = GetProxyDrivePresentation(DeltaTime);
+		VehicleMovement->ApplyDriveSnapshot(Presentation);
+		DrivePresentation->SetWorldLocationAndRotation(Presentation.Location, Presentation.Rotation);
+	}
+	else if (HasAuthority())
 	{
 		if (bLocalDriver)
 		{
@@ -855,7 +879,7 @@ void AMWVehiclePawn::SmoothProxyPresentation(FMWVehicleDriveSnapshot& Presentati
 FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTime)
 {
 	const double ServerNow = GetDriveServerTime();
-	if (AppliedStreamId != ServerDriveSnapshot.StreamId)
+	if (AppliedStreamId != ServerDriveSnapshot.StreamId || ProxySnapshots.IsEmpty())
 	{
 		// 텔레포트나 조종 변경은 이전 경로와 이어서 보간하지 않는다.
 		bHasProxyPresentation = false;

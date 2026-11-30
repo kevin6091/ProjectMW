@@ -58,6 +58,10 @@ struct FMWVehicleDriveSnapshot
 	UPROPERTY()
 	bool bGrounded = false;
 
+	// 복원 중에는 예측 이동을 쉬고 서버가 보낸 중간 자세를 보간한다.
+	UPROPERTY()
+	bool bRolloverRecovering = false;
+
 	// 보정 재실행의 이전 접촉면도 위치·속도와 같은 스냅샷으로 복원한다.
 	UPROPERTY()
 	FVector_NetQuantizeNormal GroundNormal = FVector::UpVector;

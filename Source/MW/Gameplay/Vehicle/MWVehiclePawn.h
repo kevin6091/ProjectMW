@@ -231,6 +231,9 @@ private:
     friend class UMWItemComponent;
 	friend class UMWVehiclePresentationComponent;
 	friend class FMWRaceDriveNetworkTest;
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FMWVehicleRolloverRecoveryTest;
+#endif
 
 	// 같은 상대에게 닿아 있는 동안, 이전 스냅샷의 속도로 연속 충격을 만들지 않도록 하는 로컬 추정치.
 	struct FPredictedContactMotion

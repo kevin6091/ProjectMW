@@ -90,6 +90,22 @@ struct MW_API FMWVehicleDriveConfig
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground", meta = (ClampMin = "0.0"))
 	float GroundAlignSpeed = 180.f;
 
+	// 전복 상태에서 정지해 있어야 하는 시간. 0이면 자동 복원을 끈다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground|Rollover Recovery", meta = (ClampMin = "0.0", Units = "s"))
+	float RolloverRecoveryDelay = 0.65f;
+
+	// 복원이 시작된 뒤 차체가 약한 회전으로 시작하고 끝나기까지의 시간.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground|Rollover Recovery", meta = (ClampMin = "0.01", Units = "s"))
+	float RolloverRecoveryDuration = 0.85f;
+
+	// 차체 Up과 도로 법선 사이의 각도가 이 값 이상일 때 전복 후보로 본다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground|Rollover Recovery", meta = (ClampMin = "0.0", ClampMax = "180.0", Units = "deg"))
+	float RolloverRecoveryMinTilt = 75.f;
+
+	// 실제 차체의 이동 속도와 회전에 따른 표면 속도를 합해 이 값 이하여야 정지한 것으로 본다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground|Rollover Recovery", meta = (ClampMin = "0.0", Units = "cm/s"))
+	float RolloverRecoveryMaxSpeed = 30.f;
+
 	// 바퀴의 기본 위치를 기준으로 범프에서 위쪽으로 움직일 수 있는 거리. 단위: cm
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground|Suspension", meta = (ClampMin = "1.0", Units = "cm"))
 	float SuspensionCompressionTravel = 12.f;

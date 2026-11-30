@@ -29,6 +29,12 @@ bool FMWVehicleDriveSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bool&
 	{
 		bGrounded = Grounded != 0;
 	}
+	uint8 RolloverRecovering = bRolloverRecovering ? 1 : 0;
+	Ar.SerializeBits(&RolloverRecovering, 1);
+	if (Ar.IsLoading())
+	{
+		bRolloverRecovering = RolloverRecovering != 0;
+	}
 	bool bGroundNormalSuccess = false;
 	GroundNormal.NetSerialize(Ar, Map, bGroundNormalSuccess);
 	Ar << ImpactYawRate;
