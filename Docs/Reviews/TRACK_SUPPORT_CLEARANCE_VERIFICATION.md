@@ -37,3 +37,27 @@ A 코스 3인 PIE의 설치 세션 9에서 두 설치 순서를 확인했다.
 | 위 18번 대형 회전교차로의 철골 한 층이 먼저 생성되고 아래 22번 트랙 설치 | 기존 `piece=18 layer=1/1` 뒤, 세 창에서 `piece=18 blocker=22`를 기록했다. 해당 층을 제거했다. |
 
 카메라 화면에 걸리는 시각적 철골의 가림은 별도 시상 작업에서 검증했다. [두 설치 순서 로그](../../Saved/PodiumLightingReview/track-overlap-install-orders.log) · [A 설치 좌표와 단계](../../Saved/PodiumLightingReview/A-clearance/events.jsonl) · [Editor 빌드](../../Saved/PodiumLightingReview/build-clearance-motion-final.log)
+
+## 클라이언트가 뒤늦게 받은 도로 재검사
+
+`fix/track-support-intersection`의 `3348d6e`를 별도 실행하자 위쪽 철골이 먼저 완성된 순서에서 호스트만 이를 제거했다. 두 클라이언트에는 아래 도로가 표시된 후에도 철골이 남았다. [재현 로그](../../Saved/FeaturePRRevalidation/D-support-pie.log) · [재현 화면, 클라이언트 1](../../Saved/FeaturePRRevalidation/D-support-pie/cua/lower-after-p2.png)
+
+`6276dda`에서 [MWTrackSupports.cpp](../../Plugins/MWEnvironmentGameplay/Source/MWEnvironmentGameplay/Private/MWTrackSupports.cpp)의 재검사 기준을 액터에서 고정 노면 충돌 컴포넌트로 바꿨다. 복제된 액터에 프로젝트 트랙 런타임이 다음 틱에 충돌을 붙일 수 있으므로 액터가 이미 알려져 있어도 충돌이 등록되고 조회 가능한 시점은 별도다. 지지대 접점 검사도 동일한 기준으로 노면을 읽는다. 기존 준비 갱신에서 컴포넌트 집합이 바뀔 때만 관통을 다시 검사한다. 새 타이머, RPC, 설정값, 에셋은 추가하지 않았다.
+
+UE 5.8 Win64 Development Editor, UVCS 작업공간 cs:91, 서버 cs:82 트랙 정의 SHA-256 `723DB3491471ACD284E33ED451ACB9932F196759DA3D87D2D4DD7B5D1A00ACF4`. 설원 리슨 호스트와 클라이언트 두 창을 Cua Driver로 구동했다. 비교 조건의 아래쪽 직선 트랙은 PIE 전용 도구로 위 조각보다 850cm 아래에 복제했고 세 참가자의 위쪽 조각 2·4·5는 각각 실제 포인터와 Space로 설치했다.
+
+| 비교 조건 | 호스트·클라이언트 1·클라이언트 2 결과 |
+| --- | --- |
+| 조각 2 아래에 도로 없음 | 철골 3층 완성. 세 월드 `complete` 약 0.663초. |
+| 철골 2 완성 뒤 아래 도로 3 추가 | 세 월드 모두 `piece=2 oldBlocker=-1 blocker=3`. 철골 3층 제거 및 두 도로 표시 확인. |
+| 아래 도로 3을 다음 설치점으로 이동 | 이전 위치에 있던 철골 2의 `blocker=-1` 및 3층 복원. |
+| 아래 도로 3이 있는 상태에서 위에 조각 4 설치 | 세 월드 `piece=4 blocker=3`. 조각 4의 철골 층 로그 0개, 조각 2의 복원된 철골과 이웃 도로는 보임. |
+| 세 번째 참가자까지 설치 | 세 월드에서 Countdown을 끝내고 Racing, 코스 리비전 7에 도착. |
+
+- [철골 3층 완성, 클라이언트 1](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/bare-support-p2.png)
+- 아래 도로 후설치 [호스트](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/lower-after-p1.png) · [클라이언트 1](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/lower-after-p2.png) · [클라이언트 2](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/lower-after-p3.png)
+- 아래 도로 선설치 [호스트](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/lower-first-p1.png) · [클라이언트 1](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/lower-first-p2.png) · [클라이언트 2](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/lower-first-p3.png)
+- Racing [호스트](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/racing-p1.png) · [클라이언트 1](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/racing-p2.png) · [클라이언트 2](../../Saved/FeaturePRPublication/D-support-ready-pie/cua/racing-p3.png)
+- [엔진 로그](../../Saved/FeaturePRPublication/D-support-ready.log) · [단계와 좌표](../../Saved/FeaturePRPublication/D-support-ready-pie/events.jsonl) · [검증 도구 제거 후 Editor 빌드](../../Saved/FeaturePRPublication/build-support-clean.log)
+
+재현 도구는 워킹 트리에서 제거했다. 두 상하 순서는 세 창에서 비교했으며 지연·패킷 손실 조건과 전체 트랙 카탈로그는 이번 범위에 없다.
