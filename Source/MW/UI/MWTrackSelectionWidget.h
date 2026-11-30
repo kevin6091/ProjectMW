@@ -7,12 +7,13 @@
 
 class UMWRemoteCursorOverlay;
 class UMWVehiclePlayerMarkerWidget;
+class UGameViewportClient;
 class UTextBlock;
 class UCanvasPanel;
 class UMWTrackConstructionComponent;
 class UMWPlayerConstructionComponent;
 
-// 월드의 트랙은 Board가 표시하고, WBP는 현황 안내와 원격 커서를 표시한다.
+// 월드의 트랙은 Board가 표시하고, 선택·배치 위젯은 현황 안내와 커서를 표시한다.
 UCLASS(Abstract)
 class MW_API UMWTrackSelectionWidget : public UUserWidget
 {
@@ -41,6 +42,9 @@ private:
 	void TryBindState();
 	void Refresh();
 	UFUNCTION() void HandleStateChanged();
+	void RegisterLocalCursor();
+	void UpdateLocalCursor(const APlayerController& Controller);
+	void ReleaseLocalCursor();
 
 	TWeakObjectPtr<UMWTrackConstructionComponent> BoundConstruction;
 	TArray<TWeakObjectPtr<UMWPlayerConstructionComponent>> BoundPlayers;
@@ -55,4 +59,10 @@ private:
 	int32 AcknowledgedOffer = INDEX_NONE;
 	UPROPERTY(Transient) TObjectPtr<UMWRemoteCursorOverlay> RemoteCursors;
 	UPROPERTY(Transient) TSubclassOf<UMWVehiclePlayerMarkerWidget> PointerClass;
+	UPROPERTY(Transient) TObjectPtr<UMWVehiclePlayerMarkerWidget> LocalCursor;
+	TWeakObjectPtr<UGameViewportClient> CursorViewport;
+	TSharedPtr<SWidget> LocalCursorSlate;
+	TSharedPtr<SWidget> PreviousSoftwareCursor;
+	TOptional<int32> LocalCursorMember;
+	bool bPreviouslyUsedSoftwareCursors = false;
 };

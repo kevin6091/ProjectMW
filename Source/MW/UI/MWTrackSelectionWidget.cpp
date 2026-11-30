@@ -4,6 +4,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/TextBlock.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Gameplay/Construction/MWPlayerConstructionComponent.h"
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
@@ -26,6 +27,7 @@ void UMWTrackSelectionWidget::NativeConstruct()
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 	RemoteCursors = CreateWidget<UMWRemoteCursorOverlay>(GetOwningPlayer(), UMWRemoteCursorOverlay::StaticClass());
 	PointerClass = GetDefault<UMWRemoteCursorOverlay>()->PointerWidgetClass.LoadSynchronous();
+	RegisterLocalCursor();
 	if (RemoteCursors)
 	{
 		auto* Layer = Canvas_Cursors->AddChildToCanvas(RemoteCursors);
@@ -38,6 +40,7 @@ void UMWTrackSelectionWidget::NativeConstruct()
 
 void UMWTrackSelectionWidget::NativeDestruct()
 {
+	ReleaseLocalCursor();
 	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(BindRetryTimer);
 	if (BoundConstruction.IsValid())
 	{
@@ -59,6 +62,65 @@ void UMWTrackSelectionWidget::NativeDestruct()
 	PlacementEndpoint.Reset();
 	ContactPulse.Reset();
 	Super::NativeDestruct();
+}
+
+void UMWTrackSelectionWidget::RegisterLocalCursor()
+{
+	APlayerController* Controller = GetOwningPlayer();
+	UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+	if (LocalCursorSlate || !PointerClass || !Controller || !Controller->IsLocalController() || !Viewport) return;
+
+	// 맵 이동 전에 그려지지 않은 커서는 Slate에서 크기가 0으로 남을 수 있다.
+	// 현재 선택·배치 화면의 뷰포트에 연결할 새 마커를 이 화면이 소유한다.
+	LocalCursor = CreateWidget<UMWVehiclePlayerMarkerWidget>(Controller, PointerClass);
+	if (!LocalCursor) return;
+	LocalCursor->SetVisibility(ESlateVisibility::HitTestInvisible);
+	CursorViewport = Viewport;
+	LocalCursorSlate = MWMakePointerCursor(LocalCursor, TAttribute<FVector2D>::CreateLambda(
+		[WeakViewport = CursorViewport]()
+		{
+			const UGameViewportClient* ActiveViewport = WeakViewport.Get();
+			const float ViewportScale = ActiveViewport ? UWidgetLayoutLibrary::GetViewportScale(ActiveViewport) : 1.f;
+			return FVector2D(GetDefault<UMWRemoteCursorOverlay>()->PointerDisplaySize * ViewportScale);
+		}));
+	UpdateLocalCursor(*Controller);
+	// 처음부터 배경 창인 경우에도 첫 표시 전에 현재 뷰포트의 커서 크기를 계산한다.
+	LocalCursorSlate->SlatePrepass();
+	PreviousSoftwareCursor = Viewport->GetSoftwareCursorWidget(EMouseCursor::Default);
+	bPreviouslyUsedSoftwareCursors = Viewport->GetIsUsingSoftwareCursorWidgets();
+	Viewport->SetSoftwareCursorWidget(EMouseCursor::Default, LocalCursorSlate);
+	Viewport->SetUseSoftwareCursorWidgets(true);
+}
+
+void UMWTrackSelectionWidget::UpdateLocalCursor(const APlayerController& Controller)
+{
+	if (!LocalCursor) return;
+	const auto* PlayerState = Controller.GetPlayerState<AMWPlayerState>();
+	const int32 Member = PlayerState ? PlayerState->GetLobbyMemberId() : INDEX_NONE;
+	if (LocalCursorMember.IsSet() && LocalCursorMember.GetValue() == Member) return;
+
+	LocalCursorMember = Member;
+	FMWVehiclePlayerPresentation Player;
+	Player.bLocal = true;
+	Player.PlayerTint = GetDefault<UMWParticipantPalette>()->GetColorForMember(Member);
+	LocalCursor->SetPresentation(Player);
+	LocalCursor->SetRenderOpacity(1.f);
+}
+
+void UMWTrackSelectionWidget::ReleaseLocalCursor()
+{
+	// 이후 화면이 커서를 이미 교체했다면 현재 등록을 보존한다.
+	if (UGameViewportClient* Viewport = CursorViewport.Get(); Viewport && LocalCursorSlate
+		&& Viewport->GetSoftwareCursorWidget(EMouseCursor::Default) == LocalCursorSlate)
+	{
+		Viewport->SetSoftwareCursorWidget(EMouseCursor::Default, PreviousSoftwareCursor);
+		Viewport->SetUseSoftwareCursorWidgets(bPreviouslyUsedSoftwareCursors);
+	}
+	CursorViewport.Reset();
+	PreviousSoftwareCursor.Reset();
+	LocalCursorSlate.Reset();
+	LocalCursorMember.Reset();
+	LocalCursor = nullptr;
 }
 
 void UMWTrackSelectionWidget::ShowPlacementStatus(const FText& Status)
@@ -287,6 +349,7 @@ void UMWTrackSelectionWidget::NativeTick(const FGeometry& Geometry, float DeltaS
 	auto* PC = GetOwningPlayer();
 	const auto* GS = GetWorld()->GetGameState<AMWGameplayGameState>();
 	if (!PC || !GS || !Canvas_Cursors) return;
+	UpdateLocalCursor(*PC);
 	if (!RemoteCursors || !PointerClass) return;
 	if (bShowingPlacement)
 	{
