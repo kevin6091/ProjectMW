@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
+#include "Gameplay/Construction/MWTrackPlacementClearance.h"
 #include "Gameplay/Construction/MWTrackSelectionTypes.h"
 #include "MWTrackConstructionComponent.generated.h"
 
@@ -83,6 +84,7 @@ private:
 		TWeakObjectPtr<AActor> Actor;
 		FMWTrackPortFrames Ports;
 		TArray<FVector> GroundPoints;
+		FMWTrackPlacementFitCache PreviewFit;
 		bool bEnableCollision = false;
 		bool bEnableTick = false;
 		int32 LastPreviewSequence = 0;
