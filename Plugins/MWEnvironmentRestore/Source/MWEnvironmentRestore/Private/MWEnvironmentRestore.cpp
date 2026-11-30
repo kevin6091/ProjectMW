@@ -228,10 +228,13 @@ void AMWEnvironmentGenerator::ClearEnvironment()
         }
     }
     FloorRenderers.Reset();
+    RestoreForeground();
     TrackCourseBounds.Reset();
     TrackPreviewBounds.Reset();
     TrackSightTargets.Reset();
     TrackSightVolumes.Reset();
+    TrackInstancePoses.Reset();
+    ForegroundMeshes.Reset();
     PreparedFloorCount = 0;
     Tiles.Reset();
     Footprints.Reset();
@@ -544,6 +547,8 @@ void AMWEnvironmentGenerator::ReleaseTileRenderers(FTile& Tile)
     {
         if (UInstancedStaticMeshComponent* Renderer = Entry.Get())
         {
+            HiddenForegroundInstances.Remove(Entry);
+            TrackInstancePoses.Remove(Entry);
             Renderer->DestroyComponent();
             ++Timings.Destroyed;
         }
@@ -555,6 +560,134 @@ void AMWEnvironmentGenerator::ReleaseTileRenderers(FTile& Tile)
     Tile.bBlendingClearance = false;
     Tile.Active = false;
     Timings.Destroy += FPlatformTime::Seconds() - Started;
+}
+
+void AMWEnvironmentGenerator::BeginForegroundClearance(AActor& Camera, const FVector& Focus)
+{
+    if (ForegroundCamera.Get() != &Camera)
+    {
+        RestoreForeground();
+        ForegroundCamera = &Camera;
+    }
+    ForegroundFocus = Focus;
+
+    const FVector Eye = Camera.GetActorLocation();
+    for (auto It = ForegroundMeshes.CreateIterator(); It; ++It)
+    {
+        UStaticMeshComponent* Mesh = It->Get();
+        if (!Mesh)
+        {
+            It.RemoveCurrent();
+            continue;
+        }
+        if (!Mesh->IsVisible() || !Mesh->GetStaticMesh()
+            || !FMath::LineBoxIntersection(Mesh->Bounds.GetBox(), Eye, Focus, Focus - Eye)) continue;
+        const FTransform& Transform = Mesh->GetComponentTransform();
+        const FVector LocalEye = Transform.InverseTransformPosition(Eye);
+        const FVector LocalFocus = Transform.InverseTransformPosition(Focus);
+        const FBox Bounds = Mesh->GetStaticMesh()->GetBoundingBox();
+        if (FMath::LineBoxIntersection(Bounds, LocalEye, LocalFocus, LocalFocus - LocalEye))
+        {
+            // 철골은 충돌하지 않으므로 Visibility 검사에서 빠진다. 카메라가 닿는 층만 로컬에서 가린다.
+            Mesh->SetVisibility(false);
+            HiddenForegroundMeshes.Add(Mesh);
+        }
+    }
+}
+
+void AMWEnvironmentGenerator::RegisterForegroundMesh(UStaticMeshComponent& Mesh)
+{
+    ForegroundMeshes.Add(&Mesh);
+}
+
+void AMWEnvironmentGenerator::RestoreForeground()
+{
+    for (const auto& [Key, Instances] : HiddenForegroundInstances)
+    {
+        if (UInstancedStaticMeshComponent* Renderer = Key.Get())
+        {
+            for (const auto& [Index, Transform] : Instances)
+            {
+                const auto* Track = TrackInstancePoses.Find(Key);
+                const auto* TrackPose = Track ? Track->Find(Index) : nullptr;
+                Renderer->UpdateInstanceTransform(Index, TrackPose ? TrackPose->Display : Transform, true, false, true);
+            }
+            Renderer->MarkRenderStateDirty();
+        }
+    }
+    HiddenForegroundInstances.Reset();
+    for (const TWeakObjectPtr<UStaticMeshComponent>& Entry : HiddenForegroundMeshes)
+    {
+        if (UStaticMeshComponent* Mesh = Entry.Get()) Mesh->SetVisibility(true);
+    }
+    HiddenForegroundMeshes.Reset();
+    ForegroundCamera.Reset();
+    LastForegroundProjection.Reset();
+}
+
+void AMWEnvironmentGenerator::ClearForeground(const FSceneViewProjectionData& Projection, const FVector& Eye, const FVector& Forward)
+{
+    const FIntRect Rect = Projection.GetConstrainedViewRect();
+    const double Depth = FVector::DotProduct(ForegroundFocus - Eye, Forward);
+    if (Rect.IsEmpty() || Depth <= UE_SMALL_NUMBER) return;
+
+    const FMatrix ViewProjection = Projection.ComputeViewProjectionMatrix();
+    if (Timings.Built == 0 && Timings.WarmHits == 0 && LastForegroundProjection.IsSet()
+        && LastForegroundProjection.GetValue().Equals(ViewProjection)) return;
+    LastForegroundProjection = ViewProjection;
+    const FMatrix Inverse = ViewProjection.InverseFast();
+    constexpr int32 SamplesPerAxis = 5;
+    TArray<FVector, TInlineAllocator<SamplesPerAxis * SamplesPerAxis>> Ends;
+    double Range = 0.0;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(MWForegroundClearance), true);
+    for (int32 X = 0; X < SamplesPerAxis; ++X)
+    {
+        for (int32 Y = 0; Y < SamplesPerAxis; ++Y)
+        {
+            const FVector2D Pixel(Rect.Min.X + (X + .5) * Rect.Width() / SamplesPerAxis,
+                Rect.Min.Y + (Y + .5) * Rect.Height() / SamplesPerAxis);
+            FVector Origin, Direction;
+            FSceneView::DeprojectScreenToWorld(Pixel, Rect, Inverse, Origin, Direction);
+            const double Facing = FVector::DotProduct(Direction, Forward);
+            if (Facing <= UE_SMALL_NUMBER) continue;
+            FVector End = Eye + Direction * (Depth / Facing);
+            FHitResult Hit;
+            if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, End, ECC_Visibility, Query)) End = Hit.ImpactPoint;
+            Range = FMath::Max(Range, FVector::Dist(Eye, End));
+            Ends.Add(End);
+        }
+    }
+
+    for (const FIntPoint Key : ActiveTiles)
+    {
+        // 활성 타일 중 시점 앞의 표본 범위와 겹치는 장식 인스턴스만 검사한다.
+        if (FVector::DistSquared(TileCenter(Key), Eye) > FMath::Square(Range + TileBoundsRadiusCm)) continue;
+        for (const auto& Entry : Tiles.FindChecked(Key).Renderers)
+        {
+            UInstancedStaticMeshComponent* Renderer = Entry.Get();
+            if (!Renderer || !Renderer->IsVisible() || !Renderer->GetStaticMesh() || Renderer->GetStaticMesh() == Plane) continue;
+            const FBox LocalBounds = Renderer->GetStaticMesh()->GetBoundingBox();
+            bool bChanged = false;
+            for (int32 Index : Renderer->GetInstancesOverlappingSphere(Eye, Range, true))
+            {
+                FTransform Current;
+                if (!Renderer->GetInstanceTransform(Index, Current, true) || Current.GetScale3D().IsNearlyZero()) continue;
+                const FVector Start = Current.InverseTransformPosition(Eye);
+                if (!Ends.ContainsByPredicate([&](const FVector& End)
+                {
+                    const FVector LocalEnd = Current.InverseTransformPosition(End);
+                    return FMath::LineBoxIntersection(LocalBounds, Start, LocalEnd, LocalEnd - Start);
+                })) continue;
+                const auto* Track = TrackInstancePoses.Find(Entry);
+                const auto* TrackPose = Track ? Track->Find(Index) : nullptr;
+                HiddenForegroundInstances.FindOrAdd(Entry).Add(Index, TrackPose ? TrackPose->Original : Current);
+                Current.SetScale3D(FVector::ZeroVector);
+                Renderer->UpdateInstanceTransform(Index, Current, true, false, true);
+                bChanged = true;
+            }
+            if (bChanged) Renderer->MarkRenderStateDirty();
+        }
+    }
 }
 
 // 실제 로컬 카메라의 시야와 작업 예산을 기준으로 배경 표시 범위를 갱신한다.
@@ -571,6 +704,7 @@ void AMWEnvironmentGenerator::UpdateVisibility()
     float HorizontalFov = 90;
     float Aspect = 16.0f / 9.0f;
     FConvexVolume PlayerFrustum;
+    FSceneViewProjectionData Projection;
     UsingPlayerProjection = false;
     if (ViewCamera)
     {
@@ -592,7 +726,6 @@ void AMWEnvironmentGenerator::UpdateVisibility()
         }
         if (const ULocalPlayer* Player = PC->GetLocalPlayer())
         {
-            FSceneViewProjectionData Projection;
             if (Player->ViewportClient && Player->ViewportClient->Viewport &&
                 Player->GetProjectionData(Player->ViewportClient->Viewport, Projection))
             {
@@ -800,6 +933,17 @@ void AMWEnvironmentGenerator::UpdateVisibility()
     {
         InactiveRenderers.RemoveAt(0, Evictions, EAllowShrinking::No);
     }
+
+    if (ForegroundCamera.IsValid() && ViewPlayerController.IsValid()
+        && ViewPlayerController->GetViewTarget() == ForegroundCamera.Get())
+    {
+        // 배경 타일이 시야 진행에 따라 새로 켜져도 시점을 가리는 근접 장식은 계속 거른다.
+        if (UsingPlayerProjection) ClearForeground(Projection, Eye, Forward);
+    }
+    else if (ForegroundCamera.IsValid() || !HiddenForegroundInstances.IsEmpty() || !HiddenForegroundMeshes.IsEmpty())
+    {
+        RestoreForeground();
+    }
 }
 
 // 현재 생성·표시·재사용 상태를 진단 문자열로 반환한다. 배치 상태를 변경하지 않는다.
@@ -829,6 +973,10 @@ FString AMWEnvironmentGenerator::GetEnvironmentDebug() const
     Root->SetNumberField(TEXT("registered"), Tiles.Num());
     Root->SetNumberField(TEXT("floor_batches"), FloorRenderers.Num());
     Root->SetNumberField(TEXT("active"), ActiveTiles.Num());
+    int32 HiddenInstances = 0;
+    for (const auto& Entry : HiddenForegroundInstances) HiddenInstances += Entry.Value.Num();
+    Root->SetNumberField(TEXT("foreground_hidden_meshes"), HiddenForegroundMeshes.Num());
+    Root->SetNumberField(TEXT("foreground_hidden_instances"), HiddenInstances);
     int32 PreviewHidden = 0;
     int32 CourseHidden = 0;
     int32 BlendingTiles = 0;

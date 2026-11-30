@@ -182,8 +182,16 @@ void AMWEnvironmentGenerator::WriteTrackDecoration(const FTrackDecoration& Decor
         {
             Display.SetLocation(FMath::Lerp(Decoration.Pivot, Part.Original.GetLocation(), Scale));
             Display.SetScale3D(Part.Original.GetScale3D() * Scale);
+            TrackInstancePoses.FindOrAdd(Part.Renderer).Add(Part.Index, {Part.Original, Display});
         }
-        if (Renderer->UpdateInstanceTransform(Part.Index, Display, true, false, true))
+        else if (auto* Poses = TrackInstancePoses.Find(Part.Renderer))
+        {
+            Poses->Remove(Part.Index);
+            if (Poses->IsEmpty()) TrackInstancePoses.Remove(Part.Renderer);
+        }
+        const auto* Foreground = HiddenForegroundInstances.Find(Part.Renderer);
+        if ((!Foreground || !Foreground->Contains(Part.Index))
+            && Renderer->UpdateInstanceTransform(Part.Index, Display, true, false, true))
         {
             DirtyRenderers.Add(Renderer);
         }

@@ -2,6 +2,7 @@
 
 #include "Player/MWGameplayPlayerController.h"
 #include "UI/Gameplay/MWArrivalScreen.h"
+#include "UI/Gameplay/MWGameplayHUDSubsystem.h"
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Algo/AllOf.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
@@ -174,6 +175,15 @@ void AMWGameplayPlayerController::ApplyGameplayInputMode(bool bRestoreConstructi
 		TrackSelectionWidget = nullptr;
 	}
 
+    if (Phase == EMWRoomPhase::MatchResults)
+    {
+        if (auto* HUDSubsystem = GetWorld()->GetSubsystem<UMWGameplayHUDSubsystem>();
+            HUDSubsystem && HUDSubsystem->RestoreMatchResultsInput(*this))
+        {
+            return;
+        }
+    }
+
 	if (Phase == EMWRoomPhase::Failed)
 	{
 		// 가림 중인 복구창은 자체 포커스를 유지하고, 공개된 화면에서는 기존 게임·UI 입력을 유지한다.
@@ -230,7 +240,11 @@ void AMWGameplayPlayerController::ApplyGameplayInputMode(bool bRestoreConstructi
     else
         SetInputMode(FInputModeGameOnly());
 	bShowMouseCursor = false;
-	UpdateRaceViewTarget();
+	// 결과 HUD가 정한 결승 시점을 입력 모드 갱신에서 주행 시점으로 덮지 않는다.
+	if (Phase != EMWRoomPhase::RoundResults && Phase != EMWRoomPhase::MatchResults)
+	{
+		UpdateRaceViewTarget();
+	}
 }
 
 void AMWGameplayPlayerController::UpdateRaceViewTarget()
