@@ -4,6 +4,7 @@
 #include "Engine/CollisionProfile.h"
 #include "Engine/World.h"
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
+#include "Gameplay/Construction/MWTrackConnectionPulse.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "Misc/CommandLine.h"
@@ -116,10 +117,7 @@ void UMWEnvironmentGameplay::TickTrackPlacementPops()
             return true;
         }
 
-        const double Alpha = Progress < PeakTimeFraction
-            ? FMath::InterpEaseOut(0.0, 1.0, Progress / PeakTimeFraction, 2.0)
-            : FMath::InterpEaseInOut(1.0, 0.0, (Progress - PeakTimeFraction) / (1.0 - PeakTimeFraction), 2.0);
-        const double Scale = 1.0 + TrackPlacementPopScale * Alpha;
+        const double Scale = 1.0 + TrackPlacementPopScale * MWTrackConnectionPulse::Evaluate(Progress);
         for (const FTrackPopSurface& Surface : Pop.Surfaces)
         {
             if (auto* Visual = Surface.Visual.Get())
@@ -130,10 +128,9 @@ void UMWEnvironmentGameplay::TickTrackPlacementPops()
                 Visual->SetWorldTransform(Pose);
             }
         }
-        if (Progress >= PeakTimeFraction && !Pop.bLoggedPeak && IsTrackPlacementVerificationEnabled())
+        if (IsTrackPlacementVerificationEnabled())
         {
-            Pop.bLoggedPeak = true;
-            UE_LOG(LogTemp, Display, TEXT("MWPlacementPop turn world=%s piece=%d elapsed=%.3f scale=%.4f"),
+            UE_LOG(LogTemp, Display, TEXT("MWPlacementPop frame world=%s piece=%d elapsed=%.3f scale=%.4f"),
                 *GetWorld()->GetOutermost()->GetName(), Pop.PieceId, Now - Pop.StartedAt, Scale);
         }
         return false;

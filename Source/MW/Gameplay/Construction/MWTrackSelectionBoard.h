@@ -60,6 +60,9 @@ private:
 	static const FVector SelectionViewDirection;
 
 	static void FrameBounds(FMinimalViewInfo& View, const FBox& Bounds, double Aspect, double ScreenFraction);
+	void InitializeSelectionFabric();
+	void UpdateSelectionFabric() const;
+	FVector ClosestPlacementPathPoint(const FMWTrackPlacementSession& Session, const FVector& Position, const FVector& Fallback);
 
 	bool BuildOffers(const FMWTrackSelectionSession& Session);
 	void ClearOffers();
@@ -68,7 +71,14 @@ private:
 	void UpdateSelectionStage(const FMWTrackPlacementSession& Course, const APlayerController& PC);
 	void RefreshOffers(const AMWGameplayGameState& GameState, const FMWTrackSelectionSession& Session, float DeltaSeconds);
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<AActor>> Offers;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FabricSections;
+	TArray<FVector> FabricRestLocations;
 	TWeakObjectPtr<AMWGameplayPlayerController> Viewer;
+	TOptional<FVector> PlacementCameraLocation;
+	int32 PlacementCameraSession = 0;
+	int32 PlacementCameraCourseRevision = INDEX_NONE;
+	int32 PlacementPathRevision = INDEX_NONE;
+	TArray<TPair<FVector, FVector>> PlacementPath;
 	int32 SessionId = 0;
 	int32 Revision = 0;
 	FVector StageOffset = FVector::ZeroVector;
