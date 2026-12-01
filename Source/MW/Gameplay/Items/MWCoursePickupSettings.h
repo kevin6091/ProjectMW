@@ -5,6 +5,7 @@
 #include "Gameplay/Items/MWItemTypes.h"
 #include "MWCoursePickupSettings.generated.h"
 
+class UNiagaraSystem;
 class UStaticMesh;
 
 USTRUCT()
@@ -81,4 +82,7 @@ public:
 
     UPROPERTY(Config, EditAnywhere, Category = "Presentation")
     FMWPickupVisualPart Handle;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Presentation")
+    TSoftObjectPtr<UNiagaraSystem> CollectEffect;
 };

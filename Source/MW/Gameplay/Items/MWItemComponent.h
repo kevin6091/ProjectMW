@@ -265,7 +265,7 @@ private:
     TObjectPtr<ALevelSequenceActor> BoosterSequenceActor;
 
     UPROPERTY(Transient)
-    TObjectPtr<UStaticMeshComponent> BoosterJet;
+    TObjectPtr<USceneComponent> BoosterJet;
 
     FTimerHandle BoosterExpiryTimer;
 

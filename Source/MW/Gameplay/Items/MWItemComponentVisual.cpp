@@ -17,6 +17,9 @@
 #include "MovieSceneBinding.h"
 #include "MovieSceneBindingOverrides.h"
 #include "MovieSceneObjectBindingID.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
@@ -274,20 +277,29 @@ void UMWItemComponent::StartBoosterJet()
 {
     if (USceneComponent* Nozzle = FindVisualNode(*BoosterVisual, BoosterNozzleTag))
     {
-        if (BoosterJetMesh)
+        if (UNiagaraSystem* Effect = BoosterDefinition->Presentation.UseEffect.LoadSynchronous())
+        {
+            BoosterJet = UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Nozzle, NAME_None, FVector::ZeroVector,
+                FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, false);
+        }
+        if (!BoosterJet && BoosterJetMesh)
+        {
+            auto* MeshJet = NewObject<UStaticMeshComponent>(BoosterVisual, NAME_None, RF_Transient);
+            MeshJet->SetStaticMesh(BoosterJetMesh);
+            MeshJet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            MeshJet->SetCastShadow(false);
+            MeshJet->SetupAttachment(Nozzle);
+            MeshJet->RegisterComponent();
+            BoosterJet = MeshJet;
+        }
+        if (BoosterJet)
         {
             // 복제 콜백이 차량 틱보다 늦어도 일반 배기 입자가 불꽃과 같은 프레임에 남지 않게 한다.
             if (auto* Vehicle = Cast<AMWVehiclePawn>(GetOwner()))
             {
                 Vehicle->StopExhaustEffect();
             }
-            BoosterJet = NewObject<UStaticMeshComponent>(BoosterVisual, NAME_None, RF_Transient);
             BoosterJet->ComponentTags.Add(TEXT("BoosterExhaust"));
-            BoosterJet->SetStaticMesh(BoosterJetMesh);
-            BoosterJet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            BoosterJet->SetCastShadow(false);
-            BoosterJet->SetupAttachment(Nozzle);
-            BoosterJet->RegisterComponent();
         }
         if (BoosterFireSound)
         {

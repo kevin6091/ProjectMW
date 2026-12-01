@@ -12,6 +12,8 @@
 #include "MovieScene.h"
 #include "MovieSceneBinding.h"
 #include "MovieScenePossessable.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
 
 namespace
@@ -87,7 +89,7 @@ void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
         ReleaseSequence();
     }
     bDetachAfterUse = bShouldDetach;
-    bImpactSoundPlayed = false;
+    bImpactPresented = false;
     Stage = EStage::Use;
     if (!PlaySequence(*UseSequence))
     {
@@ -97,6 +99,11 @@ void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
     if (UseSound)
     {
         UGameplayStatics::SpawnSoundAttached(UseSound, Visual->GetRootComponent());
+    }
+    if (UseEffect)
+    {
+        const FVector Location = Visual->GetActorTransform().TransformPosition(UseEffectOffset);
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, UseEffect, Location, Visual->GetActorRotation());
     }
 }
 
@@ -109,9 +116,12 @@ bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDef
     WindDownSequence = Art.WindDown.LoadSynchronous();
     DetachSequence = Art.Detach.LoadSynchronous();
     UseSound = Art.UseSound.LoadSynchronous();
+    UseEffect = Art.UseEffect.LoadSynchronous();
+    UseEffectOffset = Definition.Ballistic.MuzzleOffset;
     if (Definition.ItemId == EMWItemId::Hammer)
     {
         ImpactSound = Art.ImpactSound.LoadSynchronous();
+        ImpactEffect = Art.ImpactEffect.LoadSynchronous();
         ImpactDelay = Definition.AreaHit.ImpactDelay;
     }
     const UBoxComponent* Hull = Cast<UBoxComponent>(Vehicle.GetRootComponent());
@@ -226,7 +236,7 @@ void AMWMountedItemPresentation::Tick(float DeltaSeconds)
     }
 
     const bool bPlaying = Player->IsPlaying();
-    if (Stage == EStage::Use && ImpactSound && !bImpactSoundPlayed
+    if (Stage == EStage::Use && (ImpactSound || ImpactEffect) && !bImpactPresented
         && (!bPlaying || (Player->GetCurrentTime().AsSeconds() - Player->GetStartTime().AsSeconds()) >= ImpactDelay))
     {
         if (!bPlaying)
@@ -236,7 +246,7 @@ void AMWMountedItemPresentation::Tick(float DeltaSeconds)
             Player->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(
                 Start.Time + Start.Rate.AsFrameTime(ImpactDelay), EUpdatePositionMethod::Jump));
         }
-        PlayImpactSound();
+        PlayImpactPresentation();
     }
     if (bPlaying)
     {
@@ -275,9 +285,9 @@ void AMWMountedItemPresentation::Tick(float DeltaSeconds)
     Destroy();
 }
 
-void AMWMountedItemPresentation::PlayImpactSound()
+void AMWMountedItemPresentation::PlayImpactPresentation()
 {
-    bImpactSoundPlayed = true;
+    bImpactPresented = true;
     const FName HeadTag(TEXT("MWItemNode=sharedassets0.assets:1580"));
     FVector Location = Visual->GetActorLocation();
     for (const USceneComponent* Node : TInlineComponentArray<USceneComponent*>(Visual.Get()))
@@ -289,8 +299,15 @@ void AMWMountedItemPresentation::PlayImpactSound()
         }
     }
 
-    const UAudioComponent* Audio = UGameplayStatics::SpawnSoundAtLocation(this, ImpactSound, Location);
-    UE_LOG(LogTemp, Log, TEXT("[MWMountedItem] Impact audio spawned: %s"), Audio ? TEXT("yes") : TEXT("no"));
+    if (ImpactSound)
+    {
+        const UAudioComponent* Audio = UGameplayStatics::SpawnSoundAtLocation(this, ImpactSound, Location);
+        UE_LOG(LogTemp, Log, TEXT("[MWMountedItem] Impact audio spawned: %s"), Audio ? TEXT("yes") : TEXT("no"));
+    }
+    if (ImpactEffect)
+    {
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ImpactEffect, Location);
+    }
 }
 
 void AMWMountedItemPresentation::ReleaseSequence()

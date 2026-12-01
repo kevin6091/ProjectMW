@@ -8,6 +8,7 @@
 
 class AActor;
 class ULevelSequence;
+class UNiagaraSystem;
 class USoundBase;
 class UStaticMesh;
 class UTexture2D;
@@ -208,6 +209,15 @@ struct FMWItemPresentationData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TSoftObjectPtr<UStaticMesh> ExhaustMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UNiagaraSystem> UseEffect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UNiagaraSystem> FlightEffect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UNiagaraSystem> ImpactEffect;
 
 	// 연출과 발사 위치 계산이 같은 차량 상단 기준을 사용한다.
 	FTransform GetMountRelativeToHull(double HullHalfHeight) const

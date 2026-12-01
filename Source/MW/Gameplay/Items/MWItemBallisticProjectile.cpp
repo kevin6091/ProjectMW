@@ -6,6 +6,10 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
+#include "Net/UnrealNetwork.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 AMWItemBallisticProjectile::AMWItemBallisticProjectile()
 {
@@ -23,14 +27,19 @@ AMWItemBallisticProjectile::AMWItemBallisticProjectile()
     Mesh->SetIsReplicated(true);
 }
 
-void AMWItemBallisticProjectile::Initialize(const FMWItemBallisticData& Data, FPredictProjectilePathResult&& InFlightPath)
+void AMWItemBallisticProjectile::Initialize(const UMWItemDefinitionData& InDefinition, FPredictProjectilePathResult&& InFlightPath)
 {
+    Definition = &InDefinition;
+    const FMWItemBallisticData& Data = Definition->Ballistic;
     FlightPath = MoveTemp(InFlightPath);
-    ImpactRadius = Data.ImpactRadius;
-    KnockbackSpeed = Data.KnockbackSpeed;
-    ControlLockDuration = Data.ControlLockDuration;
     Mesh->SetStaticMesh(Data.ProjectileMesh);
     Mesh->SetRelativeRotation(Data.ProjectileMeshRotation);
+}
+
+void AMWItemBallisticProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME_CONDITION(AMWItemBallisticProjectile, Definition, COND_InitialOnly);
 }
 
 void AMWItemBallisticProjectile::BeginPlay()
@@ -38,6 +47,14 @@ void AMWItemBallisticProjectile::BeginPlay()
     Super::BeginPlay();
     // 원격 창에는 메시와 이동 상태를 복제한다. 경로 재생과 피격은 서버에서만 수행한다.
     SetActorTickEnabled(HasAuthority() && FlightPath.PathData.Num() > 1);
+    if (GetNetMode() != NM_DedicatedServer && Definition)
+    {
+        if (UNiagaraSystem* Effect = Definition->Presentation.FlightEffect.LoadSynchronous())
+        {
+            UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
+                FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true);
+        }
+    }
 }
 
 void AMWItemBallisticProjectile::Tick(float DeltaSeconds)
@@ -69,11 +86,12 @@ void AMWItemBallisticProjectile::Tick(float DeltaSeconds)
 
 void AMWItemBallisticProjectile::ResolveImpact(const FVector& ImpactPoint)
 {
+    const FMWItemBallisticData& Data = Definition->Ballistic;
     // 발사 때는 노면 착탄점만 정한다. 차량이 범위 안에 있는지는 실제 착탄 순간에 확인한다.
     TArray<FOverlapResult> Candidates;
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(MWBallisticImpact), false, GetOwner());
     GetWorld()->OverlapMultiByObjectType(Candidates, ImpactPoint, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
-        FCollisionShape::MakeSphere(ImpactRadius), Query);
+        FCollisionShape::MakeSphere(Data.ImpactRadius), Query);
 
     TSet<AMWVehiclePawn*> HitVehicles;
     for (const FOverlapResult& Candidate : Candidates)
@@ -86,7 +104,22 @@ void AMWItemBallisticProjectile::ResolveImpact(const FVector& ImpactPoint)
 
         HitVehicles.Add(Vehicle);
         const FVector Away = (Vehicle->GetActorLocation() - ImpactPoint).GetSafeNormal();
-        const FVector Knockback = (Away.IsNearlyZero() ? FVector::UpVector : Away) * KnockbackSpeed;
-        Vehicle->ApplyItemHit(Knockback, ControlLockDuration);
+        const FVector Knockback = (Away.IsNearlyZero() ? FVector::UpVector : Away) * Data.KnockbackSpeed;
+        Vehicle->ApplyItemHit(Knockback, Data.ControlLockDuration);
+    }
+    if (!Definition->Presentation.ImpactEffect.IsNull())
+    {
+        MulticastPresentImpact(ImpactPoint);
+    }
+}
+
+void AMWItemBallisticProjectile::MulticastPresentImpact_Implementation(FVector_NetQuantize ImpactPoint)
+{
+    if (GetNetMode() != NM_DedicatedServer && Definition)
+    {
+        if (UNiagaraSystem* Effect = Definition->Presentation.ImpactEffect.LoadSynchronous())
+        {
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, ImpactPoint);
+        }
     }
 }
