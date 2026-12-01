@@ -44,11 +44,12 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 	{
 		DeltaTime = FMath::Min(DeltaTime, UPhysicsSettings::Get()->MaxPhysicsDeltaTime);
 	}
-	// 커지기에서 보간한 차체 배율만큼 카메라 거리와 오프셋을 함께 늘려 차체의 화면 비율을 유지한다.
+	// 차체 전환의 보간을 그대로 따라가되 카메라가 물러나는 양은 프레이밍 설정으로 줄인다.
 	const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
 	const float BodyScale = Vehicle ? Vehicle->GetBodySizeMultiplier() : 1.f;
-	const float ArmLength = TargetArmLength * BodyScale;
-	const FVector ArmOrigin = GetComponentLocation() + TargetOffset * BodyScale;
+	const float FramingScale = FMath::Lerp(1.f, BodyScale, FMath::Clamp(BodyScaleFramingWeight, 0.f, 1.f));
+	const float ArmLength = TargetArmLength * FramingScale;
+	const FVector ArmOrigin = GetComponentLocation() + TargetOffset * FramingScale;
 	const FQuat TargetRotation = GetTargetRotation().Quaternion();
 	FVector DesiredLocation = ArmOrigin;
 	FQuat DesiredRotation = TargetRotation;
@@ -104,7 +105,7 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 #endif
 
 	DesiredLocation -= DesiredRotation.GetForwardVector() * ArmLength;
-	DesiredLocation += DesiredRotation.RotateVector(SocketOffset * BodyScale);
+	DesiredLocation += DesiredRotation.RotateVector(SocketOffset * FramingScale);
 	FVector ResultLocation = DesiredLocation;
 	UnfixedCameraPosition = DesiredLocation;
 	bIsCameraFixed = false;
