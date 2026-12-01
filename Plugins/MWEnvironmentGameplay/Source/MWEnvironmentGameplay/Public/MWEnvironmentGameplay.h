@@ -137,6 +137,7 @@ private:
     double RoadHalfWidth(UPrimitiveComponent& Road, const FVector& Center, const FVector& Across);
     bool FitScaffoldToRoad(const AActor& Piece, FVector& OutTop, FVector& OutAcross, double& OutWidth,
         FVector& OutRoadSurface);
+    double FitScaffoldHead(const AActor& Piece, const FVector& Center, const FQuat& Rotation, const FVector& HalfFootprint);
     TArray<FVector> SampleTrackSurfaces(const AActor& Piece, const FVector& Center, double Spacing);
 
     UPROPERTY(Transient)
@@ -146,9 +147,6 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> ActiveTrackSupportMesh;
-
-    UPROPERTY(Transient)
-    TArray<TObjectPtr<UStaticMeshComponent>> TrackSupportComponents;
 
     struct FTrackSupportBuild
     {
@@ -162,6 +160,10 @@ private:
         double AssemblyDuration;
         int32 Layers;
         int32 RevealedLayers = 0;
+        int32 BlockingPiece = INDEX_NONE;
+        TArray<TWeakObjectPtr<UStaticMeshComponent>> Sections;
+
+        bool IsPending() const { return BlockingPiece == INDEX_NONE && RevealedLayers < Layers; }
     };
 
     struct FTrackLaidSprite
@@ -202,10 +204,15 @@ private:
     int32 SupportSessionId = INDEX_NONE;
     bool bObservedOpenPlacement = false;
     TSet<int32> ResolvedSupportPieces;
-    TArray<FTrackSupportBuild> PendingSupportBuilds;
+    TMap<TWeakObjectPtr<UPrimitiveComponent>, FTransform> SupportRoadComponents;
+    TMap<int32, FTrackSupportBuild> TrackSupports;
     TArray<FTrackLaidSprite> TrackLaidSprites;
+    TSet<int32> PresentedTrackEffects;
     FTimerHandle SupportBuildTimer;
     void RefreshTrackSupports();
+    int32 FindSupportBlockingPiece(const FTrackSupportBuild& Build, const struct FMWTrackPlacementSession& Session) const;
+    void UpdateSupportBlockingPiece(FTrackSupportBuild& Build, const struct FMWTrackPlacementSession& Session);
+    bool HasPendingTrackSupports() const;
     void PlayTrackLaidEffects(const AActor& Piece, int32 PieceId, const FVector& CenterSurface,
         double Width, double StartedAt);
     void TickTrackSupportBuilds();
