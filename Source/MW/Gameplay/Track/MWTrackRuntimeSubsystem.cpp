@@ -60,7 +60,7 @@ TArray<TSoftClassPtr<AActor>> UMWTrackRuntimeSubsystem::GetSelectionPool() const
     for (const FMWTrackDefinition& Piece : Catalog->Pieces)
     {
         const auto& TrackClass = Piece.TrackClass;
-        if (!TrackClass.IsNull() && !IsCourseOnlyTrack(TrackClass))
+        if (Piece.bIncludeInConstructionSelection && !TrackClass.IsNull() && !IsCourseOnlyTrack(TrackClass))
         {
             Result.AddUnique(TrackClass);
         }

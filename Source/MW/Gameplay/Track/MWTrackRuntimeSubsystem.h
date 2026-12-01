@@ -63,7 +63,7 @@ public:
     void ProcessRaceTrigger(AMWVehiclePawn& Vehicle, AActor& Track, EMWTrackTrigger Trigger,
                             const TArray<FTransform>& RespawnPoints);
 
-    // 복구 카탈로그에 등록된 일반 트랙만 선택 후보로 제공한다.
+    // 복구 카탈로그에서 추첨이 활성화된 일반 트랙을 선택 후보로 제공한다.
     TArray<TSoftClassPtr<AActor>> GetSelectionPool() const;
 
     // 전시 후보와 설치 연출이 같은 코스 전용 클래스 목록을 사용한다.

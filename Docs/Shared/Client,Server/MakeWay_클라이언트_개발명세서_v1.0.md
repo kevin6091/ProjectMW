@@ -224,7 +224,7 @@ ClientPlacementRejected(ClientRequestId, Reason, LatestTrackRevision);
 
 - **전제:** 요청 RPC는 **소유한 PlayerController**를 통해 서버로 도달한다. 단순 클라 생성 `ATrackPiece`에 Server RPC를 쏘지 않는다.
 - 차량과 같은 `MWAssetData → MWAssetManager` 경로로 트랙 카탈로그를 조회한다. 공용 태그 `Asset.Track.RuntimeCatalog`가 `MWTrackDefinitionData` 타입의 `DA_TrackRuntime` 하나를 가리킨다. `Track Definitions` 배열의 한 행이 트랙 한 종류이며 표시 이름, BP 참조, 주행 설정을 함께 관리한다.
-- 서버는 이 카탈로그의 일반 BP에서 중복 없이 6개를 뽑고, 선택 세션에 클래스 참조와 슬롯을 복제한다. 모든 맵 테마가 같은 풀을 사용한다.
+- 서버는 `DA_TrackRuntime`에서 `Include in Construction Selection`이 활성화된 일반 BP 가운데 중복 없이 6개를 뽑고, 선택 세션에 클래스 참조와 슬롯을 복제한다. 모든 맵 테마가 같은 풀을 사용한다. 추첨에서 제외된 행의 정의는 기존 배치 트랙의 주행·복귀 기능에서 계속 조회한다. 기존 에셋의 필드 기본값은 활성화다.
 - 클라이언트는 이번 선택 세션의 `OfferId`로 요청한다. 서버가 승인하면 해당 슬롯을 모두의 화면에서 숨기고, 같은 후보의 후속 요청을 거절한다.
 - 일반·시작·종료 조각은 선택과 배치에서 BP 클래스 참조로 통일한다. 시작·종료 BP는 Project Settings의 MW Track Runtime에서 지정한다. 설치 기록은 조각 종류의 `TrackClass`와 코스 내 개별 조각의 `PieceId`를 보관한다.
 - 위 의사 시그니처에는 회전 선택 인자가 아직 없다. `IA_Turn`을 추가한 것만으로 회전한 최종 배치를 요청할 수 있는 것은 아니다. 최종 방향에 영향을 주도록 정하면 허용 방향/변형 식별자 등의 표현을 결정하고 요청·서버 검증·확정 상태·Ghost를 함께 갱신한다. 클라이언트의 임의 월드 Transform을 그대로 수용하지 않는다.
