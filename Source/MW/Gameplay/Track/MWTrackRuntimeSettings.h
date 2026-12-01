@@ -18,9 +18,9 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "Tracks")
     TSoftClassPtr<AActor> FinishTrackClass;
 
-    // 시작 BP의 ㄷ자 표식 컴포넌트를 참가자 배정 순서대로 연결한다.
+    // 시작 BP에서 경기 출발 위치와 가로 폭을 읽을 체크무늬 메시 컴포넌트다.
     UPROPERTY(Config, EditAnywhere, Category = "Start Grid")
-    TArray<FName> StartSlotMarkers;
+    FName StartLineMeshComponent;
 
     // 실제 신호등의 빨간 행(위에서부터)과 초록 행을 바인딩한다.
     UPROPERTY(Config, EditAnywhere, Category = "Start Signal")
