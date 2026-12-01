@@ -4,6 +4,8 @@
 #include "MWEnvironmentGameplay.generated.h"
 
 class AMWEnvironmentGenerator;
+class ACameraActor;
+class APlayerController;
 class AMWGameplayGameState;
 class AMWLobbyGameState;
 class UMWEnvironmentTheme;
@@ -133,6 +135,7 @@ private:
     FDelegateHandle TrackEnvironmentPreviewHandle;
     int32 ClearanceSessionId = INDEX_NONE;
     int32 ClearanceCourseRevision = INDEX_NONE;
+    void HandleFinalCamera(APlayerController& Controller, ACameraActor& Camera, const FVector& Focus);
     bool TraceRoad(UPrimitiveComponent& Road, const FVector& At, FVector& Out, bool bFromBelow = true);
     double RoadHalfWidth(UPrimitiveComponent& Road, const FVector& Center, const FVector& Across);
     bool FitScaffoldToRoad(const AActor& Piece, FVector& OutTop, FVector& OutAcross, double& OutWidth,

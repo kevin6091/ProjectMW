@@ -2,6 +2,8 @@
 
 #include "MWEnvironmentGameplay.h"
 #include "UI/Gameplay/MWArrivalScreen.h"
+#include "UI/Gameplay/MWMatchResultsWidget.h"
+#include "Camera/CameraActor.h"
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
 #include "Gameplay/Track/MWTrackRuntimeSettings.h"
 #include "Materials/MaterialInterface.h"
@@ -41,10 +43,19 @@ void UMWEnvironmentGameplay::OnWorldBeginPlay(UWorld& World)
     if (!Enabled || World.GetNetMode() == NM_DedicatedServer)
         return;
     World.GetGameInstance()->GetSubsystem<UMWArrivalScreen>()->CollectEnvironment.AddUObject(this, &ThisClass::CollectFirstView);
+    UMWMatchResultsWidget::OnFinalCameraSet.AddUObject(this, &ThisClass::HandleFinalCamera);
     TrackEnvironmentPreviewHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &ThisClass::UpdateTrackEnvironmentPreview);
     RefreshState();
     // 늦은 GameState 복제와 로컬 컨트롤러 교체를 주기적으로 확인한다. 매 프레임 액터를 검색하지 않는다.
     World.GetTimerManager().SetTimer(ReadinessTimer, this, &ThisClass::RefreshState, 0.25f, true);
+}
+
+void UMWEnvironmentGameplay::HandleFinalCamera(APlayerController& Controller, ACameraActor& Camera, const FVector& Focus)
+{
+    if (Generator && Controller.GetWorld() == GetWorld() && Generator->ViewPlayerController.Get() == &Controller)
+    {
+        Generator->BeginForegroundClearance(Camera, Focus);
+    }
 }
 
 const FMWEnvironmentBinding* UMWEnvironmentGameplay::FindBinding(FName ThemeId) const
@@ -300,6 +311,7 @@ void UMWEnvironmentGameplay::StopEnvironment()
 void UMWEnvironmentGameplay::Deinitialize()
 {
     FWorldDelegates::OnWorldPostActorTick.Remove(TrackEnvironmentPreviewHandle);
+    UMWMatchResultsWidget::OnFinalCameraSet.RemoveAll(this);
     if (auto* Screen = UGameInstance::GetSubsystem<UMWArrivalScreen>(GetWorld()->GetGameInstance()))
         Screen->CollectEnvironment.RemoveAll(this);
     if (auto* Lobby = LobbyState.Get())
