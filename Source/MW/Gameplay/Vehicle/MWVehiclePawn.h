@@ -98,6 +98,7 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "MW|Drive")
     bool IsItemControlLocked() const;
+    float GetCheckpointRecoveryPresentationRemaining(float* OutElapsed = nullptr) const;
 
     // main의 차체 표시 완충 뒤에 캐시한 바퀴·자국 표시를 갱신한다.
     virtual void Tick(float DeltaSeconds) override;

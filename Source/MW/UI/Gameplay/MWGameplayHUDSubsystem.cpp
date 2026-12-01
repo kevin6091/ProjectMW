@@ -2,9 +2,11 @@
 
 #include "UI/Gameplay/MWGameplayHUDSubsystem.h"
 
+#include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateImageBrush.h"
 #include "UI/Gameplay/MWArrivalScreen.h"
 #include "Components/NativeWidgetHost.h"
+#include "Components/Border.h"
 #include "Components/SizeBox.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/SceneComponent.h"
@@ -71,6 +73,7 @@ public:
         MatchResultsActive = Args._MatchResultsActive;
         const auto* Settings = GetDefault<UMWGameplayHUDSubsystem>();
         InitializeLayout(*Settings);
+        RecoveryLayout = Settings->CheckpointRecoveryLayout;
         UUserWidget* Panels = Args._Panels;
         UNativeWidgetHost* IconHost = nullptr;
         if (Panels)
@@ -79,6 +82,17 @@ public:
             SelectSign = Panels->GetWidgetFromName(TEXT("SelectSign"));
             BuildSign = Panels->GetWidgetFromName(TEXT("BuildSign"));
             ItemSlot = Cast<USizeBox>(Panels->GetWidgetFromName(TEXT("ItemSlot")));
+            RecoveryPanel = Panels->GetWidgetFromName(TEXT("RecoveryPanel"));
+            RecoveryMarker = Cast<UBorder>(Panels->GetWidgetFromName(TEXT("RecoveryMarker")));
+            if (auto* Flash = Cast<UBorder>(Panels->GetWidgetFromName(TEXT("RecoverySweep"))))
+            {
+                RecoverySweepTint = Flash->GetBrushColor();
+                Flash->SetVisibility(ESlateVisibility::Collapsed);
+            }
+            if (UWidget* LegacyFlash = Panels->GetWidgetFromName(TEXT("RecoveryFlash")))
+            {
+                LegacyFlash->SetVisibility(ESlateVisibility::Collapsed);
+            }
             // WBP가 배치하고, 기존 Slate 모델이 갱신하는 명단 그리드와 아이콘은 호스트에 연결한다.
             auto* RosterHost = Cast<UNativeWidgetHost>(Panels->GetWidgetFromName(TEXT("RosterHost")));
             if (RosterHost) RosterHost->SetContent(SAssignNew(Roster, SGridPanel));
@@ -144,6 +158,19 @@ public:
                         ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })]);
         }
         ChildSlot[SNew(SOverlay)
+            + SOverlay::Slot()
+            [SNew(SImage).Image(&RecoverySweepBrush)
+                .ColorAndOpacity_Lambda([this]
+                {
+                    FLinearColor Tint = RecoverySweepTint;
+                    Tint.A *= RecoveryPulse;
+                    return FSlateColor(Tint);
+                })
+                .Visibility_Lambda([this]
+                {
+                    return RecoveryPulse > 0.f && RecoverySweepTint.A > 0.f
+                        ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+                })]
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Panels ? Panels->TakeWidget() : SNullWidget::NullWidget)]
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Args._RaceHUD.ToSharedRef(), HAlign_Right, VAlign_Bottom)]
             + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -184,6 +211,7 @@ public:
         const auto* PC = Controller.Get();
         const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
         const auto* Vehicle = PC ? PC->GetPawn<AMWVehiclePawn>() : nullptr;
+        RefreshRecoveryPresentation();
         const bool bItemPhase = PIEPreview.bItemSlot || (GS && GS->GetRoomPhase() == EMWRoomPhase::Racing);
         const bool bShowItemSlot = bItemPhase && Vehicle && Vehicle->GetItemComponent();
         // 각 패널의 바인딩만 검사한다. 안내판 한 개가 없어도 아이템 슬롯은 기존 동작을 유지한다.
@@ -315,6 +343,58 @@ public:
     }
 
 private:
+    const AMWVehiclePawn* GetRecoveringVehicle() const
+    {
+        const auto* PC = Controller.Get();
+        const auto* Vehicle = PC ? PC->GetPawn<AMWVehiclePawn>() : nullptr;
+        const auto* State = Vehicle ? Vehicle->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
+        return State && State->GetRoomPhase() == EMWRoomPhase::Racing && Vehicle->GetCheckpointRecoveryPresentationRemaining() > 0.f
+            ? Vehicle : nullptr;
+    }
+
+    void RefreshRecoveryPresentation()
+    {
+        const auto* Vehicle = GetRecoveringVehicle();
+        if (RecoveryPanel.IsValid())
+        {
+            RecoveryPanel->SetVisibility(Vehicle && RecoveryMarker.IsValid()
+                ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        }
+        if (!Vehicle)
+        {
+            RecoveryVehicle.Reset();
+            RecoveryPulse = 0.f;
+            return;
+        }
+        float Elapsed = 0.f;
+        const float Remaining = Vehicle->GetCheckpointRecoveryPresentationRemaining(&Elapsed);
+        if (Vehicle != RecoveryVehicle.Get())
+        {
+            RecoveryVehicle = Vehicle;
+            if (RecoveryMarker.IsValid()) RecoveryMarker->SetBrushColor(GetPlayerTint(Vehicle->GetPlayerState()));
+        }
+
+        // 상태가 늦게 도착해도 표식 종료와 같은 서버 시각에서 섬광의 현재 구간을 읽는다.
+        const float FlashElapsed = Elapsed - RecoveryLayout.FlashDelaySeconds;
+        // 선수 표식이 먼저 보이고 같은 복귀 안에서 펄스가 올라왔다가 사라진다.
+        RecoveryPulse = 0.f;
+        const float FlashDuration = RecoveryLayout.FlashSeconds;
+        if (FlashElapsed > 0.f && FlashElapsed < FlashDuration)
+        {
+            const float Progress = FlashElapsed / FlashDuration;
+            const float Peak = FMath::Clamp(RecoveryLayout.FlashAttackSeconds / FlashDuration,
+                UE_KINDA_SMALL_NUMBER, 1.f - UE_KINDA_SMALL_NUMBER);
+            RecoveryPulse = Progress < Peak ? FMath::SmoothStep(0.f, Peak, Progress)
+                : 1.f - FMath::SmoothStep(Peak, 1.f, Progress);
+        }
+        if (RecoveryMarker.IsValid())
+        {
+            const float Fade = RecoveryLayout.MarkerFadeSeconds > UE_SMALL_NUMBER
+                ? FMath::SmoothStep(0.f, RecoveryLayout.MarkerFadeSeconds, Remaining) : 1.f;
+            RecoveryMarker->SetRenderOpacity(Fade);
+        }
+    }
+
     // 크기 설정은 생성 시 한 번 검증한다. 잘못된 입력은 기존 배치로 복구해 NaN·역전된 Clamp를 막는다.
     void InitializeLayout(const UMWGameplayHUDSubsystem& Settings)
     {
@@ -592,12 +672,19 @@ private:
 
     FMWItemSlotLayout ItemLayout;
     FMWWaitingBoardLayout BoardLayout;
+    FMWCheckpointRecoveryLayout RecoveryLayout;
+    FSlateColorBrush RecoverySweepBrush{FLinearColor::White};
+    FLinearColor RecoverySweepTint = FLinearColor::Transparent;
+    TWeakObjectPtr<const AMWVehiclePawn> RecoveryVehicle;
+    float RecoveryPulse = 0.f;
     TWeakObjectPtr<APlayerController> Controller;
     TWeakObjectPtr<UWidget> WaitingBoard;
     TSharedPtr<SGridPanel> Roster;
     TWeakObjectPtr<UWidget> SelectSign;
     TWeakObjectPtr<UWidget> BuildSign;
     TWeakObjectPtr<USizeBox> ItemSlot;
+    TWeakObjectPtr<UWidget> RecoveryPanel;
+    TWeakObjectPtr<UBorder> RecoveryMarker;
     float ItemDesignSize = 0.f;
     TAttribute<EMWItemId> HeldItem;
     TAttribute<bool> MatchResultsActive;

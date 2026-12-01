@@ -277,6 +277,20 @@ void AMWVehiclePawn::CacheCheckpointBlinkMeshes()
 	}
 }
 
+float AMWVehiclePawn::GetCheckpointRecoveryPresentationRemaining(float* OutElapsed) const
+{
+    // 점멸 속도와 독립적으로 서버 복귀 시작부터 같은 시각을 표시한다.
+    if (OutElapsed) *OutElapsed = 0.f;
+    if (!GetWorld() || CheckpointBlinkStartedAt < 0.0 || ServerDriveSnapshot.ServerTimeSeconds < CheckpointBlinkStartedAt
+        || bFinishCollisionDisabled)
+    {
+        return 0.f;
+    }
+    const double Elapsed = FMath::Max(0.0, GetDriveServerTime() - CheckpointBlinkStartedAt);
+    if (OutElapsed) *OutElapsed = static_cast<float>(Elapsed);
+    return static_cast<float>(FMath::Max(0.0, CheckpointBlinkSeconds - Elapsed));
+}
+
 void AMWVehiclePawn::UpdateCheckpointBlink()
 {
 	if (CheckpointBlinkMeshes.IsEmpty()) return;
