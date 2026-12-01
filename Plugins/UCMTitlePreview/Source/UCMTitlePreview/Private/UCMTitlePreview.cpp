@@ -21,6 +21,9 @@
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Slate/SceneViewport.h"
 #include "Widgets/SViewport.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
@@ -808,6 +811,35 @@ void AUCMTitleFlowPreview::UpdateSourceCameraTransition(float DeltaTime)
     }
 }
 
+namespace
+{
+bool SampleSourceMenuPointer(const APlayerController& PC, FVector2D& OutPosition)
+{
+    const ULocalPlayer* Player = PC.GetLocalPlayer();
+    const FSceneViewport* Viewport = Player && Player->ViewportClient ? Player->ViewportClient->GetGameViewport() : nullptr;
+    if (!PC.bShowMouseCursor || !Viewport || !Viewport->IsForegroundWindow())
+        return false;
+
+    const FVector2D Size(Viewport->GetSizeXY());
+    if (Size.GetMin() <= 0.0)
+        return false;
+
+    if (!PC.GetMousePosition(OutPosition.X, OutPosition.Y))
+    {
+        // 창 밖에서 바로 누르면 클릭이 캐시된 이동 좌표보다 먼저 도착할 수 있다.
+        // 현재 Slate 포인터를 이 플레이어 뷰포트의 픽셀로 바꿔 같은 역투영 경로에 전달한다.
+        const FGeometry& Geometry = Viewport->GetCachedGeometry();
+        const FVector2D LocalSize = Geometry.GetLocalSize();
+        if (!FSlateApplication::IsInitialized() || LocalSize.GetMin() <= 0.0)
+            return false;
+
+        OutPosition = Geometry.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos()) * Size / LocalSize;
+    }
+
+    return OutPosition.X >= 0.0 && OutPosition.Y >= 0.0 && OutPosition.X < Size.X && OutPosition.Y < Size.Y;
+}
+}
+
 // 표시 중인 메뉴 표면만 검사해 원본 배경 메시가 버튼 입력을 막지 않게 한다.
 void AUCMTitleFlowPreview::UpdateSourceMenuPointer(APlayerController* PC)
 {
@@ -822,30 +854,27 @@ void AUCMTitleFlowPreview::UpdateSourceMenuPointer(APlayerController* PC)
         return;
     }
     FHitResult BestHit;
-    float X = 0, Y = 0;
+    FVector2D MousePosition;
     FVector Start, Direction;
-    const bool bHasMouse = PC->GetMousePosition(X, Y);
-    if (bHasMouse)
+    const bool bHasMouse = SampleSourceMenuPointer(*PC, MousePosition);
+    if (bHasMouse && PC->DeprojectScreenPositionToWorld(MousePosition.X, MousePosition.Y, Start, Direction))
     {
-        if (PC->DeprojectScreenPositionToWorld(X, Y, Start, Direction))
-        {
-            const FVector End = Start + Direction * 100000.f;
-            float BestDistance = TNumericLimits<float>::Max();
-            // 보이는 메뉴 위젯만 히트 테스트한다. 뒤쪽 원본 표지판이
-            // UI를 가리지 않게 하고 다른 월드·화면 위젯의 입력 경로는 유지한다.
-            for (const auto& Canvas : SourceMenuCanvases)
-                if (Canvas && Canvas->IsVisible() && Canvas->GetCollisionEnabled() != ECollisionEnabled::NoCollision)
+        const FVector End = Start + Direction * 100000.f;
+        float BestDistance = TNumericLimits<float>::Max();
+        // 보이는 메뉴 위젯만 히트 테스트한다. 뒤쪽 원본 표지판이
+        // UI를 가리지 않게 하고 다른 월드·화면 위젯의 입력 경로는 유지한다.
+        for (const auto& Canvas : SourceMenuCanvases)
+            if (Canvas && Canvas->IsVisible() && Canvas->GetCollisionEnabled() != ECollisionEnabled::NoCollision)
+            {
+                FHitResult Hit;
+                if (Canvas->LineTraceComponent(Hit, Start, End,
+                                               FCollisionQueryParams(SCENE_QUERY_STAT(UCMMenuPointer), false)) &&
+                    Hit.Distance < BestDistance)
                 {
-                    FHitResult Hit;
-                    if (Canvas->LineTraceComponent(Hit, Start, End,
-                                                   FCollisionQueryParams(SCENE_QUERY_STAT(UCMMenuPointer), false)) &&
-                        Hit.Distance < BestDistance)
-                    {
-                        BestDistance = Hit.Distance;
-                        BestHit = Hit;
-                    }
+                    BestDistance = Hit.Distance;
+                    BestHit = Hit;
                 }
-        }
+            }
     }
     auto* HitMenu = Cast<UUCMWorldWidgetComponent>(BestHit.GetComponent());
     const int32 HitIndex = SourceMenuCanvases.IndexOfByPredicate(
@@ -855,7 +884,6 @@ void AUCMTitleFlowPreview::UpdateSourceMenuPointer(APlayerController* PC)
         });
     if (bHasMouse)
     {
-        const FVector2D MousePosition(X, Y);
         if (HitIndex != INDEX_NONE && SourceMenuEntries.IsValidIndex(HitIndex) &&
             (!bHaveSourceMousePosition || !MousePosition.Equals(LastSourceMousePosition) ||
              HoveredSourceMenu.Get() != HitMenu))
