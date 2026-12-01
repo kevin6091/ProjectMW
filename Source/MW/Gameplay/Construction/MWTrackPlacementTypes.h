@@ -47,13 +47,14 @@ struct FMWPlacedTrack
 	UPROPERTY(BlueprintReadOnly) bool bCheckpoint = false;
 };
 
-// 클라이언트가 종료 조각의 숨은 서버 액터 없이도 같은 설치 하한을 계산한다.
+// 클라이언트가 숨은 서버 액터 없이도 종료 조각의 바닥과 코스 간섭을 검사한다.
 USTRUCT()
 struct FMWTrackPlacementGround
 {
 	GENERATED_BODY()
 
 	UPROPERTY() double FloorZ = 0.0;
+	UPROPERTY() TSoftClassPtr<AActor> FinishTrackClass;
 	UPROPERTY() FTransform FinishPort = FTransform::Identity;
 	UPROPERTY() TArray<FVector> FinishLocalPoints;
 };

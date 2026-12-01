@@ -113,6 +113,19 @@ bool MWTrackPlacementClearance::FitsEitherPort(TConstArrayView<FVector> LocalPoi
 		|| FitsWithFinish(LocalPoints, Ground, MWTrackSnap::AlignPorts(Ports[1], OpenEnd), Ports[0]);
 }
 
+EMWTrackPlacementResult MWTrackPlacementClearance::CheckFinish(const UWorld& World, const FMWTrackPlacementGround& Ground,
+	const FMWOpenTrackEnd& Tail, TConstArrayView<FMWPlacedTrack> Course, FTransform& OutPose,
+	const FMWPlacedTrack* PendingTail)
+{
+	OutPose = MWTrackSnap::AlignPorts(Ground.FinishPort, Tail.WorldFrame);
+	if (!FitsFloor(Ground.FinishLocalPoints, OutPose, Ground.FloorZ))
+	{
+		return EMWTrackPlacementResult::BelowPlacementFloor;
+	}
+	return MWTrackCourseOverlap::Intersects(World, Ground.FinishTrackClass, OutPose, Course, Tail, PendingTail)
+		? EMWTrackPlacementResult::CourseOverlap : EMWTrackPlacementResult::Accepted;
+}
+
 EMWTrackPlacementResult MWTrackPlacementClearance::CheckPort(const AActor& Track, TConstArrayView<FVector> LocalPoints,
 	const FMWTrackPortFrames& Ports, const FMWTrackPlacementSession& Session, int32 SourcePort,
 	FMWTrackPlacementFitCache* PreviewCache)
@@ -152,13 +165,19 @@ EMWTrackPlacementResult MWTrackPlacementClearance::CheckPose(const AActor& Track
 	TConstArrayView<FMWPlacedTrack> Course, int32 SourcePort)
 {
 	const FTransform Pose = MWTrackSnap::AlignPorts(Ports[SourcePort], End.WorldFrame);
-	if (!FitsWithFinish(LocalPoints, Session.Ground, Pose, Ports[1 - SourcePort]))
+	if (!FitsFloor(LocalPoints, Pose, Session.Ground.FloorZ))
 	{
 		return EMWTrackPlacementResult::BelowPlacementFloor;
 	}
-	if (MWTrackCourseOverlap::Intersects(*Track.GetWorld(), TSoftClassPtr<AActor>(Track.GetClass()), Pose, Course, End))
+	const TSoftClassPtr<AActor> TrackClass(Track.GetClass());
+	if (MWTrackCourseOverlap::Intersects(*Track.GetWorld(), TrackClass, Pose, Course, End))
 	{
 		return EMWTrackPlacementResult::CourseOverlap;
 	}
-	return EMWTrackPlacementResult::Accepted;
+	// 아직 공개되지 않은 조각도 결승선과 검사하되, 바로 이어지는 접합부만 허용한다.
+	const FMWPlacedTrack PendingTail{.PieceId = Course.Num() + 1, .WorldTransform = Pose, .TrackClass = TrackClass};
+	const int32 FreePort = 1 - SourcePort;
+	const FMWOpenTrackEnd Tail{{PendingTail.PieceId, FreePort}, Ports[FreePort] * Pose};
+	FTransform FinishPose;
+	return CheckFinish(*Track.GetWorld(), Session.Ground, Tail, Course, FinishPose, &PendingTail);
 }

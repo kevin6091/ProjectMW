@@ -282,14 +282,17 @@ bool UMWTrackConstructionComponent::BeginPlacement(const FTransform& BuildFrame,
 	}
 	FMWTrackPlacementGround Ground;
 	Ground.FloorZ = Settings->TrackPlacementFloorZ;
+	Ground.FinishTrackClass = FinishTrackClass;
 	Ground.FinishPort = EndCap.Ports[0];
 	Ground.FinishLocalPoints = EndCap.GroundPoints;
 
 	FMWOpenTrackEnd OpenEnd;
 	if (bExtending)
 	{
-		const FTransform EndTransform = MWTrackSnap::AlignPorts(Ground.FinishPort, NextRoundEnd.WorldFrame);
-		if (!MWTrackPlacementClearance::FitsFloor(Ground.FinishLocalPoints, EndTransform, Ground.FloorZ)
+		FTransform EndTransform;
+		// 이전 결승 캡은 새 캡과 같은 접점에 있으므로 교체 대상 자체는 검사에서 뺀다.
+		if (MWTrackPlacementClearance::CheckFinish(*GetWorld(), Ground, NextRoundEnd,
+			MakeArrayView(PlacementSession.PlacedTracks).LeftChop(1), EndTransform) != EMWTrackPlacementResult::Accepted
 			|| !EndCap.SetTransform(EndTransform)
 			|| !GetWorld()->GetSubsystem<UMWTrackRuntimeSubsystem>()->PrepareCourseCheckpoint(
 				*PreviousTail->Actor, NextRoundEnd.WorldFrame, FVector(50, 1350, 1250)))
@@ -464,10 +467,12 @@ EMWTrackPlacementResult UMWTrackConstructionComponent::PlaceTrack(APlayerControl
 
 	const int32 PieceId = PlacementSession.PlacedTracks.Num() + 1;
 	const FMWOpenTrackEnd NextEnd{{PieceId, FreePort}, Prepared->Ports[FreePort] * Transform};
+	const FMWPlacedTrack PendingTail{.PieceId = PieceId, .WorldTransform = Transform,
+		.TrackClass = TSoftClassPtr<AActor>(Prepared->Actor->GetClass())};
 	const bool bLastPlayer = PendingTracks.Num() == 1;
 	FTransform EndTransform;
 	// 마지막 조각과 종료 캡의 배치를 모두 확인한 뒤 두 Actor를 공개한다.
-	if (!Prepared->SetTransform(Transform) || (bLastPlayer && !PositionEndCap(NextEnd, EndTransform)))
+	if (!Prepared->SetTransform(Transform) || (bLastPlayer && !PositionEndCap(NextEnd, EndTransform, &PendingTail)))
 	{
 		return EMWTrackPlacementResult::Unavailable;
 	}
@@ -589,14 +594,15 @@ void UMWTrackConstructionComponent::ResumePlacementAfterReselection()
 	EndSelection();
 }
 
-bool UMWTrackConstructionComponent::PositionEndCap(const FMWOpenTrackEnd& Tail, FTransform& OutTransform) const
+bool UMWTrackConstructionComponent::PositionEndCap(const FMWOpenTrackEnd& Tail, FTransform& OutTransform,
+	const FMWPlacedTrack* PendingTail) const
 {
 	if (!PendingEndCap.Actor.IsValid())
 	{
 		return false;
 	}
-	OutTransform = MWTrackSnap::AlignPorts(PendingEndCap.Ports[0], Tail.WorldFrame);
-	return MWTrackPlacementClearance::FitsFloor(PendingEndCap.GroundPoints, OutTransform, PlacementSession.Ground.FloorZ)
+	return MWTrackPlacementClearance::CheckFinish(*GetWorld(), PlacementSession.Ground, Tail,
+		PlacementSession.PlacedTracks, OutTransform, PendingTail) == EMWTrackPlacementResult::Accepted
 		&& PendingEndCap.SetTransform(OutTransform);
 }
 

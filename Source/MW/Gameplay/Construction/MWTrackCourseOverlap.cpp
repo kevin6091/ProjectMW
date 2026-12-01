@@ -1,6 +1,7 @@
 #include "Gameplay/Construction/MWTrackCourseOverlap.h"
 
 #include "Chaos/TriangleMeshImplicitObject.h"
+#include "Algo/AnyOf.h"
 #include "Data/MWTrackDefinitionData.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -8,6 +9,7 @@
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "Intersection/IntrTriangle2Triangle2.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 namespace
 {
@@ -201,8 +203,9 @@ bool SurfacesOverlap(const FTrackSurface& A, const FTrackSurface& B, double Heig
 }
 
 bool MWTrackCourseOverlap::Intersects(const UWorld& World, const TSoftClassPtr<AActor>& TrackClass, const FTransform& Pose,
-	TConstArrayView<FMWPlacedTrack> PlacedTracks, const FMWOpenTrackEnd& End)
+	TConstArrayView<FMWPlacedTrack> PlacedTracks, const FMWOpenTrackEnd& End, const FMWPlacedTrack* PendingTail)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(MWTrackCourseOverlap_Intersects);
 	const auto* Runtime = World.GetSubsystem<UMWTrackRuntimeSubsystem>();
 	const auto* Definition = Runtime ? Runtime->FindTrackDefinition(TrackClass) : nullptr;
 	if (!Definition)
@@ -216,12 +219,12 @@ bool MWTrackCourseOverlap::Intersects(const UWorld& World, const TSoftClassPtr<A
 	const double SeamHalfWidth = FMath::Max(0.0, Settings.TrackOverlapSeamHalfWidth);
 	const FVector VerticalMargin(0.0, 0.0, HeightBand);
 	const auto CandidateShapes = ReadShapes(*Definition, Pose);
-	for (const FMWPlacedTrack& Piece : PlacedTracks)
+	const auto OverlapsPiece = [&](const FMWPlacedTrack& Piece)
 	{
 		const FMWTrackDefinition* Other = Runtime->FindTrackDefinition(Piece.TrackClass);
 		if (!Other)
 		{
-			continue;
+			return false;
 		}
 		const FTransform* Seam = Piece.PieceId == End.Id.PieceId ? &End.WorldFrame : nullptr;
 		const auto CourseShapes = ReadShapes(*Other, Piece.WorldTransform);
@@ -249,8 +252,9 @@ bool MWTrackCourseOverlap::Intersects(const UWorld& World, const TSoftClassPtr<A
 				}
 			}
 		}
-	}
-	return false;
+		return false;
+	};
+	return Algo::AnyOf(PlacedTracks, OverlapsPiece) || (PendingTail && OverlapsPiece(*PendingTail));
 }
 
 
