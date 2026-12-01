@@ -59,6 +59,15 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "cm"))
     double TrackPlacementFloorZ = 0.0;
 
+    UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "cm", ClampMin = "0.0"))
+    double TrackOverlapHeightBand = 18.0;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "cm", ClampMin = "0.0"))
+    double TrackOverlapSeamDepth = 45.0;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "cm", ClampMin = "0.0"))
+    double TrackOverlapSeamHalfWidth = 1600.0;
+
     // 전원에게 공개한 후보 준비 실패 뒤 동시에 들어온 재시도 요청을 한 번만 처리한다.
     UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "s", ClampMin = "0.1"))
     float ReselectionRetryCooldown = 1.0f;

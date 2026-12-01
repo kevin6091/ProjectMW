@@ -31,6 +31,7 @@
 #include "Components/ArrowComponent.h"
 #include "Algo/Count.h"
 #include "Algo/AllOf.h"
+#include "Algo/Find.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/NetConnection.h"
 #include "Serialization/MemoryReader.h"
@@ -1266,6 +1267,22 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 	FindFProperty<FDoubleProperty>(Mode->SelectionBoard->GetClass(), TEXT("LayoutScale"))->SetPropertyValue_InContainer(Mode->SelectionBoard.Get(), 10.0);
 	auto* Runtime = Scene.World->GetSubsystem<UMWTrackRuntimeSubsystem>();
 	Runtime->OnWorldBeginPlay(*Scene.World); // 트랙 서비스만 시작한다. 다른 서비스의 테스트용 수명은 만들지 않는다.
+	auto& ExcludedTracks = GetMutableDefault<UMWTrackRuntimeSettings>()->CourseOnlyTracks;
+	const TGuardValue<TArray<TSoftClassPtr<AActor>>> RestoreTrackPool(ExcludedTracks, ExcludedTracks);
+	// 라운드 진행은 직선 코스로 검증한다. 재선택 시나리오는 해당 단계에서만 배치 불가 조건을 만든다.
+	const FName StraightFixtures[] = {
+		TEXT("BP_Track_WoodStraight_C"), TEXT("BP_Track_WoodStraight_Accent_C"),
+		TEXT("BP_Track_WoodStraight_Camera_C"), TEXT("BP_Track_WoodStraight_DunlopBridge_C"),
+		TEXT("BP_Track_WoodStraight_Hole_C"), TEXT("BP_Track_WoodStraight_PowerUps_C"),
+		TEXT("BP_Track_WoodStraight_Short_C"), TEXT("BP_Track_WoodStraight_Stretch_C"),
+	};
+	for (const auto& Track : Runtime->GetSelectionPool())
+	{
+		if (!Algo::Find(StraightFixtures, FName(Track.ToSoftObjectPath().GetAssetName())))
+		{
+			ExcludedTracks.AddUnique(Track);
+		}
+	}
 	Scene.World->SetBegunPlay(true);
 	auto* Construction = State->GetConstructionComponent();
 	const auto Advance = [&Scene](double Seconds)
@@ -1428,6 +1445,26 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 			Intent.bSnapRequested = true;
 			Intent.CursorLocation = MWTrackSnap::AlignPorts(Ports[Intent.SourcePort], End.WorldFrame)
 				.TransformPosition((Ports[0].GetLocation() + Ports[1].GetLocation()) * .5);
+			if (Parameters == TEXT("Normal") && State->GetProgress().RoundIndex == 1 && Index == Controllers.Num() - 1)
+			{
+				const int32 FreePort = 1 - Intent.SourcePort;
+				const FTransform RoadPose = MWTrackSnap::AlignPorts(Ports[Intent.SourcePort], End.WorldFrame);
+				const FTransform TailFrame = Ports[FreePort] * RoadPose;
+				const FTransform FinishPose = MWTrackSnap::AlignPorts(Session.Ground.FinishPort, TailFrame);
+				auto& Course = Construction->PlacementSession.PlacedTracks;
+				const TGuardValue<TArray<FMWPlacedTrack>> RestoreCourse(Course, Course);
+				Course.Add({.PieceId = 1000, .WorldTransform = FinishPose, .TrackClass = Session.Ground.FinishTrackClass});
+				if (!TestTrue(TEXT("The server rejects a crossing at the finish even when the player road fits"),
+					Construction->PlaceTrack(Controllers[Index], Session.SessionId, Session.CourseRevision, Intent)
+						== EMWTrackPlacementResult::CourseOverlap)) return false;
+				TestEqual(TEXT("Blocked finish leaves the course revision intact"),
+					Construction->GetPlacementSession().CourseRevision, Session.CourseRevision);
+				// 참가자 이탈 시 바로 마감하는 기존 끝점도 같은 판정을 거쳐야 한다.
+				Course.Last().WorldTransform = MWTrackSnap::AlignPorts(Session.Ground.FinishPort, End.WorldFrame);
+				FTransform OutFinish;
+				TestFalse(TEXT("The departure path cannot position a finish through an existing road"),
+					Construction->PositionEndCap(End, OutFinish));
+			}
 			if (!TestTrue(TEXT("Server accepts a real socket placement"), Construction->PlaceTrack(Controllers[Index], Session.SessionId,
 				Session.CourseRevision, Intent) == EMWTrackPlacementResult::Accepted)) return false;
 		}

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
+#include "Gameplay/Construction/MWTrackPlacementClearance.h"
 #include "MWTrackPlacementViewComponent.generated.h"
 
 class AMWGameplayPlayerController;
@@ -66,6 +67,7 @@ private:
 		TWeakObjectPtr<AActor> Actor;
 		FMWTrackPortFrames Ports;
 		TArray<FVector> GroundPoints;
+		FMWTrackPlacementFitCache PreviewFit;
 		bool bSnapped = false;
 		bool bLastRemoteReversed = false;
 		bool bLastLocalReversed = false;
@@ -98,7 +100,7 @@ private:
 	bool bTriedLoadingInput = false;
 	bool bWaitingForReply = false;
 	bool bAccepted = false;
-	bool bBelowFloor = false;
+	EMWTrackPlacementResult PreviewFit = EMWTrackPlacementResult::Accepted;
 	bool bCanRecoverBlocked = false;
 	EMWTrackPlacementResult LastResult = EMWTrackPlacementResult::Accepted;
 };

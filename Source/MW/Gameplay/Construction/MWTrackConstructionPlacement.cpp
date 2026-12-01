@@ -282,14 +282,17 @@ bool UMWTrackConstructionComponent::BeginPlacement(const FTransform& BuildFrame,
 	}
 	FMWTrackPlacementGround Ground;
 	Ground.FloorZ = Settings->TrackPlacementFloorZ;
+	Ground.FinishTrackClass = FinishTrackClass;
 	Ground.FinishPort = EndCap.Ports[0];
 	Ground.FinishLocalPoints = EndCap.GroundPoints;
 
 	FMWOpenTrackEnd OpenEnd;
 	if (bExtending)
 	{
-		const FTransform EndTransform = MWTrackSnap::AlignPorts(Ground.FinishPort, NextRoundEnd.WorldFrame);
-		if (!MWTrackPlacementClearance::FitsFloor(Ground.FinishLocalPoints, EndTransform, Ground.FloorZ)
+		FTransform EndTransform;
+		// 이전 결승 캡은 새 캡과 같은 접점에 있으므로 교체 대상 자체는 검사에서 뺀다.
+		if (MWTrackPlacementClearance::CheckFinish(*GetWorld(), Ground, NextRoundEnd,
+			MakeArrayView(PlacementSession.PlacedTracks).LeftChop(1), EndTransform) != EMWTrackPlacementResult::Accepted
 			|| !EndCap.SetTransform(EndTransform)
 			|| !GetWorld()->GetSubsystem<UMWTrackRuntimeSubsystem>()->PrepareCourseCheckpoint(
 				*PreviousTail->Actor, NextRoundEnd.WorldFrame, FVector(50, 1350, 1250)))
@@ -394,7 +397,7 @@ void UMWTrackConstructionComponent::UpdatePlacementPreview(APlayerController* Re
 {
 	FPreparedTrack* Prepared = FindPendingTrack(Requester, SessionId);
 	const double Now = FPlatformTime::Seconds();
-	if (!Prepared || Sequence <= Prepared->LastPreviewSequence || Now < Prepared->NextPreviewTime
+	if (!Prepared || !Prepared->Actor.IsValid() || Sequence <= Prepared->LastPreviewSequence || Now < Prepared->NextPreviewTime
 		|| !MWTrackSnap::IsInBuildArea(Intent, PlacementSession))
 	{
 		return;
@@ -406,8 +409,8 @@ void UMWTrackConstructionComponent::UpdatePlacementPreview(APlayerController* Re
 	auto Player = Component->GetPlacement();
 	FTransform Display;
 	const bool bSnapped = MWTrackSnap::Resolve(Prepared->Ports, PlacementSession, Intent, Display)
-		&& MWTrackPlacementClearance::FitsWithFinish(Prepared->GroundPoints, PlacementSession.Ground,
-			Display, Prepared->Ports[1 - Intent.SourcePort]);
+		&& MWTrackPlacementClearance::CheckPort(*Prepared->Actor.Get(), Prepared->GroundPoints,
+			Prepared->Ports, PlacementSession, Intent.SourcePort, &Prepared->PreviewFit) == EMWTrackPlacementResult::Accepted;
 
 	if (Player.bSnapped != bSnapped || Player.bReversed != Intent.bReversed || !Player.PreviewTransform.Equals(Display))
 	{
@@ -438,13 +441,13 @@ EMWTrackPlacementResult UMWTrackConstructionComponent::PlaceTrack(APlayerControl
 		return EMWTrackPlacementResult::NotSnapped;
 	}
 
-	const FTransform& OpenEnd = PlacementSession.OpenEnds[0].WorldFrame;
 	auto* PS = Requester->GetPlayerState<AMWPlayerState>();
 	TGuardValue<bool> CommitGuard(bCommittingPlacement, true);
 	if (Intent.bRecoverBlocked)
 	{
-		// 복구 요청도 양쪽 연결 방향을 서버에서 검사한다. 다른 방향이 가능하면 재선택을 열지 않는다.
-		if (MWTrackPlacementClearance::FitsEitherPort(Prepared->GroundPoints, PlacementSession.Ground, Prepared->Ports, OpenEnd))
+		// 복구에서도 설치할 수 있는 포트가 하나라도 있으면 현재 라운드를 유지한다.
+		if (MWTrackPlacementClearance::FitsEitherCoursePort(*Prepared->Actor.Get(), Prepared->GroundPoints,
+			Prepared->Ports, PlacementSession, PlacementSession.OpenEnds[0], PlacementSession.PlacedTracks))
 		{
 			return EMWTrackPlacementResult::CourseChanged;
 		}
@@ -452,20 +455,24 @@ EMWTrackPlacementResult UMWTrackConstructionComponent::PlaceTrack(APlayerControl
 	}
 
 	const int32 FreePort = 1 - Intent.SourcePort;
-	if (!MWTrackPlacementClearance::FitsWithFinish(Prepared->GroundPoints, PlacementSession.Ground,
-		Transform, Prepared->Ports[FreePort]))
+	const EMWTrackPlacementResult Fit = MWTrackPlacementClearance::CheckPort(*Prepared->Actor.Get(),
+		Prepared->GroundPoints, Prepared->Ports, PlacementSession, Intent.SourcePort);
+	if (Fit != EMWTrackPlacementResult::Accepted)
 	{
-		UE_LOG(LogMWServer, Log, TEXT("[MWTrackPlacement] Below floor member=%d session=%d target=%d/%d source=%d floor=%.3f"),
-			PS->GetLobbyMemberId(), SessionId, Intent.Target.PieceId, Intent.Target.PortIndex, Intent.SourcePort, PlacementSession.Ground.FloorZ);
-		return EMWTrackPlacementResult::BelowPlacementFloor;
+		UE_LOG(LogMWServer, Log, TEXT("[MWTrackPlacement] Rejected result=%s member=%d session=%d revision=%d target=%d/%d source=%d"),
+			*UEnum::GetValueAsString(Fit), PS->GetLobbyMemberId(), SessionId, CourseRevision,
+			Intent.Target.PieceId, Intent.Target.PortIndex, Intent.SourcePort);
+		return Fit;
 	}
 
 	const int32 PieceId = PlacementSession.PlacedTracks.Num() + 1;
 	const FMWOpenTrackEnd NextEnd{{PieceId, FreePort}, Prepared->Ports[FreePort] * Transform};
+	const FMWPlacedTrack PendingTail{.PieceId = PieceId, .WorldTransform = Transform,
+		.TrackClass = TSoftClassPtr<AActor>(Prepared->Actor->GetClass())};
 	const bool bLastPlayer = PendingTracks.Num() == 1;
 	FTransform EndTransform;
 	// 마지막 조각과 종료 캡의 배치를 모두 확인한 뒤 두 Actor를 공개한다.
-	if (!Prepared->SetTransform(Transform) || (bLastPlayer && !PositionEndCap(NextEnd, EndTransform)))
+	if (!Prepared->SetTransform(Transform) || (bLastPlayer && !PositionEndCap(NextEnd, EndTransform, &PendingTail)))
 	{
 		return EMWTrackPlacementResult::Unavailable;
 	}
@@ -587,14 +594,15 @@ void UMWTrackConstructionComponent::ResumePlacementAfterReselection()
 	EndSelection();
 }
 
-bool UMWTrackConstructionComponent::PositionEndCap(const FMWOpenTrackEnd& Tail, FTransform& OutTransform) const
+bool UMWTrackConstructionComponent::PositionEndCap(const FMWOpenTrackEnd& Tail, FTransform& OutTransform,
+	const FMWPlacedTrack* PendingTail) const
 {
 	if (!PendingEndCap.Actor.IsValid())
 	{
 		return false;
 	}
-	OutTransform = MWTrackSnap::AlignPorts(PendingEndCap.Ports[0], Tail.WorldFrame);
-	return MWTrackPlacementClearance::FitsFloor(PendingEndCap.GroundPoints, OutTransform, PlacementSession.Ground.FloorZ)
+	return MWTrackPlacementClearance::CheckFinish(*GetWorld(), PlacementSession.Ground, Tail,
+		PlacementSession.PlacedTracks, OutTransform, PendingTail) == EMWTrackPlacementResult::Accepted
 		&& PendingEndCap.SetTransform(OutTransform);
 }
 

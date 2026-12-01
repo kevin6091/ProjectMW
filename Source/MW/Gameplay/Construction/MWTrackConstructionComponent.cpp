@@ -150,7 +150,9 @@ bool UMWTrackConstructionComponent::BeginSelectionInternal(const TArray<AMWPlaye
 		if (PrepareTrack(TrackClass, End.GetLocation(), false, Prepared, PrepareError))
 		{
 			// 시작점에 바로 붙는 조각을 우선 제공한다. 다음 사람이 설치할 때는 열린 끝점이 달라질 수 있다.
-			if (MWTrackPlacementClearance::FitsEitherPort(Prepared.GroundPoints, PlacementSession.Ground, Prepared.Ports, End))
+			const auto Retained = MakeArrayView(PlacementSession.PlacedTracks).Slice(0, PlacementSession.BaseCoursePieceCount);
+			if (MWTrackPlacementClearance::FitsEitherCoursePort(*Prepared.Actor.Get(), Prepared.GroundPoints,
+				Prepared.Ports, PlacementSession, RoundStartEnd, Retained))
 			{
 				PreparedOffers.Add(AddOffer(TrackClass), MoveTemp(Prepared));
 				continue;

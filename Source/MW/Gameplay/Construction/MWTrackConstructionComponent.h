@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
+#include "Gameplay/Construction/MWTrackPlacementClearance.h"
 #include "Gameplay/Construction/MWTrackSelectionTypes.h"
 #include "MWTrackConstructionComponent.generated.h"
 
@@ -83,6 +84,7 @@ private:
 		TWeakObjectPtr<AActor> Actor;
 		FMWTrackPortFrames Ports;
 		TArray<FVector> GroundPoints;
+		FMWTrackPlacementFitCache PreviewFit;
 		bool bEnableCollision = false;
 		bool bEnableTick = false;
 		int32 LastPreviewSequence = 0;
@@ -116,7 +118,8 @@ private:
 	EMWTrackPlacementResult OpenPlacementReselection(int32 RequestingMemberId);
 	void RollbackRoundPlacementForReselection(const TArray<AMWPlayerState*>& Players);
 	void ResumePlacementAfterReselection();
-	bool PositionEndCap(const FMWOpenTrackEnd& Tail, FTransform& OutTransform) const;
+	bool PositionEndCap(const FMWOpenTrackEnd& Tail, FTransform& OutTransform,
+		const FMWPlacedTrack* PendingTail = nullptr) const;
 	void FinishPlacement(const FMWOpenTrackEnd& Tail, const FTransform& EndTransform);
 
 	UPROPERTY(ReplicatedUsing=OnRep_SelectionSession)
