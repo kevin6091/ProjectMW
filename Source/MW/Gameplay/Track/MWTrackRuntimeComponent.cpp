@@ -1068,19 +1068,22 @@ void UMWTrackRuntimeComponent::MoveHazardHitbox(UBoxComponent& Box, const FTrans
     const FVector Current = Box.GetComponentLocation();
     const FVector WorldVelocity = GetOwner()->GetRootComponent()->GetComponentTransform().TransformVector(LocalVelocity);
     const FVector Heading = FVector::VectorPlaneProject(WorldVelocity, FVector::UpVector).GetSafeNormal();
-    const FCollisionShape Shape = FCollisionShape::MakeBox(Box.GetScaledBoxExtent());
+    const FQuat Rotation = Box.GetComponentQuat();
+    const FVector HalfExtent = Box.GetScaledBoxExtent();
+    const FCollisionShape Shape = FCollisionShape::MakeBox(HalfExtent);
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(MWTrackHazard), false, GetOwner());
     const FCollisionObjectQueryParams PawnObjects(ECC_Pawn);
     TArray<FHitResult> Hits;
-    if (bContinuous && !Current.Equals(Previous))
+    const bool bSweep = bContinuous && !Current.Equals(Previous);
+    if (bSweep)
     {
-        GetWorld()->SweepMultiByObjectType(Hits, Previous, Current, Box.GetComponentQuat(), PawnObjects, Shape, Query);
+        GetWorld()->SweepMultiByObjectType(Hits, Previous, Current, Rotation, PawnObjects, Shape, Query);
     }
     else
     {
         // 생성 또는 경로 전환 시 이전 위치에서 현재 위치까지 한 번에 타격하지 않는다.
         TArray<FOverlapResult> Overlaps;
-        GetWorld()->OverlapMultiByObjectType(Overlaps, Current, Box.GetComponentQuat(), PawnObjects, Shape, Query);
+        GetWorld()->OverlapMultiByObjectType(Overlaps, Current, Rotation, PawnObjects, Shape, Query);
         for (const FOverlapResult& Overlap : Overlaps)
         {
             if (UPrimitiveComponent* Component = Overlap.GetComponent())
@@ -1103,9 +1106,21 @@ void UMWTrackRuntimeComponent::MoveHazardHitbox(UBoxComponent& Box, const FTrans
         {
             continue;
         }
-        const FVector ContactCenter = bContinuous && !Hit.bStartPenetrating ? FVector(Hit.Location) : Current;
-        const FVector Away = FVector::VectorPlaneProject(
-            Vehicle->GetActorLocation() - ContactCenter, FVector::UpVector).GetSafeNormal();
+        const FVector ContactCenter = bSweep ? FMath::Lerp(Previous, Current, Hit.Time) : Current;
+        // 긴 차체를 스칠 때도 차체 중심에서 멀어지는 방향 대신 가까운 면에서 벗어나는 방향을 쓴다.
+        const FVector Offset = Rotation.UnrotateVector(Vehicle->GetActorLocation() - ContactCenter);
+        const double OutsideX = FMath::Abs(Offset.X) - HalfExtent.X;
+        const double OutsideY = FMath::Abs(Offset.Y) - HalfExtent.Y;
+        FVector LocalAway(FMath::Sign(Offset.X) * FMath::Max(0.0, OutsideX),
+            FMath::Sign(Offset.Y) * FMath::Max(0.0, OutsideY), 0.0);
+        if (LocalAway.IsNearlyZero())
+        {
+            // 프레임 시작부터 겹쳤거나 자신의 이동으로 들어간 차량은 가장 가까운 측면으로 분리한다.
+            LocalAway = OutsideX >= OutsideY
+                ? FVector(FMath::Sign(Offset.X), 0.0, 0.0)
+                : FVector(0.0, FMath::Sign(Offset.Y), 0.0);
+        }
+        const FVector Away = FVector::VectorPlaneProject(Rotation.RotateVector(LocalAway), FVector::UpVector).GetSafeNormal();
         const FVector Direction = (Heading + Away).GetSafeNormal(UE_SMALL_NUMBER, Heading);
         const double ForwardSpeed = FMath::Clamp(FVector::DotProduct(WorldVelocity - Vehicle->GetVelocity(), Heading),
             0.0, FMath::Max(0.0, static_cast<double>(Impact.MaxForwardSpeed)));
