@@ -347,7 +347,10 @@ void UMWTrackSelectionWidget::NativeTick(const FGeometry& Geometry, float DeltaS
 		Invalidate(EInvalidateWidgetReason::Paint);
 	}
 	auto* PC = GetOwningPlayer();
-	const auto* GS = GetWorld()->GetGameState<AMWGameplayGameState>();
+	// 생성이 월드·로컬 뷰포트 연결보다 빠른 경우 다음 표시 틱에서 등록을 완성한다.
+	if (!LocalCursorSlate && PointerClass) RegisterLocalCursor();
+	const UWorld* World = GetWorld();
+	const auto* GS = World ? World->GetGameState<AMWGameplayGameState>() : nullptr;
 	if (!PC || !GS || !Canvas_Cursors) return;
 	UpdateLocalCursor(*PC);
 	if (!RemoteCursors || !PointerClass) return;
