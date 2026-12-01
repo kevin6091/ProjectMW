@@ -211,7 +211,7 @@ public:
         const auto* PC = Controller.Get();
         const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
         const auto* Vehicle = PC ? PC->GetPawn<AMWVehiclePawn>() : nullptr;
-        RefreshRecoveryPresentation(CurrentTime);
+        RefreshRecoveryPresentation();
         const bool bItemPhase = PIEPreview.bItemSlot || (GS && GS->GetRoomPhase() == EMWRoomPhase::Racing);
         const bool bShowItemSlot = bItemPhase && Vehicle && Vehicle->GetItemComponent();
         // 각 패널의 바인딩만 검사한다. 안내판 한 개가 없어도 아이템 슬롯은 기존 동작을 유지한다.
@@ -352,7 +352,7 @@ private:
             ? Vehicle : nullptr;
     }
 
-    void RefreshRecoveryPresentation(double CurrentTime)
+    void RefreshRecoveryPresentation()
     {
         const auto* Vehicle = GetRecoveringVehicle();
         if (RecoveryPanel.IsValid())
@@ -366,16 +366,16 @@ private:
             RecoveryPulse = 0.f;
             return;
         }
-        const float Remaining = Vehicle->GetCheckpointRecoveryPresentationRemaining();
+        float Elapsed = 0.f;
+        const float Remaining = Vehicle->GetCheckpointRecoveryPresentationRemaining(&Elapsed);
         if (Vehicle != RecoveryVehicle.Get())
         {
-            // 서버의 남은 시간은 해제 경계에 사용한다. 첫 관측 프레임에서 펄스를 시작한다.
             RecoveryVehicle = Vehicle;
-            RecoveryStarted = CurrentTime;
             if (RecoveryMarker.IsValid()) RecoveryMarker->SetBrushColor(GetPlayerTint(Vehicle->GetPlayerState()));
         }
 
-        const float FlashElapsed = static_cast<float>(CurrentTime - RecoveryStarted) - RecoveryLayout.FlashDelaySeconds;
+        // 상태가 늦게 도착해도 표식 종료와 같은 서버 시각에서 섬광의 현재 구간을 읽는다.
+        const float FlashElapsed = Elapsed - RecoveryLayout.FlashDelaySeconds;
         // 선수 표식이 먼저 보이고 같은 복귀 안에서 펄스가 올라왔다가 사라진다.
         RecoveryPulse = 0.f;
         const float FlashDuration = RecoveryLayout.FlashSeconds;
@@ -676,7 +676,6 @@ private:
     FSlateColorBrush RecoverySweepBrush{FLinearColor::White};
     FLinearColor RecoverySweepTint = FLinearColor::Transparent;
     TWeakObjectPtr<const AMWVehiclePawn> RecoveryVehicle;
-    double RecoveryStarted = 0.0;
     float RecoveryPulse = 0.f;
     TWeakObjectPtr<APlayerController> Controller;
     TWeakObjectPtr<UWidget> WaitingBoard;
