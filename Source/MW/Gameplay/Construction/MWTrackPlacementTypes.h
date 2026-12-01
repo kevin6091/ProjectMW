@@ -102,6 +102,9 @@ struct FMWTrackPlacementIntent
 	UPROPERTY() bool bReversed = false;
 	// 근처 끝점의 각도만 따라가는 상태와 실제 스냅 요청을 구분한다.
 	UPROPERTY() bool bSnapRequested = false;
+	// 확정 요청에도 마지막 진입 표본을 담아, 유실될 수 있는 미리보기 패킷에 의존하지 않는다.
+	UPROPERTY() FMWTrackEndId CaptureTarget;
+	UPROPERTY() FVector_NetQuantize10 CaptureOffset = FVector::ZeroVector;
 	UPROPERTY() bool bRecoverBlocked = false;
 	UPROPERTY() FMWTrackEndId Target;
 	UPROPERTY() int32 SourcePort = INDEX_NONE;

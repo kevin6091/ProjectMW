@@ -12,8 +12,10 @@
 #include "Data/MWVehicleDefinitionData.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -28,7 +30,10 @@
 #include "System/MWAssetManager.h"
 #include "System/MWPlayerState.h"
 #include "UI/Gameplay/MWGameplaySign.h"
+#include "UI/Gameplay/MWMatchResultsWidget.h"
 #include "UI/Gameplay/MWRaceHUDWidget.h"
+#include "UI/VehicleSelection/MWVehicleSelectionWidget.h"
+#include "UObject/Package.h"
 #include "Widgets/SNullWidget.h"
 #include "UI/Common/MWParticipantPalette.h"
 #include "Widgets/Layout/SScaleBox.h"
@@ -52,6 +57,7 @@ public:
     SLATE_ARGUMENT(APlayerController*, Controller)
     SLATE_ARGUMENT(FMWPIEHUDPreview, PIEPreview)
     SLATE_ATTRIBUTE(EMWItemId, HeldItem)
+    SLATE_ATTRIBUTE(bool, MatchResultsActive)
     SLATE_ARGUMENT(TSharedPtr<SWidget>, RaceHUD)
     SLATE_ARGUMENT(UUserWidget*, Panels)
     SLATE_END_ARGS()
@@ -62,6 +68,7 @@ public:
         Controller = Args._Controller;
         PIEPreview = Args._PIEPreview;
         HeldItem = Args._HeldItem;
+        MatchResultsActive = Args._MatchResultsActive;
         const auto* Settings = GetDefault<UMWGameplayHUDSubsystem>();
         InitializeLayout(*Settings);
         UUserWidget* Panels = Args._Panels;
@@ -140,35 +147,30 @@ public:
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Panels ? Panels->TakeWidget() : SNullWidget::NullWidget)]
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Args._RaceHUD.ToSharedRef(), HAlign_Right, VAlign_Bottom)]
             + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24)
-            [SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 20))
-                .Text_Lambda([this] { return ScoreText(); })
-                .Visibility_Lambda([this] { return !PIEPreview.IsEnabled() && !ScoreText().IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })]
+            [SNew(STextBlock).Font(Art.Font(20.f))
+                .Text_Lambda([this] { return FinishDeadlineText(); })
+                .Visibility_Lambda([this] { return FinishDeadlineText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })]
             + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
             [SNew(SBorder).Padding(28).BorderBackgroundColor(FLinearColor(0.025f, 0.035f, 0.05f, 0.94f))
                 .Visibility_Lambda([this] { return !PIEPreview.IsEnabled() && !ResultsText().IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
                 [SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 20)).Text_Lambda([this] { return ResultsText(); })]]];
     }
 
-    FText ScoreText() const
+    FText FinishDeadlineText() const
     {
         const auto* PC = Controller.Get();
         const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
-        const auto* PS = PC ? PC->GetPlayerState<AMWPlayerState>() : nullptr;
-        if (!GS || !PS || GS->GetProgressRef().RoundEpoch <= 0) return FText::GetEmpty();
+        if (PIEPreview.IsEnabled() || !GS) return FText::GetEmpty();
         const auto& Progress = GS->GetProgressRef();
-        const FString Mode = Progress.RaceMode == EMWRaceMode::SuddenDeath
-            ? (PS->GetRoundState().bRaceParticipant ? TEXT("서든데스  ") : TEXT("서든데스 관전  ")) : TEXT("");
-        FString Text = FString::Printf(TEXT("%s점수 %d / %d"), *Mode, PS->GetRoundState().TotalScore, Progress.TargetScore);
         // 서버가 마감을 설정한 뒤에만 같은 서버 시계를 기준으로 남은 시간을 표시한다.
-        if (Progress.Phase == EMWRoomPhase::Racing && Progress.PhaseEndServerTime > 0.0)
-        {
-            Text += FString::Printf(TEXT("\n완주 마감 %.0f초"), FMath::CeilToDouble(GS->GetPhaseSecondsRemaining()));
-        }
-        return FText::FromString(Text);
+        if (Progress.Phase != EMWRoomPhase::Racing || Progress.PhaseEndServerTime <= 0.0) return FText::GetEmpty();
+        return FText::Format(NSLOCTEXT("MWGameplayUI", "FinishDeadline", "완주 마감 {0}초"),
+            FText::AsNumber(FMath::CeilToInt64(GS->GetPhaseSecondsRemaining())));
     }
 
     FText ResultsText() const
     {
+        if (MatchResultsActive.Get()) return FText::GetEmpty();
         const auto* PC = Controller.Get();
         const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
         if (!GS) return FText::GetEmpty();
@@ -617,6 +619,7 @@ private:
     TWeakObjectPtr<USizeBox> ItemSlot;
     float ItemDesignSize = 0.f;
     TAttribute<EMWItemId> HeldItem;
+    TAttribute<bool> MatchResultsActive;
     TWeakObjectPtr<const AMWVehiclePawn> ItemSlotVehicle;
     EMWItemId DisplayedItem = EMWItemId::None;
     EMWItemId TargetItem = EMWItemId::None;
@@ -735,6 +738,11 @@ void UMWGameplayHUDSubsystem::Tick(float DeltaTime)
                   .Controller(PC)
                   .Visibility(EVisibility::HitTestInvisible)
                   .PIEPreview(PIEPreview)
+                  .MatchResultsActive_Lambda([WeakThis]
+                  {
+                      const auto* HUD = WeakThis.Get();
+                      return HUD && IsValid(HUD->MatchResultsWidget);
+                  })
                   .RaceHUD(RaceHUDWidget ? RaceHUDWidget->TakeWidget() : SNullWidget::NullWidget)
                   .HeldItem_Lambda(
                       [WeakThis]
@@ -744,6 +752,7 @@ void UMWGameplayHUDSubsystem::Tick(float DeltaTime)
                       });
     Viewport = GameViewport;
     GameViewport->AddViewportWidgetContent(Overlay.ToSharedRef(), 20);
+    RefreshMatchResults();
     UE_LOG(LogMWInGameUI, Verbose, TEXT("Attached gameplay HUD in %s to %s"), *GetNameSafe(World), *GetNameSafe(PC));
 }
 
@@ -766,6 +775,8 @@ void UMWGameplayHUDSubsystem::RefreshGameStateBinding()
         Previous->OnGameplayStateChanged.RemoveDynamic(this, &ThisClass::HandleGameplayStateChanged);
     }
 
+    RemoveMatchResults();
+    ReleaseMatchResultsPreload();
     ObservedGameState = GameState;
     if (GameState)
     {
@@ -780,13 +791,19 @@ void UMWGameplayHUDSubsystem::HandleGameplayStateChanged()
     const AMWGameplayGameState* GameState = ObservedGameState.Get();
     if (!GameState || GameState->GetWorld() != GetWorld())
     {
+        RemoveMatchResults();
         RoomPhase.Reset();
         return;
     }
 
     RoomPhase = GameState->GetRoomPhase();
+    if (RoomPhase == EMWRoomPhase::Countdown || RoomPhase == EMWRoomPhase::Racing)
+    {
+        PrefetchMatchResults(*GameState);
+    }
     UE_LOG(LogMWInGameUI, Verbose, TEXT("[MWRaceHUD] 경기 단계 갱신. World=%s Phase=%s"),
            *GetNameSafe(GetWorld()), *UEnum::GetValueAsString(RoomPhase.GetValue()));
+    RefreshMatchResults();
 }
 
 // 이 기능의 틱 비용을 엔진 통계에서 구분할 수 있도록 식별자를 반환한다.
@@ -837,9 +854,119 @@ void UMWGameplayHUDSubsystem::HandleHeldItemChanged(EMWItemId ItemId)
     }
 }
 
+bool UMWGameplayHUDSubsystem::RestoreMatchResultsInput(APlayerController& Controller)
+{
+    return MatchResultsWidget && MatchResultsWidget->RestoreInput(Controller);
+}
+
+void UMWGameplayHUDSubsystem::PrefetchMatchResults(const AMWGameplayGameState& State)
+{
+    const auto& WidgetClass = GetDefault<UMWGameplayHUDSubsystem>()->MatchResultsWidgetClass;
+    if (MatchResultsPreload || PIEPreview.IsEnabled() || WidgetClass.IsNull())
+    {
+        return;
+    }
+
+    // 이번 경기 참가자의 결과판과 차량 썸네일을 첫 집계 전에 준비한다.
+    TArray<FSoftObjectPath> Paths{WidgetClass.ToSoftObjectPath()};
+    const auto& Thumbnails = GetDefault<UMWVehicleSelectionWidget>()->DefaultVehicleThumbnails;
+    for (const APlayerState* Base : State.PlayerArray)
+    {
+        if (const auto* Player = Cast<AMWPlayerState>(Base))
+        {
+            const auto* Thumbnail = Thumbnails.Find(Player->GetVehicleAssetID());
+            if (Thumbnail && !Thumbnail->IsNull()) Paths.AddUnique(Thumbnail->ToSoftObjectPath());
+        }
+    }
+
+    MatchResultsPreload = UMWAssetManager::GetStreamableManager().RequestAsyncLoad(Paths,
+        FStreamableDelegate::CreateUObject(this, &ThisClass::RefreshMatchResults));
+}
+
+void UMWGameplayHUDSubsystem::ReleaseMatchResultsPreload()
+{
+    if (MatchResultsPreload && MatchResultsPreload->IsLoadingInProgress())
+    {
+        MatchResultsPreload->CancelHandle();
+    }
+    MatchResultsPreload.Reset();
+}
+
+void UMWGameplayHUDSubsystem::RefreshMatchResults()
+{
+    const auto* State = ObservedGameState.Get();
+    if (!State || (State->GetRoomPhase() != EMWRoomPhase::RoundResults && State->GetRoomPhase() != EMWRoomPhase::MatchResults))
+    {
+        RemoveMatchResults();
+        return;
+    }
+
+    APlayerController* Controller = ItemController.Get();
+    const auto& Progress = State->GetProgressRef();
+    // 같은 라운드에서 집계를 끝까지 본 창은 최종 결과에서 합산을 반복하지 않는다.
+    const bool bRoundTallySeen = Progress.Phase == EMWRoomPhase::MatchResults
+        && AttemptedResultPhase == EMWRoomPhase::RoundResults && AttemptedMatchResultsEpoch == Progress.ResultsEpoch
+        && MatchResultsWidget && MatchResultsWidget->HasPresentedRoundTally();
+    if (AttemptedResultPhase.IsSet() && AttemptedResultPhase != Progress.Phase)
+    {
+        RemoveMatchResults();
+    }
+    if (PIEPreview.IsEnabled() || !Controller || Progress.Results.IsEmpty()
+        || Progress.ResultsEpoch != Progress.RoundEpoch || AttemptedMatchResultsEpoch == Progress.ResultsEpoch
+        || (MatchResultsPreload && MatchResultsPreload->IsLoadingInProgress()))
+    {
+        return;
+    }
+
+    // 동일 결과가 재복제돼도 화면 전환과 로컬 포커스를 다시 시작하지 않는다.
+    AttemptedResultPhase = Progress.Phase;
+    AttemptedMatchResultsEpoch = Progress.ResultsEpoch;
+    UClass* WidgetClass = GetDefault<UMWGameplayHUDSubsystem>()->MatchResultsWidgetClass.LoadSynchronous();
+    auto* Widget = WidgetClass ? CreateWidget<UMWMatchResultsWidget>(Controller, WidgetClass) : nullptr;
+    if (Widget && Widget->Present(*State, !bRoundTallySeen))
+    {
+        MatchResultsWidget = Widget;
+    }
+    else if (!bRetriedMatchResults && GetWorld())
+    {
+        // 로드 완료 뒤 바인딩이 준비되는 프레임만 한 번 더 기다리고, 계속 실패하면 기본 요약을 유지한다.
+        bRetriedMatchResults = true;
+        MatchResultsRetryTimer = GetWorld()->GetTimerManager().SetTimerForNextTick(
+            FTimerDelegate::CreateWeakLambda(this, [this]
+            {
+                MatchResultsRetryTimer.Invalidate();
+                AttemptedMatchResultsEpoch = INDEX_NONE;
+                RefreshMatchResults();
+            }));
+    }
+    else
+    {
+        UE_LOG(LogMWInGameUI, Warning, TEXT("경기 결과 WBP를 표시하지 못해 기존 결과 요약을 유지합니다."));
+    }
+}
+
+void UMWGameplayHUDSubsystem::RemoveMatchResults()
+{
+    if (UWorld* World = GetWorld(); World && MatchResultsRetryTimer.IsValid())
+    {
+        World->GetTimerManager().ClearTimer(MatchResultsRetryTimer);
+    }
+    bRetriedMatchResults = false;
+    AttemptedMatchResultsEpoch = INDEX_NONE;
+    AttemptedResultPhase.Reset();
+    if (MatchResultsWidget)
+    {
+        auto* Widget = MatchResultsWidget.Get();
+        MatchResultsWidget = nullptr;
+        Widget->Dismiss();
+    }
+}
+
 // 실제 구독했던 Controller·ItemComponent와 Viewport에서 연결을 해제한다.
 void UMWGameplayHUDSubsystem::RemoveOverlay()
 {
+    RemoveMatchResults();
+    ReleaseMatchResultsPreload();
     if (AMWGameplayGameState* GameState = ObservedGameState.Get())
     {
         GameState->OnGameplayStateChanged.RemoveDynamic(this, &ThisClass::HandleGameplayStateChanged);

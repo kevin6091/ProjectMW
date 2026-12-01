@@ -61,6 +61,9 @@ public:
 		return PlayerRound;
 	}
 
+	// 고빈도 C++ 조회는 체크포인트 가산 이력을 복사하지 않는다.
+	const FMWPlayerRoundState& GetRoundStateRef() const { return PlayerRound; }
+
 	// 서버 내부에서 사용하는 일반 함수다. RPC가 아니다.
 	void ApplyRoundStateFromServer(const FMWPlayerRoundState& NewState);
 

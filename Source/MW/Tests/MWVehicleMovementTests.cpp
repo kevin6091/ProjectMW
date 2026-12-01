@@ -1603,8 +1603,11 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("The unfinished racer retires"), Retired.RaceStatus == EMWRaceStatus::Retired);
 		TestTrue(TEXT("Retirement preserves match participation"), Retired.bRaceParticipant);
 		TestEqual(TEXT("Retirement preserves checkpoint points"), Retired.CheckpointScore, BeforeTimeout.CheckpointScore);
+		// 최신 집계 UI가 사용하는 체크포인트별 점수도 리타이어 전 기록을 그대로 사용한다.
+		TestTrue(TEXT("Retirement preserves the checkpoint award sequence"), Retired.CheckpointAwards == BeforeTimeout.CheckpointAwards);
 		TestEqual(TEXT("Retirement preserves total points"), Retired.TotalScore, BeforeTimeout.TotalScore);
 		TestEqual(TEXT("Retirement awards no finish bonus"), Retired.FinishScore, 0);
+		TestEqual(TEXT("Retirement awards no first-finisher bonus"), Retired.FirstFinishBonus, 0);
 		TestEqual(TEXT("Retirement has no finish order"), Retired.FinishOrder, 0);
 		TestTrue(TEXT("The result snapshot publishes the retirement"), State->GetProgressRef().Results.Contains(Retired));
 		TestFalse(TEXT("The retired vehicle cannot drive"), Vehicles[2]->CanDrive());

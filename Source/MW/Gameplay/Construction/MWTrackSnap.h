@@ -8,8 +8,6 @@ using FMWTrackPortFrames = TStaticArray<FTransform, 2>;
 class MWTrackSnap
 {
 public:
-	inline static constexpr double EnterDistance = 150.0;
-	inline static constexpr double LeaveDistance = 220.0;
 	inline static constexpr double ApproachDistance = 550.0;
 	inline static constexpr double BuildRadius = 4500.0;
 
@@ -30,6 +28,7 @@ public:
 		const FMWTrackPlacementIntent& Intent, FTransform& OutTransform);
 
 private:
+	static bool OverlapsPort(const FTransform& End, const FVector& SourceOffset, double LayoutScale, bool bHolding);
 	static FTransform ReverseFrame(const FTransform& Frame);
 	static FVector GetPortCenter(const FMWTrackPortFrames& Ports);
 	static bool ReadLocalFrame(const AActor& Track, FName Name, FTransform& OutFrame);

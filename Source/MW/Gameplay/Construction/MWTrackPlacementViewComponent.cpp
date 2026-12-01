@@ -9,6 +9,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Gameplay/Construction/MWPlayerConstructionComponent.h"
+#include "Gameplay/Construction/MWTrackConnectionPulse.h"
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
 #include "Gameplay/Construction/MWTrackPreview.h"
 #include "Gameplay/Construction/MWTrackPresentationSettings.h"
@@ -30,24 +31,6 @@ const FLinearColor UMWTrackPlacementViewComponent::RemoteColors[] = {
 	FLinearColor(0.82f, 0.18f, 0.75f),
 	FLinearColor(0.55f, 0.26f, 1.0f)
 };
-
-double UMWTrackPlacementViewComponent::GetProjectedHorizontalDelta(const APlayerController& PC, const FVector& From, const FVector& To)
-{
-	if (From.Equals(To))
-	{
-		return 0.0;
-	}
-
-	int32 ViewportWidth, ViewportHeight;
-	PC.GetViewportSize(ViewportWidth, ViewportHeight);
-	FVector2D FromScreen, ToScreen;
-	if (ViewportWidth <= 0 || !PC.ProjectWorldLocationToScreen(From, FromScreen)
-		|| !PC.ProjectWorldLocationToScreen(To, ToScreen))
-	{
-		return 0.0;
-	}
-	return (ToScreen.X - FromScreen.X) / ViewportWidth;
-}
 
 AActor* UMWTrackPlacementViewComponent::GetArrivalGhost(int32 ExpectedSession, int32 MemberId) const
 {
@@ -118,44 +101,33 @@ void UMWTrackPlacementViewComponent::Update(float DeltaSeconds, UEnhancedInputCo
 			continue;
 		}
 
+		const bool bExistingGhost = Ghosts.Contains(PlayerId);
 		if (FGhost* Ghost = GetOrCreateGhost(PlayerId, Player, bLocal))
 		{
 			VisiblePlayers.Add(PlayerId);
+			const FTransform PreviousPose = Ghost->Actor->GetActorTransform();
 			const bool bWasBlending = Ghost->SnapBlend.IsSet();
-			double ScreenDelta = 0.0;
+			const bool bWasSnapped = Ghost->PreviousSnapTarget.IsSet();
 			if (bLocal)
 			{
-				TOptional<FPointerSample> Pointer;
-				bCanPlace = UpdateLocalPreview(*PC, Session, *Ghost, DeltaSeconds, Pointer);
-				if (Ghost->HeldSway.IsSet())
-				{
-					auto& Previous = Ghost->HeldSway->PreviousPointer;
-					// 포커스·뷰포트 크기가 바뀌거나 스냅으로 이동할 때는 포인터 속도를 새로 잰다.
-					if (Pointer.IsSet() && Previous.IsSet() && Pointer->ViewportWidth > 0 && Pointer->ViewportWidth == Previous->ViewportWidth
-						&& !Ghost->bSnapped && !bWasBlending && !Ghost->SnapBlend.IsSet())
-					{
-						ScreenDelta = (Pointer->X - Previous->X) / Pointer->ViewportWidth;
-					}
-					Previous = Pointer;
-				}
+				bCanPlace = UpdateLocalPreview(*PC, Session, *Ghost, DeltaSeconds);
 			}
-			else if (AActor* Actor = Ghost->Actor.Get())
+			else
 			{
 				const double FreeMoveAlpha = FMath::Clamp(DeltaSeconds * 16.0, 0.0, 1.0);
-				// 서버의 회전 플래그로 자유 회전 시작을 찾고, 표시 자세만 포트 중심으로 보간한다.
 				const bool bTurned = Ghost->bLastRemoteReversed != Player.bReversed;
 				Ghost->bLastRemoteReversed = Player.bReversed;
 				const FTransform Pose = BlendGhostPose(*Ghost, Player.PreviewTransform, Player.bSnapped, DeltaSeconds, FreeMoveAlpha, bTurned);
-				if (Ghost->HeldSway.IsSet() && !Player.bSnapped && !bWasBlending && !Ghost->SnapBlend.IsSet())
-				{
-					// 원격 입력은 기존 복제 자세로 표시한다. 두 자세의 포트 중앙을 같은 카메라로 투영한다.
-					const FVector Center = (Ghost->Ports[0].GetLocation() + Ghost->Ports[1].GetLocation()) * 0.5;
-					ScreenDelta = GetProjectedHorizontalDelta(*PC, Actor->GetActorTransform().TransformPosition(Center),
-						Pose.TransformPosition(Center));
-				}
-				Actor->SetActorLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
+				Ghost->Actor->SetActorLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
 			}
-			UpdateVisualPose(*Ghost, ScreenDelta, DeltaSeconds);
+
+			FVector WorldDelta = FVector::ZeroVector;
+			if (bExistingGhost && !bWasSnapped && !bWasBlending && !Ghost->SnapBlend.IsSet() && !Ghost->PreviousSnapTarget.IsSet())
+			{
+				const FVector Center = (Ghost->Ports[0].GetLocation() + Ghost->Ports[1].GetLocation()) * 0.5;
+				WorldDelta = Ghost->Actor->GetActorTransform().TransformPosition(Center) - PreviousPose.TransformPosition(Center);
+			}
+			UpdateVisualPose(*Ghost, WorldDelta, Session.LayoutScale, DeltaSeconds);
 		}
 	}
 
@@ -177,6 +149,8 @@ void UMWTrackPlacementViewComponent::Update(float DeltaSeconds, UEnhancedInputCo
 	}
 	else
 	{
+		CameraPointer.Reset();
+		CameraPreviewBounds.Init();
 		ClearInput();
 	}
 
@@ -278,6 +252,10 @@ UMWTrackPlacementViewComponent::FGhost* UMWTrackPlacementViewComponent::GetOrCre
 	}
 
 	Ghost.GroundPoints = MWTrackPlacementClearance::ReadLocalPoints(*Actor, MakeArrayView(&Ghost.Ports[0], 2));
+	for (const FVector& Point : Ghost.GroundPoints)
+	{
+		Ghost.LocalBounds += Point;
+	}
 	Actor->SetActorEnableCollision(false);
 	const FLinearColor Color = bLocal ? LocalColor : RemoteColors[(PlayerId - 1) % UE_ARRAY_COUNT(RemoteColors)];
 	MWTrackPreview::ShowWireframes(*Actor);
@@ -287,23 +265,19 @@ UMWTrackPlacementViewComponent::FGhost* UMWTrackPlacementViewComponent::GetOrCre
 		if (const USceneComponent* Parent = Wireframes->GetAttachParent();
 			Parent && !Wireframes->IsUsingAbsoluteLocation() && !Wireframes->IsUsingAbsoluteRotation())
 		{
-			// 표시 그룹의 부모 좌표로 연결점 두 개를 옮겨 트랙 중앙을 지나는 축을 잡는다.
+			// 표시 그룹의 부모 좌표로 포트 중앙을 옮겨 표시용 회전 피벗을 잡는다.
 			const FTransform& ParentWorld = Parent->GetComponentTransform();
 			const FTransform& ActorWorld = Actor->GetActorTransform();
-			const FVector First = ParentWorld.InverseTransformPosition(ActorWorld.TransformPosition(Ghost.Ports[0].GetLocation()));
-			const FVector Last = ParentWorld.InverseTransformPosition(ActorWorld.TransformPosition(Ghost.Ports[1].GetLocation()));
-			const FVector Axis = (Last - First).GetSafeNormal();
-			if (!Axis.IsNearlyZero())
-			{
-				Ghost.HeldSway.Emplace(FHeldSway{Wireframes, Wireframes->GetRelativeTransform(), (First + Last) * 0.5, Axis});
-			}
+			const FVector Center = (Ghost.Ports[0].GetLocation() + Ghost.Ports[1].GetLocation()) * 0.5;
+			Ghost.HeldSway.Emplace(FHeldSway{Wireframes, Wireframes->GetRelativeTransform(),
+				ParentWorld.InverseTransformPosition(ActorWorld.TransformPosition(Center))});
 		}
 	}
 	return &Ghosts.Add(PlayerId, MoveTemp(Ghost));
 }
 
 bool UMWTrackPlacementViewComponent::UpdateLocalPreview(AMWGameplayPlayerController& PC,
-	const FMWTrackPlacementSession& Session, FGhost& Ghost, float DeltaSeconds, TOptional<FPointerSample>& OutPointer)
+	const FMWTrackPlacementSession& Session, FGhost& Ghost, float DeltaSeconds)
 {
 	if (bWaitingForReply || LastResult == EMWTrackPlacementResult::ReselectionOpened)
 	{
@@ -317,8 +291,7 @@ bool UMWTrackPlacementViewComponent::UpdateLocalPreview(AMWGameplayPlayerControl
 	bCanRecoverBlocked = false;
 	FTransform Target;
 	bool bSnapped;
-	FPointerSample Pointer;
-	if (!ResolveGhostFromPointer(PC, Session, Ghost, Target, bSnapped, &Pointer))
+	if (!ResolveGhostFromPointer(PC, Session, Ghost, Target, bSnapped))
 	{
 		if (Ghost.SnapBlend.IsSet())
 		{
@@ -337,7 +310,8 @@ bool UMWTrackPlacementViewComponent::UpdateLocalPreview(AMWGameplayPlayerControl
 		}
 		return false;
 	}
-	OutPointer = Pointer;
+	CameraPointer = Intent.CursorLocation;
+	CameraPreviewBounds = Ghost.LocalBounds.TransformBy(Target);
 	const bool bTurned = Ghost.bLastLocalReversed != Intent.bReversed;
 	Ghost.bLastLocalReversed = Intent.bReversed;
 	if (bSnapped)
@@ -373,21 +347,21 @@ bool UMWTrackPlacementViewComponent::UpdateLocalPreview(AMWGameplayPlayerControl
 }
 
 bool UMWTrackPlacementViewComponent::ResolveGhostFromPointer(const AMWGameplayPlayerController& PC,
-	const FMWTrackPlacementSession& Session, const FGhost& Ghost, FTransform& OutTarget, bool& bOutSnapped,
-	FPointerSample* OutPointer)
+	const FMWTrackPlacementSession& Session, const FGhost& Ghost, FTransform& OutTarget, bool& bOutSnapped)
 {
 	FVector2D Screen;
 	FVector Origin, Ray;
+	if (IntentCourseRevision != Session.CourseRevision)
+	{
+		IntentCourseRevision = Session.CourseRevision;
+		Intent.Target = {};
+		Intent.CaptureTarget = {};
+		Intent.bSnapRequested = false;
+	}
 	if (!MWCursorProjection::SampleViewportPointer(PC, Screen) || !PC.DeprojectScreenPositionToWorld(Screen.X, Screen.Y, Origin, Ray)
 		|| !MWTrackSnap::UpdateIntentFromRay(Ghost.Ports, Session, Origin, Ray, Intent))
 	{
 		return false;
-	}
-	if (OutPointer)
-	{
-		int32 Width, Height;
-		PC.GetViewportSize(Width, Height);
-		*OutPointer = {static_cast<float>(Screen.X), Width};
 	}
 	bOutSnapped = MWTrackSnap::Resolve(Ghost.Ports, Session, Intent, OutTarget);
 	return true;
@@ -414,6 +388,7 @@ FTransform UMWTrackPlacementViewComponent::BlendGhostPose(FGhost& Ghost, const F
 	else
 	{
 		Ghost.PreviousSnapTarget.Reset();
+		Ghost.SnapPulseAge.Reset();
 	}
 
 	const FTransform* Start = &Current;
@@ -443,6 +418,7 @@ FTransform UMWTrackPlacementViewComponent::BlendGhostPose(FGhost& Ghost, const F
 				// 한 프레임에 끝점을 지나친 경우에도 처음 닿는 프레임은 정확한 연결 자세로 그린다.
 				Alpha = 1.0;
 				Blend.ContactElapsedSeconds = Blend.ElapsedSeconds;
+				Ghost.SnapPulseAge = 0.0;
 				bJustReachedContact = true;
 				PulseSnapContact(Ghost, Target);
 			}
@@ -517,7 +493,7 @@ void UMWTrackPlacementViewComponent::PulseSnapContact(const FGhost& Ghost, const
 	}
 }
 
-void UMWTrackPlacementViewComponent::UpdateVisualPose(FGhost& Ghost, double ScreenDelta, float DeltaSeconds) const
+void UMWTrackPlacementViewComponent::UpdateVisualPose(FGhost& Ghost, const FVector& WorldDelta, double LayoutScale, float DeltaSeconds) const
 {
 	if (!Ghost.HeldSway.IsSet())
 	{
@@ -525,44 +501,44 @@ void UMWTrackPlacementViewComponent::UpdateVisualPose(FGhost& Ghost, double Scre
 	}
 	FHeldSway& Sway = Ghost.HeldSway.GetValue();
 	USceneComponent* Wireframes = Sway.Wireframes.Get();
-	if (!Wireframes)
+	if (!Wireframes || !Wireframes->GetAttachParent())
 	{
 		return;
 	}
 
 	const auto* Presentation = GetDefault<UMWTrackPresentationSettings>();
-	// 포인터가 움직인 프레임에만 기울고 멈추면 원래 자세로 돌아온다.
-	const double Speed = DeltaSeconds > UE_SMALL_NUMBER ? ScreenDelta / DeltaSeconds : 0.0;
-	const double DesiredAngle = Speed * Presentation->HeldSwayDegreesPerWidthPerSecond;
-	const float Limit = FMath::Max(0.f, Presentation->HeldSwayMaxDegrees);
-	const float Target = static_cast<float>(FMath::Clamp(DesiredAngle, -static_cast<double>(Limit), static_cast<double>(Limit)));
-	const float Angle = FMath::FInterpConstantTo(Sway.AngleDegrees, Target, DeltaSeconds,
-		Limit / static_cast<float>(FMath::Max(Presentation->BlendSeconds, UE_SMALL_NUMBER)));
+	// 화면 확대율과 무관하게 모델의 수평 이동을 표시 좌표계로 옮긴다.
+	const FTransform& Parent = Wireframes->GetAttachParent()->GetComponentTransform();
+	const FVector PlanarDelta(WorldDelta.X, WorldDelta.Y, 0.0);
+	const FVector Direction = Parent.InverseTransformVectorNoScale(PlanarDelta.GetSafeNormal());
+	const FVector Up = Parent.InverseTransformVectorNoScale(FVector::UpVector);
+	const FVector Axis = FVector::CrossProduct(Up, Direction).GetSafeNormal();
+	const double FullDelta = Presentation->HeldSwayFullSpeed * LayoutScale * DeltaSeconds;
+	const double Amount = FullDelta > UE_SMALL_NUMBER ? FMath::Min(1.0, PlanarDelta.Size() / FullDelta) : 0.0;
+	const double Angle = FMath::DegreesToRadians(Amount * Presentation->HeldSwayMaxDegrees);
+	const FQuat DesiredTilt = Axis.IsNearlyZero() ? FQuat::Identity : FQuat(Axis, Angle);
+	const double Follow = FMath::Clamp(DeltaSeconds / FMath::Max(Presentation->BlendSeconds, UE_SMALL_NUMBER), 0.0, 1.0);
+	const FQuat Tilt = FQuat::Slerp(Sway.Tilt, DesiredTilt, Follow);
 
 	double DisplayScale = 1.0;
-	if (Ghost.SnapBlend.IsSet() && Ghost.PreviousSnapTarget.IsSet() && Presentation->SnapSettleSeconds > 0.0)
+	if (Ghost.SnapPulseAge.IsSet() && Presentation->SnapPulseSeconds > 0.0)
 	{
-		const FGhostSnapBlend& Blend = Ghost.SnapBlend.GetValue();
-		const double Duration = Presentation->SnapSettleSeconds;
-		double Pulse = FMath::Sin(UE_PI * FMath::Clamp(Blend.ElapsedSeconds / Duration, 0.0, 1.0));
-		if (Blend.ContactElapsedSeconds.IsSet())
+		const double Progress = Ghost.SnapPulseAge.GetValue() / Presentation->SnapPulseSeconds;
+		DisplayScale += (Presentation->SnapPeakScale - 1.0)
+			* MWTrackConnectionPulse::Evaluate(Progress, Presentation->ConnectionPulseKeys);
+		Ghost.SnapPulseAge.GetValue() += DeltaSeconds;
+		if (Progress >= 1.0)
 		{
-			// 접점에 닿았을 때 가장 크고, 같은 보간의 남은 시간 동안 원래 크기로 돌아온다.
-			const double ContactTime = Blend.ContactElapsedSeconds.GetValue();
-			const double ReturnProgress = (Blend.ElapsedSeconds - ContactTime) /
-				FMath::Max(Duration - ContactTime, UE_SMALL_NUMBER);
-			Pulse = FMath::Cos(UE_HALF_PI * FMath::Clamp(ReturnProgress, 0.0, 1.0));
+			Ghost.SnapPulseAge.Reset();
 		}
-		DisplayScale = FMath::Lerp(1.0, FMath::Max(1.0, Presentation->SnapPeakScale), Pulse);
 	}
-	if (Angle == Sway.AngleDegrees && DisplayScale == Sway.DisplayScale)
+	if (Tilt.Equals(Sway.Tilt) && DisplayScale == Sway.DisplayScale)
 	{
 		return;
 	}
-	Sway.AngleDegrees = Angle;
+	Sway.Tilt = Tilt;
 	Sway.DisplayScale = DisplayScale;
 
-	const FQuat Tilt(Sway.Axis, FMath::DegreesToRadians(Angle));
 	// 크기와 기울기는 와이어프레임에만 적용한다. 확정 좌표와 연결점은 고스트의 기존 루트를 사용한다.
 	const FVector Location = Sway.Center + Tilt.RotateVector((Sway.RestPose.GetLocation() - Sway.Center) * DisplayScale);
 	Wireframes->SetRelativeTransform(FTransform(Tilt * Sway.RestPose.GetRotation(), Location,
@@ -571,7 +547,7 @@ void UMWTrackPlacementViewComponent::UpdateVisualPose(FGhost& Ghost, double Scre
 	if (FParse::Param(FCommandLine::Get(), TEXT("MWVerifyTrackPlacement")))
 	{
 		UE_LOG(LogTemp, Display, TEXT("MWTrackGhostVisual world=%s ghost=%s sway_deg=%.2f wire_scale=%.4f"),
-			*GetWorld()->GetOutermost()->GetName(), *GetNameSafe(Ghost.Actor.Get()), Angle, DisplayScale);
+			*GetWorld()->GetOutermost()->GetName(), *GetNameSafe(Ghost.Actor.Get()), FMath::RadiansToDegrees(Tilt.GetAngle()), DisplayScale);
 	}
 #endif
 }
@@ -741,6 +717,9 @@ void UMWTrackPlacementViewComponent::HandlePlacementReply(int32 ReplySessionId, 
 
 void UMWTrackPlacementViewComponent::ResetView()
 {
+	IntentCourseRevision = INDEX_NONE;
+	CameraPointer.Reset();
+	CameraPreviewBounds.Init();
 	PendingInstallPose.Reset();
 	ClearInput();
 	for (const auto& Entry : Ghosts)
