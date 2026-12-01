@@ -41,6 +41,7 @@ void UMWEnvironmentGameplay::OnWorldBeginPlay(UWorld& World)
     if (!Enabled || World.GetNetMode() == NM_DedicatedServer)
         return;
     World.GetGameInstance()->GetSubsystem<UMWArrivalScreen>()->CollectEnvironment.AddUObject(this, &ThisClass::CollectFirstView);
+    TrackEnvironmentPreviewHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &ThisClass::UpdateTrackEnvironmentPreview);
     RefreshState();
     // 늦은 GameState 복제와 로컬 컨트롤러 교체를 주기적으로 확인한다. 매 프레임 액터를 검색하지 않는다.
     World.GetTimerManager().SetTimer(ReadinessTimer, this, &ThisClass::RefreshState, 0.25f, true);
@@ -161,6 +162,7 @@ void UMWEnvironmentGameplay::RefreshState()
     if (Generator && ActiveTheme == ThemeId)
     {
         Generator->ViewPlayerController = Local;
+        RefreshTrackEnvironment();
         RefreshTrackPlacementPops();
         RefreshTrackSupports();
         if (!MatchTheme.IsNone() && Preload && !ArrivalTheme.IsNone())
@@ -201,6 +203,7 @@ void UMWEnvironmentGameplay::RefreshState()
         Preload->ClearSelection();
     }
     Generator->Seed = LocalEnvironmentSeed;
+    Generator->TrackClearanceBlendSeconds = TrackEnvironmentBlendSeconds;
     Generator->ViewPlayerController = Local;
     UGameplayStatics::FinishSpawningActor(Generator, EnvironmentFrame);
     for (AActor* Actor : World->PersistentLevel->Actors)
@@ -229,6 +232,7 @@ void UMWEnvironmentGameplay::RefreshState()
         }
     }
     ActiveTheme = ThemeId;
+    RefreshTrackEnvironment();
     Status = TEXT("Active:") + ThemeId.ToString();
     UE_LOG(LogTemp, Display,
            TEXT("[MWEnvironmentGameplay] Theme=%s Asset=%s Seed=%d(local configured) World=%s Controller=%s"),
@@ -272,6 +276,8 @@ void UMWEnvironmentGameplay::StopEnvironment()
 {
     ResetTrackPlacementPops();
     ResetTrackSupports();
+    ClearanceSessionId = INDEX_NONE;
+    ClearanceCourseRevision = INDEX_NONE;
     if (IsValid(Generator))
     {
         Generator->ClearEnvironment();
@@ -293,6 +299,7 @@ void UMWEnvironmentGameplay::StopEnvironment()
 // 준비 점검 타이머와 실제 구독 상태를 해제한 뒤 배경 수명을 닫는다.
 void UMWEnvironmentGameplay::Deinitialize()
 {
+    FWorldDelegates::OnWorldPostActorTick.Remove(TrackEnvironmentPreviewHandle);
     if (auto* Screen = UGameInstance::GetSubsystem<UMWArrivalScreen>(GetWorld()->GetGameInstance()))
         Screen->CollectEnvironment.RemoveAll(this);
     if (auto* Lobby = LobbyState.Get())

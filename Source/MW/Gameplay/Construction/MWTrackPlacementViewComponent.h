@@ -21,6 +21,7 @@ public:
 	void ResetView();
     // 첫 화면 준비 검사에는 현재 배치 세션에서 그리는 해당 참가자의 고스트만 제공한다.
     AActor* GetArrivalGhost(int32 ExpectedSession, int32 MemberId) const;
+	TOptional<FTransform> GetPendingInstallPose(int32 ExpectedSession) const;
 	void HandlePlacementReply(int32 ReplySessionId, EMWTrackPlacementResult Result);
 
 private:
@@ -90,6 +91,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMWInputData> InputData;
 	TArray<uint32> InputBindings;
 	FMWTrackPlacementIntent Intent;
+	TOptional<FTransform> PendingInstallPose;
 	int32 SessionId = 0;
 	int32 PreviewSequence = 0;
 	double NextPreviewTime = 0.0;

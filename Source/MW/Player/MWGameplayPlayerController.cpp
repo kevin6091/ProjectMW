@@ -262,6 +262,16 @@ void AMWGameplayPlayerController::RestoreArrivalInput()
 	ApplyGameplayInputMode(true);
 }
 
+AActor* AMWGameplayPlayerController::GetTrackPlacementGhost(int32 SessionId, int32 MemberId) const
+{
+	return PlacementView->GetArrivalGhost(SessionId, MemberId);
+}
+
+TOptional<FTransform> AMWGameplayPlayerController::GetPendingTrackInstallPose(int32 SessionId) const
+{
+	return PlacementView->GetPendingInstallPose(SessionId);
+}
+
 void AMWGameplayPlayerController::PlayerTick(float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);

@@ -57,6 +57,14 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "Environment")
     TArray<FString> HiddenBackdropActorPaths;
 
+    // 트랙 형상 주변에서 가릴 장식의 여유 거리다. 배치 허용·충돌 판정에는 쓰지 않는다.
+    UPROPERTY(Config, EditAnywhere, Category = "Environment|Track", meta = (ClampMin = "0", Units = "cm"))
+    double TrackEnvironmentClearanceMargin = 80.0;
+
+    // 표시 중인 환경 배치가 가려지거나 돌아오는 데 쓰는 시간이다.
+    UPROPERTY(Config, EditAnywhere, Category = "Environment|Track", meta = (ClampMin = "0", Units = "s"))
+    float TrackEnvironmentBlendSeconds = 0.18f;
+
     // 설치한 트랙을 받치는 로컬 렌더링 메시다. 미지정 시 지지대를 표시하지 않는다.
     UPROPERTY(Config, EditAnywhere, Category = "Environment|Track")
     TSoftObjectPtr<UStaticMesh> TrackSupportMesh;
@@ -120,6 +128,11 @@ private:
     static const FName ParticleSeedParameter;
 
     bool IsTrackPlacementVerificationEnabled();
+    void RefreshTrackEnvironment();
+    void UpdateTrackEnvironmentPreview(UWorld* World, ELevelTick TickType, float DeltaSeconds);
+    FDelegateHandle TrackEnvironmentPreviewHandle;
+    int32 ClearanceSessionId = INDEX_NONE;
+    int32 ClearanceCourseRevision = INDEX_NONE;
     bool TraceRoad(UPrimitiveComponent& Road, const FVector& At, FVector& Out, bool bFromBelow = true);
     double RoadHalfWidth(UPrimitiveComponent& Road, const FVector& Center, const FVector& Across);
     bool FitScaffoldToRoad(const AActor& Piece, FVector& OutTop, FVector& OutAcross, double& OutWidth,

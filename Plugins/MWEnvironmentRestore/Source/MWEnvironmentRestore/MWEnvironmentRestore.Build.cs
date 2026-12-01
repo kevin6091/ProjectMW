@@ -8,6 +8,6 @@ public class MWEnvironmentRestore : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine" });
-        PrivateDependencyModuleNames.AddRange(new[] { "Json" });
+        PrivateDependencyModuleNames.AddRange(new[] { "Json", "Chaos" });
     }
 }

@@ -214,6 +214,7 @@ void AMWEnvironmentGenerator::ClearEnvironment()
     if (GetWorld())
     {
         GetWorldTimerManager().ClearTimer(VisibilityTimer);
+        GetWorldTimerManager().ClearTimer(TrackClearanceTimer);
     }
     for (auto& Pair : Tiles)
     {
@@ -227,6 +228,10 @@ void AMWEnvironmentGenerator::ClearEnvironment()
         }
     }
     FloorRenderers.Reset();
+    TrackCourseBounds.Reset();
+    TrackPreviewBounds.Reset();
+    TrackSightTargets.Reset();
+    TrackSightVolumes.Reset();
     PreparedFloorCount = 0;
     Tiles.Reset();
     Footprints.Reset();
@@ -472,6 +477,8 @@ void AMWEnvironmentGenerator::BuildTileRenderers(FIntPoint Key, FTile& Tile)
     TArray<FBatch> Batches;
     for (const FPlacement& Item : Tile.Placements)
     {
+        FTrackDecoration Decoration;
+        Decoration.Pivot = Item.Transform.GetLocation();
         const FMWEnvPrefab& Prefab = Theme->Features[Item.Feature].Prefabs[Item.Prefab];
         for (const FMWEnvPart& Part : Prefab.Parts)
         {
@@ -496,6 +503,10 @@ void AMWEnvironmentGenerator::BuildTileRenderers(FIntPoint Key, FTile& Tile)
                 }
             }
             const FTransform Transform = Part.RelativeTransform * Item.Transform;
+            const FBox LocalBounds = Part.Mesh->GetBoundingBox();
+            Decoration.Bounds += LocalBounds.TransformBy(Transform);
+            const int32 Instance = RendererReuseMode == 0 ? Batch.Renderer->GetInstanceCount() : Batch.Instances.Num();
+            Decoration.Parts.Add({Batch.Renderer, Instance, Transform, LocalBounds});
             if (RendererReuseMode == 0)
             {
                 const double AddStart = FPlatformTime::Seconds();
@@ -507,6 +518,11 @@ void AMWEnvironmentGenerator::BuildTileRenderers(FIntPoint Key, FTile& Tile)
                 Batch.Instances.Add(Transform);
             }
         }
+        if (!Decoration.Parts.IsEmpty())
+        {
+            Tile.DecorationBounds += Decoration.Bounds;
+            Tile.Decorations.Add(MoveTemp(Decoration));
+        }
     }
     if (RendererReuseMode != 0)
     {
@@ -515,6 +531,9 @@ void AMWEnvironmentGenerator::BuildTileRenderers(FIntPoint Key, FTile& Tile)
             Populate(Batch.Renderer, Batch.Instances);
         }
     }
+    // 코스 경계는 렌더러 인덱스보다 오래 산다. 다시 만든 타일에도 현재 가림을 적용한다.
+    ApplyTrackClearance(Tile, TrackCourseMask);
+    ApplyTrackClearance(Tile, TrackPreviewMask);
 }
 
 // 재사용 정책에 맞춰 타일 표시를 숨기거나 해제해 렌더러 수를 제한한다.
@@ -530,6 +549,10 @@ void AMWEnvironmentGenerator::ReleaseTileRenderers(FTile& Tile)
         }
     }
     Tile.Renderers.Reset();
+    Tile.DecorationBounds.Init();
+    Tile.Decorations.Reset();
+    Tile.TrackClearanceMask = 0;
+    Tile.bBlendingClearance = false;
     Tile.Active = false;
     Timings.Destroy += FPlatformTime::Seconds() - Started;
 }
@@ -806,6 +829,21 @@ FString AMWEnvironmentGenerator::GetEnvironmentDebug() const
     Root->SetNumberField(TEXT("registered"), Tiles.Num());
     Root->SetNumberField(TEXT("floor_batches"), FloorRenderers.Num());
     Root->SetNumberField(TEXT("active"), ActiveTiles.Num());
+    int32 PreviewHidden = 0;
+    int32 CourseHidden = 0;
+    int32 BlendingTiles = 0;
+    for (const auto& [Key, Tile] : Tiles)
+    {
+        BlendingTiles += Tile.bBlendingClearance;
+        for (const auto& Decoration : Tile.Decorations)
+        {
+            if (Decoration.Mask & TrackPreviewMask) PreviewHidden += Decoration.Parts.Num();
+            if (Decoration.Mask & TrackCourseMask) CourseHidden += Decoration.Parts.Num();
+        }
+    }
+    Root->SetNumberField(TEXT("track_preview_hidden_instances"), PreviewHidden);
+    Root->SetNumberField(TEXT("track_course_hidden_instances"), CourseHidden);
+    Root->SetNumberField(TEXT("track_clearance_blending_tiles"), BlendingTiles);
     Root->SetNumberField(TEXT("reactivations"), Reactivations);
     Root->SetNumberField(TEXT("tile_cm"), TileCm);
     Root->SetNumberField(TEXT("inactive_renderers"), InactiveRenderers.Num());

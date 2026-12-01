@@ -55,6 +55,11 @@ AActor* UMWTrackPlacementViewComponent::GetArrivalGhost(int32 ExpectedSession, i
     return Ghost ? Ghost->Actor.Get() : nullptr;
 }
 
+TOptional<FTransform> UMWTrackPlacementViewComponent::GetPendingInstallPose(int32 ExpectedSession) const
+{
+	return SessionId == ExpectedSession && (bWaitingForReply || bAccepted) ? PendingInstallPose : TOptional<FTransform>();
+}
+
 void UMWTrackPlacementViewComponent::Update(float DeltaSeconds, UEnhancedInputComponent* Input)
 {
 	auto* PC = Cast<AMWGameplayPlayerController>(GetOwner());
@@ -668,6 +673,7 @@ void UMWTrackPlacementViewComponent::HandleAccept()
 		Request.bRecoverBlocked = !MWTrackPlacementClearance::FitsEitherPort(Ghost->GroundPoints,
 			Session.Ground, Ghost->Ports, Session.OpenEnds[0].WorldFrame);
 		// 서버도 같은 포트와 지면을 확인한다. 거절될 클릭에는 확정 색상을 표시하지 않는다.
+		PendingInstallPose.Reset();
 		bWaitingForReply = true;
 		PC->ServerPlaceTrack(SessionId, Session.CourseRevision, Request);
 		return;
@@ -699,6 +705,7 @@ void UMWTrackPlacementViewComponent::HandleAccept()
 	}
 #endif
 	bWaitingForReply = true;
+	PendingInstallPose = ResolvedTarget;
 	PC->ServerPlaceTrack(SessionId, Session.CourseRevision, Intent);
 }
 
@@ -710,11 +717,13 @@ void UMWTrackPlacementViewComponent::HandlePlacementReply(int32 ReplySessionId, 
 	}
 	bWaitingForReply = false;
 	bAccepted = Result == EMWTrackPlacementResult::Accepted;
+	if (!bAccepted) PendingInstallPose.Reset();
 	LastResult = Result;
 }
 
 void UMWTrackPlacementViewComponent::ResetView()
 {
+	PendingInstallPose.Reset();
 	ClearInput();
 	for (const auto& Entry : Ghosts)
 	{
