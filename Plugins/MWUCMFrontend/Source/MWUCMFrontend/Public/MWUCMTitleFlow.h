@@ -238,6 +238,8 @@ public:
     
     // UCM 표지판 선택을 기존 MW의 방 생성·검색·종료 버튼 처리로 전달한다.
     void ActivateSourceMenu(int32 Index);
+
+    TSharedRef<SWidget> MakeIntroSkipButton() const;
     
     // 복귀 후 기존 방 생성 폼을 다시 연다. 폼 기능을 별도로 재구현하지 않는다.
     void RestoreCreateRoomForm()
@@ -268,6 +270,8 @@ protected:
     virtual UWidget* ResolveEntryPresentation(UWidget* Screen, bool bMenuRequested) override;
     
 private:
+    UButton* FindSourceMenuButton(int32 Index) const;
+
     // 기존 소유 플레이어의 정상 게임 종료 경로를 사용한다.
     UFUNCTION()
     void HandleQuit();
