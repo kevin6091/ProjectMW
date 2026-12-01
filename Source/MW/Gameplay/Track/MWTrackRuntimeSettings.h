@@ -73,6 +73,14 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "s", ClampMin = "0.1"))
     float ReselectionRetryCooldown = 1.0f;
 
+    // 주행·출입문·다음 차량 대기 시간을 같은 비율로 조정한다.
+    UPROPERTY(Config, EditAnywhere, Category = "Hazards", meta = (ClampMin = "0.01"))
+    double TrafficCycleRate = 1.0;
+
+    // 문에 맞춰 작아진 차종의 노면 배율이다. 출입구 안에서는 항상 통과 배율을 적용한다.
+    UPROPERTY(Config, EditAnywhere, Category = "Hazards")
+    TMap<TSoftClassPtr<AActor>, double> TrafficRoadScaleByClass;
+
     UPROPERTY(Config, EditAnywhere, Category = "Hazards")
     FMWTrackHazardImpact TrafficImpact;
 

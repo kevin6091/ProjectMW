@@ -110,6 +110,7 @@ private:
         double StartDistance = 0;
         double DriveSeconds = 0;
         double RouteSeconds = 0;
+        double RoadScale = 1.0;
         FTrafficPortal Entry;
         FTrafficPortal Exit;
 
@@ -225,6 +226,8 @@ private:
     TWeakObjectPtr<UAudioComponent> Bell;
 
     TArray<FTrafficSlot> Traffic;
+
+    double TrafficCycleRate = 1.0;
 
     bool bTrainActive = false;
 

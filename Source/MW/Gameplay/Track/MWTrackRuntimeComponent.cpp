@@ -756,6 +756,8 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
     {
         return;
     }
+    const UMWTrackRuntimeSettings& Settings = *GetDefault<UMWTrackRuntimeSettings>();
+    TrafficCycleRate = FMath::Max(0.01, Settings.TrafficCycleRate);
     int32 Weight = 0;
     for (const FMWTrackTrafficModelData& Model : Piece.TrafficModels)
     {
@@ -870,6 +872,7 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
             FBox AlignedBounds = Bounds.TransformBy(VisualToLane);
             FTrafficPortal EntryPortal;
             FTrafficPortal ExitPortal;
+            double RoadScale = 1.0;
             if (EntryHatch && ExitHatch)
             {
                 const FVector Side = FVector::CrossProduct(Up, Forward);
@@ -914,6 +917,11 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
                         VisualToLane.MultiplyScale3D(FVector(Scale));
                         VisualToLane.ScaleTranslation(Scale);
                         AlignedBounds = FittedBounds;
+                        if (const double* ConfiguredScale = Settings.TrafficRoadScaleByClass.Find(
+                            TSoftClassPtr<AActor>(Choice->VisualClass.Get())))
+                        {
+                            RoadScale = FMath::Clamp(*ConfiguredScale, 1.0, 1.0 / Scale);
+                        }
                     }
                 }
             }
@@ -936,6 +944,7 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
             Slot.RearDistance = AlignedBounds.Min.X;
             Slot.VisualToLane = VisualToLane;
             Slot.LaneIndex = LaneIndex;
+            Slot.RoadScale = RoadScale;
             if (Lane.Radius > 0.f)
             {
                 // 순환 차선은 한 바퀴의 호 길이를 사용해 차를 숨기거나 재배치하지 않는다.
@@ -985,13 +994,16 @@ void UMWTrackRuntimeComponent::SetTrafficActive(FTrafficSlot& Slot, bool bActive
 // 원본 차선 시간과 이동 상태를 사용해 교통 슬롯을 갱신한다.
 void UMWTrackRuntimeComponent::UpdateTraffic(double Time)
 {
+    // 문과 차체는 같은 슬롯 위상을 읽는다. 설정 배율이 노면 주행뿐 아니라 출입·대기에도 적용된다.
+    const double TrafficTime = Time * TrafficCycleRate;
+    const FMWTrackHazardImpact& Impact = GetDefault<UMWTrackRuntimeSettings>()->TrafficImpact;
     for (FTrafficSlot& Slot : Traffic)
     {
         const FMWTrackTrafficLaneData& Lane = Piece.TrafficLanes[Slot.LaneIndex];
         const bool bCircular = Lane.Radius > 0.f;
         const double PreviousPhase = Slot.Phase;
         const double Period = Slot.DriveSeconds + (bCircular ? 0.0 : FMath::Max(0.f, Lane.SpawnDelay));
-        Slot.Phase = FMath::Fmod(Time + Slot.OffsetSeconds, Period);
+        Slot.Phase = FMath::Fmod(TrafficTime + Slot.OffsetSeconds, Period);
         const double Phase = Slot.Phase;
         if (Phase >= Slot.DriveSeconds)
         {
@@ -1004,6 +1016,7 @@ void UMWTrackRuntimeComponent::UpdateTraffic(double Time)
         const FVector Up = Lane.Start.GetUnitAxis(EAxis::Z);
         const double TravelTime = Phase - Slot.Entry.LiftSeconds;
         const bool bOnRoad = TravelTime >= 0.0 && TravelTime < Slot.RouteSeconds;
+        double Scale = 1.0;
         if (Lane.Radius > 0)
         {
             const double Angle = Phase * Lane.Speed * Lane.Direction / Lane.Radius;
@@ -1017,6 +1030,17 @@ void UMWTrackRuntimeComponent::UpdateTraffic(double Time)
             const double OnRoadTime = FMath::Clamp(TravelTime, 0.0, Slot.RouteSeconds);
             Position += Heading * (Slot.StartDistance + OnRoadTime * Lane.Speed) +
                 FMath::Lerp(Slot.Entry.LateralOffset, Slot.Exit.LateralOffset, OnRoadTime / Slot.RouteSeconds);
+            if (bOnRoad && Slot.RoadScale > 1.0)
+            {
+                // 최대 크기의 차체가 두 문과 겹치지 않는 구간에서 차체 길이만큼 서서히 전환한다.
+                const double EntryClearance = OnRoadTime * Lane.Speed - Slot.Entry.HalfLength
+                    - FMath::Max(0.0, -Slot.RearDistance * Slot.RoadScale);
+                const double ExitClearance = (Slot.RouteSeconds - OnRoadTime) * Lane.Speed - Slot.Exit.HalfLength
+                    - FMath::Max(0.0, Slot.FrontDistance * Slot.RoadScale);
+                const double BodyLength = (Slot.FrontDistance - Slot.RearDistance) * Slot.RoadScale;
+                const double Blend = FMath::SmoothStep(0.0, BodyLength, FMath::Min(EntryClearance, ExitClearance));
+                Scale = FMath::Lerp(1.0, Slot.RoadScale, Blend);
+            }
             if (TravelTime < 0.0)
             {
                 Position -= Up * Slot.Entry.Depth * (1.0 - FMath::SmoothStep(0.0, Slot.Entry.LiftSeconds, Phase));
@@ -1027,16 +1051,18 @@ void UMWTrackRuntimeComponent::UpdateTraffic(double Time)
             }
         }
         const FQuat Rotation = FRotationMatrix::MakeFromXZ(Heading, Up).ToQuat();
+        const FTransform TravelPose(Rotation, Position, FVector(Scale));
         if (Slot.Visual.IsValid())
         {
-            Slot.Visual->SetRelativeTransform(Slot.VisualToLane * FTransform(Rotation, Position));
+            Slot.Visual->SetRelativeTransform(Slot.VisualToLane * TravelPose);
         }
         if (UBoxComponent* Hit = Slot.Hitbox.Get())
         {
-            const FTransform HitPose(Rotation, Position + Rotation.RotateVector(Slot.BoundsCenter));
+            FTransform HitPose = TravelPose;
+            HitPose.SetLocation(TravelPose.TransformPosition(Slot.BoundsCenter));
             if (bOnRoad)
             {
-                MoveHazardHitbox(*Hit, HitPose, Heading * Lane.Speed, GetDefault<UMWTrackRuntimeSettings>()->TrafficImpact,
+                MoveHazardHitbox(*Hit, HitPose, Heading * (Lane.Speed * TrafficCycleRate), Impact,
                     Slot.bOnRoad && (bCircular || Phase >= PreviousPhase), Slot.Contacts);
             }
             else
