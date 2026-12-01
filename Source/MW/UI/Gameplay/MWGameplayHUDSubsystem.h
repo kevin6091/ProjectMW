@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/TimerHandle.h"
 #include "Layout/Margin.h"
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -215,6 +216,8 @@ private:
     TSharedPtr<FStreamableHandle> MatchResultsPreload;
 
     int32 AttemptedMatchResultsEpoch = INDEX_NONE;
+    FTimerHandle MatchResultsRetryTimer;
+    bool bRetriedMatchResults = false;
     TOptional<EMWRoomPhase> AttemptedResultPhase;
 
     void RefreshMatchResults();
