@@ -36,7 +36,8 @@ enum class EMWRaceStatus : uint8
 	Active = 1,
 	Finished = 2,
 	Eliminated = 3,
-	Spectating = 4
+	Spectating = 4,
+	Retired = 5
 };
 
 USTRUCT(BlueprintType)
@@ -97,6 +98,13 @@ struct MW_API FMWPlayerRoundState
 
 	UPROPERTY(BlueprintReadOnly, Category = "MW|Race")
 	bool bCheckpointEligible = true;
+
+	// 주행을 끝낸 참가자의 상태를 차량 정지와 라운드 종료 집계에서 같은 기준으로 판정한다.
+	bool HasEndedRace() const
+	{
+		return RaceStatus == EMWRaceStatus::Finished || RaceStatus == EMWRaceStatus::Eliminated
+			|| RaceStatus == EMWRaceStatus::Retired;
+	}
 
 	bool operator==(const FMWPlayerRoundState& Other) const;
 	bool NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess);

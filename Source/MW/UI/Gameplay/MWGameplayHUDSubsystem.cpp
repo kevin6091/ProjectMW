@@ -154,11 +154,17 @@ public:
         const auto* PC = Controller.Get();
         const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
         const auto* PS = PC ? PC->GetPlayerState<AMWPlayerState>() : nullptr;
-        if (!GS || !PS || GS->GetProgress().RoundEpoch <= 0) return FText::GetEmpty();
-        const auto Progress = GS->GetProgress();
+        if (!GS || !PS || GS->GetProgressRef().RoundEpoch <= 0) return FText::GetEmpty();
+        const auto& Progress = GS->GetProgressRef();
         const FString Mode = Progress.RaceMode == EMWRaceMode::SuddenDeath
             ? (PS->GetRoundState().bRaceParticipant ? TEXT("서든데스  ") : TEXT("서든데스 관전  ")) : TEXT("");
-        return FText::FromString(FString::Printf(TEXT("%s점수 %d / %d"), *Mode, PS->GetRoundState().TotalScore, Progress.TargetScore));
+        FString Text = FString::Printf(TEXT("%s점수 %d / %d"), *Mode, PS->GetRoundState().TotalScore, Progress.TargetScore);
+        // 서버가 마감을 설정한 뒤에만 같은 서버 시계를 기준으로 남은 시간을 표시한다.
+        if (Progress.Phase == EMWRoomPhase::Racing && Progress.PhaseEndServerTime > 0.0)
+        {
+            Text += FString::Printf(TEXT("\n완주 마감 %.0f초"), FMath::CeilToDouble(GS->GetPhaseSecondsRemaining()));
+        }
+        return FText::FromString(Text);
     }
 
     FText ResultsText() const
@@ -178,7 +184,10 @@ public:
                 const auto* Player = Cast<AMWPlayerState>(Base);
                 if (Player && Player->GetLobbyMemberId() == Entry.MemberId && !Player->GetPlayerName().IsEmpty()) { Name = Player->GetPlayerName(); break; }
             }
-            const FString Rank = !Entry.bRaceParticipant && !bFinal ? TEXT("관전") : FString::Printf(TEXT("%d위"), bFinal ? Entry.FinalRank : Entry.RoundRank);
+            FString Rank = FString::Printf(TEXT("%d위"), bFinal ? Entry.FinalRank : Entry.RoundRank);
+            // 리타이어한 참가자는 라운드 결과에 완주 순위 대신 미완주 상태를 표시한다.
+            if (!bFinal && Entry.RaceStatus == EMWRaceStatus::Retired) Rank = TEXT("리타이어");
+            else if (!bFinal && !Entry.bRaceParticipant) Rank = TEXT("관전");
             Text += FString::Printf(TEXT("%s  %s  ·  +%d점  ·  누적 %d점%s\n"), *Rank, *Name,
                 Entry.CheckpointScore + Entry.FinishScore, Entry.TotalScore, Entry.RaceStatus == EMWRaceStatus::Eliminated ? TEXT("  (탈락)") : TEXT(""));
         }

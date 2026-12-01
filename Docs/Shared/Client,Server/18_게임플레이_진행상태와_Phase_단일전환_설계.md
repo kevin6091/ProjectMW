@@ -88,7 +88,7 @@ EnvironmentGameplay의 환경 유지 Phase에 RoundResults를 포함한다. HUD�
 
 **서버 판정:** 기존 Runtime의 체크포인트 감지 → TryPassPlayerCheckpoint에서 코스에 표시된 체크포인트 순서를 검사한 뒤 한 번만 100점을 지급한다. TryFinishPlayerRace는 모든 체크포인트 통과도 요구하고 정상 경기의 완주 보너스를 한 번만 지급한다. HandlePlayerRaceFailure는 정상 경기의 해당 구간 득점을 차단하거나 서든데스에서 Eliminated와 서버 탈락 순서를 기록한다. 개인 상태의 공용 Notify로 기존 차량 정지/아이템 정리/충돌 해제와 스냅샷 복제를 재사용한다.
 
-**단일 전환:** TryEndRound는 남은 현재 참가자 전원이 Finished 또는 Eliminated일 때만 EnterPhase(RoundResults)를 호출한다. 정상 경기의 복귀는 Active를 유지하므로 완료로 세지 않는다. RoundResults에서 결과를 확정하고 기존 RacePhaseTimer/PhaseEndServerTime으로 기본 3초 대기한다. 기한 콜백은 Phase/Epoch/코스/기한을 다시 검사한 뒤 목표 도달 인원에 따라 MatchResults, PreparingRace(서든데스), PreparingConstruction(다음 정상 라운드)로 전환한다. 정상 라운드 또는 서든데스를 새로 시작할 때만 RoundIndex/Epoch를 한 번 증가시킨다.
+**단일 전환:** TryEndRound는 남은 현재 참가자 전원이 Finished, Eliminated 또는 Retired일 때만 EnterPhase(RoundResults)를 호출한다. 정상 경기의 복귀는 Active를 유지하므로 완료로 세지 않는다. RoundResults에서 결과를 확정하고 기존 RacePhaseTimer/PhaseEndServerTime으로 기본 3초 대기한다. 기한 콜백은 Phase/Epoch/코스/기한을 다시 검사한 뒤 목표 도달 인원에 따라 MatchResults, PreparingRace(서든데스), PreparingConstruction(다음 정상 라운드)로 전환한다. 정상 라운드 또는 서든데스를 새로 시작할 때만 RoundIndex/Epoch를 한 번 증가시킨다.
 
 **코스 확장:** FinishPlacement가 종료 캡 직전의 FMWOpenTrackEnd를 보관한다. 다음 BeginPlacement는 선택 트랙과 새 종료 캡을 준비한 뒤 이전 종료 캡만 제거한다. 남은 도로/Actor/PieceId는 유지하고 저장한 끝에서 새 트랙을 붙인다. 이전 결승은 마지막 기존 도로에 서버 체크포인트 Box와 복귀 후보를 추가하고 기존 PlacedTracks.bCheckpoint에 표시한다. 원래 체크포인트가 있는 트랙도 게시 시 표시하여 코스 순서 판정에 포함한다. 이전 종료 Actor, 세션, 리비전에 대한 오래된 요청은 승인하지 않는다.
 
@@ -96,7 +96,7 @@ EnvironmentGameplay의 환경 유지 Phase에 RoundResults를 포함한다. HUD�
 
 **준비와 탈락:** 기존 Pawn을 최초 출발 슬롯에 재배치한 뒤 충돌을 복원하고 새 시작 스냅샷을 공개한다. 준비 보고/3초 Countdown을 매 라운드 재사용한다. 서든데스 비참가자는 Spectating, 참가자는 Waiting→Active로 설정하여 준비 집계와 입력에서 분리한다. 비참가자/탈락자의 로컬 Controller는 남은 참가자 차량을 기존 카메라로 본다. 서버는 코스 최저 높이보다 기본 1000cm 아래인 추락을 0.25초 간격으로 확인하고 기존 복귀 경로에 전달한다. 최초 체크포인트 이전 실패는 출발 위치로 복귀한다. KillZ도 Pawn 파괴 전에 같은 복귀/탈락 경로를 사용한다. 선두 거리 차와 차량 파괴의 별도 검출기는 이 단위에 새로 만들지 않았다. 추가 탈락 원인은 같은 HandlePlayerRaceFailure로 연결한다.
 
-**소비자와 종료:** 기존 HUD에 점수와 결과 텍스트를 표시하고 EnvironmentGameplay는 RoundResults/MatchResults에서도 환경을 유지한다. 정상 최종 결과는 누적점수순, 동점은 직전 라운드 순위·참가 ID순이다. 서든데스 비참가자는 참가자 뒤에서 누적점수·참가 ID순이다. 주행 중 이탈자는 서버 명단에서 제거하고 완료 집계를 다시 한다. 확정된 라운드 결과 스냅샷은 이탈로 고치지 않는다. 기존 건설/참가자의 출발 준비 중 이탈 실패 정책은 유지한다. 주행 제한시간·재경기/로비 복귀 UI는 추가하지 않는다.
+**소비자와 종료:** 기존 HUD에 점수와 결과 텍스트를 표시하고 EnvironmentGameplay는 RoundResults/MatchResults에서도 환경을 유지한다. 정상 최종 결과는 누적점수순, 동점은 직전 라운드 순위·참가 ID순이다. 서든데스 비참가자는 참가자 뒤에서 누적점수·참가 ID순이다. 주행 중 이탈자는 서버 명단에서 제거하고 완료 집계를 다시 한다. 확정된 라운드 결과 스냅샷은 이탈로 고치지 않는다. 기존 건설/참가자의 출발 준비 중 이탈 실패 정책은 유지한다. 완주 마감은 8.3절에 따른다. 재경기/로비 복귀 UI는 후속 범위다.
 
 **검증:** UE 5.8.4 MWEditor/MW Win64 Development 정상 빌드, 자동화 23/23 성공(경고 0). 실제 트랙 Definition의 선택/소켓 배치로 정상 3라운드와 기존 도로 보존·종료 캡 교체를 수행하고, 100점/복귀 구간 0점/중복 거절, 300·150·50점, 결과 보존·Epoch 증가, 단독 정확히 4000점 종료, 복수 도달자만의 서든데스, 무복귀 탈락·전원 탈락 역순·관전자만 남을 때 무한 대기 방지를 검증했다. 비동기 메시 컴파일은 통합 fixture에서 FinishAllCompilation으로 마무리한 뒤 실제 물리 준비 조건을 검사한다. Blueprint 18개 컴파일 성공, 검사 에셋 19개 SHA-256 전후 동일. 결과는 `Saved/Automation/RoundLoop/index.json`, 빌드는 `Saved/Logs/RoundLoopEditorBuild.log`, `Saved/Logs/RoundLoopGameBuild.log`, BP 검증은 `Saved/Logs/RoundLoopAssets.json`에 있다. 실제 3PC/다중 프로세스 패킷·지연/손실·화면 확인과 Cook/패키징은 수행하지 않았다.
 
@@ -445,7 +445,7 @@ void HandlePlacementFinished(int32 SessionId, int32 Revision)
 | ElementPlacement | 요소 배치/스킵 시작 | PreparingRace | 전원 처리 또는 서버 마감 정책 |
 | PreparingRace | 코스 준비 키 고정, 차량 생성/정지/Possess, 출발 준비 대기 | Countdown | 기한 내 전원 실제 준비. 실패/시간초과는 Failed |
 | Countdown | 입력·차량 정지 유지, 3초 종료 시각 | Racing | 서버 종료 시각 도달 |
-| Racing | 유효 참가자 Active, 주행 제한시간 시작 | RoundResults | 전원 완주/종료 또는 경기 시간초과 |
+| Racing | 유효 참가자 Active, 일반 라운드 첫 완주 이후 마감 설정 | RoundResults | 전원 종료 또는 마감 시 미완주자 리타이어 |
 | RoundResults | 결과 스냅샷 확정, 주행 차단 | 다음 일반 라운드 / 서든데스 / MatchResults | 결과 표시 기한 뒤 서버가 선택 |
 | MatchResults | 최종 결과 유지, 주행 차단 | 재경기 또는 로비 복귀 | 호스트 요청/나가기 |
 | Failed | 타이머·미확정 자원 정리, 입력 차단, 사유 표시 | 로비 복귀/방 나가기 | 자동 재시도 없음 |
@@ -557,7 +557,9 @@ ServerReportRaceReady(RoundEpoch, CourseSessionId, CourseRevision);
 
 ### 8.3 라운드·최종 결과
 
-전원 Finished/Out 또는 주행 제한시간 만료 시 서버가 RoundResults에 한 번 들어간다. PendingRespawn을 성공적인 완주로 세지 않는다. 주행 마감 이후 들어온 체크포인트는 인정하지 않는다.
+일반 라운드에서 서버가 첫 완주를 승인하면 `FinishGraceSeconds`(기본 10초)를 더한 서버 마감 시각을 `Progress.PhaseEndServerTime`으로 공개한다. 기존 `RacePhaseTimer`가 마감을 처리하고, 체크포인트와 완주 판정도 동일한 서버 시각을 검사한다. 마감 시각부터는 새 통과를 승인하지 않는다. 마감 시 현재 라운드의 Active 참가자는 Retired가 되며 완주 점수를 얻지 않는다. 기존 체크포인트 점수와 누적 점수는 보존한다.
+
+서버는 현재 참가자 모두 Finished, Eliminated 또는 Retired가 되면 `RoundResults`에 한 번 들어간다. 전원 조기 완주 시에는 마감 타이머를 정리하고 즉시 결과를 확정한다. HUD는 주행 마감까지 남은 시간을 서버 시계로 표시하고 라운드 결과에 리타이어 상태를 표시한다.
 
 결과는 GameState의 불변 값 스냅샷으로 보관한다.
 

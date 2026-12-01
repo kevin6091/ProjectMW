@@ -502,8 +502,7 @@ void AMWVehiclePawn::RefreshDrivePermission()
 		const auto* PS = GetPlayerState<AMWPlayerState>();
 		if (GS && PS && GS->GetProgressRef().RoundEpoch > 0
 			&& PS->GetRoundState().RoundEpoch == GS->GetProgressRef().RoundEpoch
-			&& (PS->GetRoundState().RaceStatus == EMWRaceStatus::Finished || PS->GetRoundState().RaceStatus == EMWRaceStatus::Eliminated
-				|| !PS->GetRoundState().bRaceParticipant))
+			&& (PS->GetRoundState().HasEndedRace() || !PS->GetRoundState().bRaceParticipant))
 		{
 			bCollisionChanged = SetFinishCollisionDisabled(true);
 		}
