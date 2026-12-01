@@ -55,6 +55,7 @@ private:
 	
 	void StartTrackPlacement();
 	void WaitForRacePhaseDeadline();
+	void RetireUnfinishedRacers(int32 RoundEpoch);
 	void PrepareRace(const TArray<AMWGameplayPlayerController*>& Players);
 	void FailGameplay(const FString& Error);
 
@@ -90,6 +91,10 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "MW|Race|Scoring", meta = (ClampMin = "0"))
 	int32 FirstFinishBonusPoints = 150;
+
+	// 일반 라운드 첫 완주 이후의 유예 시간이다. 0이면 완주 마감을 사용하지 않는다.
+	UPROPERTY(Config, meta = (Units = "s"))
+	float FinishGraceSeconds = 0.f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "MW|Race", meta = (ClampMin = "0.1"))
 	float RoundResultsSeconds = 3.f;

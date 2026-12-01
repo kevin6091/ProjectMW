@@ -146,10 +146,26 @@ public:
         ChildSlot[SNew(SOverlay)
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Panels ? Panels->TakeWidget() : SNullWidget::NullWidget)]
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Args._RaceHUD.ToSharedRef(), HAlign_Right, VAlign_Bottom)]
+            + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24)
+            [SNew(STextBlock).Font(Art.Font(20.f))
+                .Text_Lambda([this] { return FinishDeadlineText(); })
+                .Visibility_Lambda([this] { return FinishDeadlineText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })]
             + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
             [SNew(SBorder).Padding(28).BorderBackgroundColor(FLinearColor(0.025f, 0.035f, 0.05f, 0.94f))
                 .Visibility_Lambda([this] { return !PIEPreview.IsEnabled() && !ResultsText().IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
                 [SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 20)).Text_Lambda([this] { return ResultsText(); })]]];
+    }
+
+    FText FinishDeadlineText() const
+    {
+        const auto* PC = Controller.Get();
+        const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
+        if (PIEPreview.IsEnabled() || !GS) return FText::GetEmpty();
+        const auto& Progress = GS->GetProgressRef();
+        // 서버가 마감을 설정한 뒤에만 같은 서버 시계를 기준으로 남은 시간을 표시한다.
+        if (Progress.Phase != EMWRoomPhase::Racing || Progress.PhaseEndServerTime <= 0.0) return FText::GetEmpty();
+        return FText::Format(NSLOCTEXT("MWGameplayUI", "FinishDeadline", "완주 마감 {0}초"),
+            FText::AsNumber(FMath::CeilToInt64(GS->GetPhaseSecondsRemaining())));
     }
 
     FText ResultsText() const
@@ -170,7 +186,10 @@ public:
                 const auto* Player = Cast<AMWPlayerState>(Base);
                 if (Player && Player->GetLobbyMemberId() == Entry.MemberId && !Player->GetPlayerName().IsEmpty()) { Name = Player->GetPlayerName(); break; }
             }
-            const FString Rank = !Entry.bRaceParticipant && !bFinal ? TEXT("관전") : FString::Printf(TEXT("%d위"), bFinal ? Entry.FinalRank : Entry.RoundRank);
+            FString Rank = FString::Printf(TEXT("%d위"), bFinal ? Entry.FinalRank : Entry.RoundRank);
+            // 리타이어한 참가자는 라운드 결과에 완주 순위 대신 미완주 상태를 표시한다.
+            if (!bFinal && Entry.RaceStatus == EMWRaceStatus::Retired) Rank = TEXT("리타이어");
+            else if (!bFinal && !Entry.bRaceParticipant) Rank = TEXT("관전");
             Text += FString::Printf(TEXT("%s  %s  ·  +%d점  ·  누적 %d점%s\n"), *Rank, *Name,
                 Entry.CheckpointScore + Entry.FinishScore, Entry.TotalScore, Entry.RaceStatus == EMWRaceStatus::Eliminated ? TEXT("  (탈락)") : TEXT(""));
         }

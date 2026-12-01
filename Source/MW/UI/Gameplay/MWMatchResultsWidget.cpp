@@ -346,8 +346,13 @@ bool UMWMatchResultsWidget::Present(const AMWGameplayGameState& State, bool bPla
         if (Entry)
         {
             const AMWPlayerState* Player = Players.FindRef(Result.MemberId);
-            const FText Name = Player && !Player->GetPlayerName().IsEmpty() ? FText::AsCultureInvariant(Player->GetPlayerName())
+            FText Name = Player && !Player->GetPlayerName().IsEmpty() ? FText::AsCultureInvariant(Player->GetPlayerName())
                 : FText::Format(LOCTEXT("UnknownPlayer", "플레이어 {0}"), FText::AsNumber(Result.MemberId));
+            // 집계 중에는 리타이어를 표시하고, 이후 누적 순위는 기존 결과 규칙으로 표시한다.
+            if (!bFinalResults && Result.RaceStatus == EMWRaceStatus::Retired)
+            {
+                Name = FText::Format(LOCTEXT("RetiredPlayerName", "{0} (리타이어)"), Name);
+            }
             UTexture2D* Portrait = Player
                 ? GetDefault<UMWVehicleSelectionWidget>()->DefaultVehicleThumbnails.FindRef(Player->GetVehicleAssetID()).LoadSynchronous()
                 : nullptr;

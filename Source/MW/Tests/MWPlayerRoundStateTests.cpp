@@ -13,7 +13,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWPlayerRoundSerializationTest, "MW.Gameplay.P
 
 bool FMWPlayerRoundSerializationTest::RunTest(const FString& Parameters)
 {
-	for (const EMWRaceStatus Status : {EMWRaceStatus::Waiting, EMWRaceStatus::Active, EMWRaceStatus::Finished, EMWRaceStatus::Eliminated, EMWRaceStatus::Spectating})
+	for (const EMWRaceStatus Status : {EMWRaceStatus::Waiting, EMWRaceStatus::Active, EMWRaceStatus::Finished,
+		EMWRaceStatus::Eliminated, EMWRaceStatus::Spectating, EMWRaceStatus::Retired})
 	{
 		FMWPlayerRoundState Sent;
 		Sent.RoundEpoch = 42;

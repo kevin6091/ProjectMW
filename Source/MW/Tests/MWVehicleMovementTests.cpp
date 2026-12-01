@@ -1209,8 +1209,8 @@ IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMWGameplayRoundFlowTest, "MW.Gameplay.RoundLo
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 void FMWGameplayRoundFlowTest::GetTests(TArray<FString>& OutNames, TArray<FString>& OutCommands) const
 {
-	OutNames.Append({TEXT("ScoringExpansionAndSuddenDeath"), TEXT("ReselectionWithoutInitialFit"), TEXT("ReselectionWithTwoPreparedOffers")});
-	OutCommands.Append({TEXT("Normal"), TEXT("NoInitialFit"), TEXT("TwoPreparedOffers")});
+	OutNames.Append({TEXT("ScoringExpansionAndSuddenDeath"), TEXT("ReselectionWithoutInitialFit"), TEXT("ReselectionWithTwoPreparedOffers"), TEXT("FinishDeadline")});
+	OutCommands.Append({TEXT("Normal"), TEXT("NoInitialFit"), TEXT("TwoPreparedOffers"), TEXT("FinishDeadline")});
 }
 
 bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
@@ -1565,6 +1565,62 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Previous end cap is removed"), !OldCap.IsValid() || OldCap->IsActorBeingDestroyed());
 	TestEqual(TEXT("Second round appends three road pieces"), Construction->GetPlacementSession().PlacedTracks.Num(), FirstPieceCount + 3);
 	TestTrue(TEXT("Old finish becomes a checkpoint"), Algo::CountIf(Construction->GetPlacementSession().PlacedTracks, [](const FMWPlacedTrack& Track) { return Track.bCheckpoint; }) >= 1);
+	if (Parameters == TEXT("FinishDeadline"))
+	{
+		const auto& Tracks = Construction->GetPlacementSession().PlacedTracks;
+		const auto* Checkpoint = Tracks.FindByPredicate([](const FMWPlacedTrack& Track) { return Track.bCheckpoint; });
+		if (!TestNotNull(TEXT("The expanded course has a checkpoint"), Checkpoint)) return false;
+		AActor& Finish = *Tracks.Last().Actor;
+		const int32 Epoch = State->GetProgressRef().RoundEpoch;
+		TestEqual(TEXT("There is no deadline at race start"), State->GetProgressRef().PhaseEndServerTime, 0.0);
+		TestFalse(TEXT("A finish without the checkpoint cannot start the deadline"), Mode->TryFinishPlayerRace(*Vehicles[0], Finish, Epoch));
+		TestEqual(TEXT("A rejected finish leaves the deadline unset"), State->GetProgressRef().PhaseEndServerTime, 0.0);
+		if (!TestTrue(TEXT("The grace period is enabled by config"), Mode->FinishGraceSeconds > 0.f)) return false;
+		PassCheckpoints(0);
+		const double FirstFinishTime = Scene.World->GetTimeSeconds();
+		if (!TestTrue(TEXT("The first valid finish is accepted"), Mode->TryFinishPlayerRace(*Vehicles[0], Finish, Epoch))) return false;
+		const FMWGameplayProgress TimedRace = State->GetProgress();
+		TestEqual(TEXT("The deadline uses the configured time after the first finish"), TimedRace.PhaseEndServerTime, FirstFinishTime + Mode->FinishGraceSeconds);
+		PassCheckpoints(1);
+
+		// 실제 타이머를 실행하기 직전과 같은 상태를 만들어 마감 정각에 두 요청이 거절되는지 확인한다.
+		FMWGameplayProgress AtDeadline = TimedRace;
+		AtDeadline.PhaseEndServerTime = Scene.World->GetTimeSeconds();
+		State->ApplyProgressFromServer(AtDeadline);
+		TestFalse(TEXT("A valid finish at the deadline is rejected"), Mode->TryFinishPlayerRace(*Vehicles[1], Finish, Epoch));
+		TestFalse(TEXT("The next checkpoint at the deadline is rejected"), Mode->TryPassPlayerCheckpoint(*Vehicles[2], *Checkpoint->Actor, Epoch));
+		State->ApplyProgressFromServer(TimedRace);
+		if (!TestTrue(TEXT("Second place can finish within the grace period"), Mode->TryFinishPlayerRace(*Vehicles[1], Finish, Epoch))) return false;
+		TestEqual(TEXT("A later finish does not extend the deadline"), State->GetProgressRef().PhaseEndServerTime, TimedRace.PhaseEndServerTime);
+		TestEqual(TEXT("Second place earns the regular finish bonus"), Players[1]->GetRoundState().FinishScore, 150);
+		PassCheckpoints(2);
+		const FMWPlayerRoundState BeforeTimeout = Players[2]->GetRoundState();
+		TestTrue(TEXT("The waiting racer earned checkpoint points"), BeforeTimeout.CheckpointScore > 0);
+
+		Advance(State->GetPhaseSecondsRemaining() + .1);
+		if (!TestTrue(TEXT("The server deadline advances to results"), State->GetRoomPhase() == EMWRoomPhase::RoundResults)) return false;
+		const FMWPlayerRoundState Retired = Players[2]->GetRoundState();
+		TestTrue(TEXT("The unfinished racer retires"), Retired.RaceStatus == EMWRaceStatus::Retired);
+		TestTrue(TEXT("Retirement preserves match participation"), Retired.bRaceParticipant);
+		TestEqual(TEXT("Retirement preserves checkpoint points"), Retired.CheckpointScore, BeforeTimeout.CheckpointScore);
+		// 최신 집계 UI가 사용하는 체크포인트별 점수도 리타이어 전 기록을 그대로 사용한다.
+		TestTrue(TEXT("Retirement preserves the checkpoint award sequence"), Retired.CheckpointAwards == BeforeTimeout.CheckpointAwards);
+		TestEqual(TEXT("Retirement preserves total points"), Retired.TotalScore, BeforeTimeout.TotalScore);
+		TestEqual(TEXT("Retirement awards no finish bonus"), Retired.FinishScore, 0);
+		TestEqual(TEXT("Retirement awards no first-finisher bonus"), Retired.FirstFinishBonus, 0);
+		TestEqual(TEXT("Retirement has no finish order"), Retired.FinishOrder, 0);
+		TestTrue(TEXT("The result snapshot publishes the retirement"), State->GetProgressRef().Results.Contains(Retired));
+		TestFalse(TEXT("The retired vehicle cannot drive"), Vehicles[2]->CanDrive());
+		TestTrue(TEXT("The retired vehicle no longer blocks the track"),
+			CastChecked<UPrimitiveComponent>(Vehicles[2]->GetRootComponent())->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+
+		Advance(3.2);
+		if (!PlaceRound() || !StartRace()) return false;
+		TestEqual(TEXT("The next race has no deadline at the start"), State->GetProgressRef().PhaseEndServerTime, 0.0);
+		TestTrue(TEXT("The retired player can drive again in the next race"), Vehicles[2]->CanDrive());
+		TestEqual(TEXT("The next race retains the retired player's points"), Players[2]->GetRoundState().TotalScore, Retired.TotalScore);
+		return true;
+	}
 	const double FallZ = Construction->GetPlacementSession().CourseBounds.Min.Z - Mode->FallRecoveryDepth - 100.0;
 	Vehicles[0]->SetActorLocation(FVector(0, 0, FallZ));
 	Mode->CheckPlayerRaceFailure(*Vehicles[0]);

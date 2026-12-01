@@ -728,7 +728,8 @@ void AMWGameplayGameMode::WaitForRacePhaseDeadline()
 		FailGameplay(TEXT("현재 라운드의 확정 결과가 없습니다."));
 		return;
 	}
-	if ((Expected.Phase != EMWRoomPhase::PreparingRace && Expected.Phase != EMWRoomPhase::Countdown && Expected.Phase != EMWRoomPhase::RoundResults)
+	if ((Expected.Phase != EMWRoomPhase::PreparingRace && Expected.Phase != EMWRoomPhase::Countdown
+		&& Expected.Phase != EMWRoomPhase::Racing && Expected.Phase != EMWRoomPhase::RoundResults)
 		|| Expected.RoundEpoch <= 0 || Expected.PhaseEndServerTime <= 0.0)
 	{
 		return;
@@ -743,6 +744,10 @@ void AMWGameplayGameMode::WaitForRacePhaseDeadline()
 		else if (Expected.Phase == EMWRoomPhase::Countdown)
 		{
 			EnterPhase(EMWRoomPhase::Racing);
+		}
+		else if (Expected.Phase == EMWRoomPhase::Racing)
+		{
+			RetireUnfinishedRacers(Expected.RoundEpoch);
 		}
 		else if (Expected.RaceMode == EMWRaceMode::SuddenDeath || CountQualifiedPlayers() == 1)
 		{
@@ -832,10 +837,13 @@ AMWPlayerState* AMWGameplayGameMode::FindActiveRacePlayer(AMWVehiclePawn& Vehicl
 	{
 		return nullptr;
 	}
-	const FMWGameplayProgress Progress = GS->GetProgress();
+	const FMWGameplayProgress& Progress = GS->GetProgressRef();
 	auto* PC = Cast<AMWGameplayPlayerController>(Vehicle.GetController());
 	auto* PS = Vehicle.GetPlayerState<AMWPlayerState>();
+	// 타이머가 실행되기 전이라도 서버 마감 시각에 도달한 요청은 승인하지 않는다.
+	const bool bDeadlineReached = Progress.PhaseEndServerTime > 0.0 && GetWorld()->GetTimeSeconds() >= Progress.PhaseEndServerTime;
 	if (Progress.Phase != EMWRoomPhase::Racing || RoundEpoch <= 0 || RoundEpoch != Progress.RoundEpoch
+		|| bDeadlineReached
 		|| !IsValid(PC) || !IsValid(PS) || PS->IsInactive() || PS->GetOwner() != PC
 		|| PC->GetPawn() != &Vehicle || PC->GetPlayerState<AMWPlayerState>() != PS || !GS->PlayerArray.Contains(PS)
 		|| !IsMatchMember(PS->GetLobbyMemberId()) || !PS->GetRoundState().bRaceParticipant
@@ -883,7 +891,7 @@ bool AMWGameplayGameMode::TryPassPlayerCheckpoint(AMWVehiclePawn& Vehicle, AActo
 bool AMWGameplayGameMode::TryFinishPlayerRace(AMWVehiclePawn& Vehicle, AActor& FinishTrack, int32 RoundEpoch)
 {
 	auto* PS = FindActiveRacePlayer(Vehicle, RoundEpoch);
-	const auto* GS = GetGameState<AMWGameplayGameState>();
+	auto* GS = GetGameState<AMWGameplayGameState>();
 	if (!PS || !FinishTrack.HasAuthority() || FinishTrack.GetWorld() != GetWorld() || FinishTrack.IsActorBeingDestroyed()) return false;
 	const FMWGameplayProgress Progress = GS->GetProgress();
 	const auto* Construction = GS->GetConstructionComponent();
@@ -916,7 +924,36 @@ bool AMWGameplayGameMode::TryFinishPlayerRace(AMWVehiclePawn& Vehicle, AActor& F
 	UE_LOG(LogMWServer, Log, TEXT("[MWRace] Finished Member=%d Epoch=%d Order=%d Vehicle=%s"),
 		PS->GetLobbyMemberId(), RoundEpoch, Finished.FinishOrder, *Vehicle.GetName());
 	TryEndRound();
+	// 첫 완주 이후 주행이 계속될 때만 현재 라운드에 마감 시각을 공개한다.
+	const auto& Current = GS->GetProgressRef();
+	if (Finished.FinishOrder == 1 && Current.Phase == EMWRoomPhase::Racing && Current.RoundEpoch == RoundEpoch
+		&& Current.RaceMode == EMWRaceMode::Normal && Current.PhaseEndServerTime <= 0.0
+		&& FMath::IsFinite(FinishGraceSeconds) && FinishGraceSeconds > 0.f)
+	{
+		FMWGameplayProgress Next = Current;
+		Next.PhaseEndServerTime = GetWorld()->GetTimeSeconds() + FinishGraceSeconds;
+		GS->ApplyProgressFromServer(Next);
+		WaitForRacePhaseDeadline();
+	}
 	return true;
+}
+
+void AMWGameplayGameMode::RetireUnfinishedRacers(int32 RoundEpoch)
+{
+	const auto* GS = GetGameState<AMWGameplayGameState>();
+	// 개인 상태 갱신은 Notify를 호출하므로 순회 중에는 참가자 배열의 사본을 사용한다.
+	const auto Players = GS->PlayerArray;
+	for (APlayerState* Base : Players)
+	{
+		auto* PS = Cast<AMWPlayerState>(Base);
+		if (!IsValid(PS) || PS->IsInactive() || !IsMatchMember(PS->GetLobbyMemberId())) continue;
+		FMWPlayerRoundState Round = PS->GetRoundState();
+		if (Round.RoundEpoch != RoundEpoch || !Round.bRaceParticipant || Round.RaceStatus != EMWRaceStatus::Active) continue;
+		// 상태만 끝낸다. 이미 획득한 체크포인트 점수와 누적 점수는 보존한다.
+		Round.RaceStatus = EMWRaceStatus::Retired;
+		PS->ApplyRoundStateFromServer(Round);
+	}
+	TryEndRound();
 }
 
 bool AMWGameplayGameMode::HandlePlayerRaceFailure(AMWVehiclePawn& Vehicle, int32 RoundEpoch)
@@ -968,7 +1005,7 @@ bool AMWGameplayGameMode::AreAllRacersDone() const
 		if (Round.RoundEpoch != GS->GetProgress().RoundEpoch) return false;
 		if (!Round.bRaceParticipant) continue;
 		++Racers;
-		if (Round.RaceStatus != EMWRaceStatus::Finished && Round.RaceStatus != EMWRaceStatus::Eliminated) return false;
+		if (!Round.HasEndedRace()) return false;
 	}
 	return Racers > 0;
 }
