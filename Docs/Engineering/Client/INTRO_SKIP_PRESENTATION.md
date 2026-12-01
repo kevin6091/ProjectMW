@@ -45,3 +45,9 @@ Win64 Development Editor를 다시 빌드했다. Cua Driver로 800×482에서 �
 640×480에서 축소한 안내판 좌클릭으로 타이틀이 열렸고 안내판이 사라졌다. [스킵 이후](../../../Saved/TitleMenuClick/compact-click-title.png) · [실행 로그](../../../Saved/TitleMenuClick/compact-ui.log) · [빌드 로그](../../../Saved/TitleMenuClick/compact-build.log)
 
 월드 메뉴의 첫 클릭은 후속으로 main의 진단 빌드에서 재현했다. 클릭이 들어온 프레임에 엔진 포인터 캐시가 비어 있던 원인과 세 경로의 수정 검증은 독립 브랜치 `fix/title-menu-click@10201f7`의 `TITLE_MENU_POINTER_VERIFICATION.md`에 있다. [재현 로그](../../../Saved/TitleMenuClick/diag-space.log) · [수정 뒤 첫 클릭 로그](../../../Saved/TitleMenuClick/fixed-space.log)
+
+## 안내판 최종 크기 확인
+
+글꼴·판 내부 여백의 공통 배율을 0.72에서 0.60으로 줄였다. Cua Driver로 같은 판면의 색을 비교한 결과 800×482에서 145×62 → 117×51px, 640×480에서 111×49 → 94×40px였다. 두 해상도 모두 판면의 오른쪽·아래 위치는 이전과 같고 두 줄이 잘리지 않았다.
+
+640×480 안내판을 좌클릭하자 타이틀에서 안내가 사라졌다. [800×482 새 크기](../../../Saved/ProjectWideReview/skip-800.png) · [640×480 새 크기](../../../Saved/ProjectWideReview/skip-640.png) · [좌클릭 결과](../../../Saved/ProjectWideReview/skip-clicked.png) · [실행 로그](../../../Saved/TitleMenuClick/compact-v3.log) · [Editor 빌드](../../../Saved/ProjectWideReview/build-editor.log)
