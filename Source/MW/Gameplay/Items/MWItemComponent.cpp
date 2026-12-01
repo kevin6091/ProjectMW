@@ -232,6 +232,7 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
         return;
     }
 
+    const EMWItemId UsedItem = CurrentItemId;
     bool bKeepHeldItem = false;
     if (CurrentItemId == EMWItemId::Booster)
     {
@@ -280,6 +281,7 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
         return;
     }
     SetCurrentItem(bKeepHeldItem ? CurrentItemId : EMWItemId::None);
+    ClientPresentItemFeedback(UsedItem, false);
 }
 
 // 복귀나 경기 단계 전환에서는 슬롯, 진행 중인 효과, 생성한 지뢰와 발사체를 함께 정리한다.

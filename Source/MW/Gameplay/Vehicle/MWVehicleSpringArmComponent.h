@@ -12,6 +12,7 @@ class MW_API UMWVehicleSpringArmComponent : public USpringArmComponent
 
 public:
 	void ResetCameraLag();
+	void HoldItemFeedback(float Duration);
 
 protected:
 	virtual void UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag, bool bDoRotationLag, float DeltaTime) override;
@@ -21,5 +22,6 @@ private:
 	FQuat ShortestRotation(const FQuat& Rotation);
 
 	FQuat PreviousTargetRotation = FQuat::Identity;
+	float ItemFeedbackHoldRemaining = 0.f;
 	bool bHasCameraHistory = false;
 };

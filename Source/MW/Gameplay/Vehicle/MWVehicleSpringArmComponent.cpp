@@ -24,11 +24,22 @@ FQuat UMWVehicleSpringArmComponent::ShortestRotation(const FQuat& Rotation)
 void UMWVehicleSpringArmComponent::ResetCameraLag()
 {
 	bHasCameraHistory = false;
+	ItemFeedbackHoldRemaining = 0.f;
+}
+
+void UMWVehicleSpringArmComponent::HoldItemFeedback(float Duration)
+{
+	ItemFeedbackHoldRemaining = FMath::Max(ItemFeedbackHoldRemaining, Duration);
 }
 
 void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag,
 	bool bDoRotationLag, float DeltaTime)
 {
+	// 카메라 추적 시간만 잠깐 멈춘다. 차량 물리와 경기 시간은 계속 진행한다.
+	const float HeldTime = FMath::Min(FMath::Max(DeltaTime, 0.f), ItemFeedbackHoldRemaining);
+	ItemFeedbackHoldRemaining -= HeldTime;
+	// 남은 시간이 이번 프레임보다 짧아도 표시에서는 멈춘 자세를 한 번 보여 준다.
+	DeltaTime = HeldTime > 0.f ? 0.f : DeltaTime;
 	if (bClampToMaxPhysicsDeltaTime)
 	{
 		DeltaTime = FMath::Min(DeltaTime, UPhysicsSettings::Get()->MaxPhysicsDeltaTime);
@@ -45,8 +56,8 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 	if (bHasCameraHistory && DeltaTime <= 0.f)
 	{
 		// 일시 정지처럼 시간이 진행되지 않은 틱에서 Lag가 갑자기 사라지지 않게 한다.
-		DesiredLocation = bDoLocationLag && CameraLagSpeed > 0.f ? PreviousDesiredLoc : ArmOrigin;
-		DesiredRotation = bDoRotationLag && CameraRotationLagSpeed > 0.f
+		DesiredLocation = HeldTime > 0.f || (bDoLocationLag && CameraLagSpeed > 0.f) ? PreviousDesiredLoc : ArmOrigin;
+		DesiredRotation = HeldTime > 0.f || (bDoRotationLag && CameraRotationLagSpeed > 0.f)
 			? PreviousDesiredRot.Quaternion() : TargetRotation;
 	}
 	else if (bHasCameraHistory)

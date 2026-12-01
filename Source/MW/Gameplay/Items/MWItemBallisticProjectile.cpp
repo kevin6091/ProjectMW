@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Data/MWItemDefinitionData.h"
 #include "Engine/OverlapResult.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Net/UnrealNetwork.h"
@@ -51,8 +52,12 @@ void AMWItemBallisticProjectile::BeginPlay()
     {
         if (UNiagaraSystem* Effect = Definition->Presentation.FlightEffect.LoadSynchronous())
         {
+            const UStaticMesh* ProjectileMesh = Definition->Ballistic.ProjectileMesh;
+            const FTransform MeshPose(Definition->Ballistic.ProjectileMeshRotation);
+            const double Width = ProjectileMesh ? ProjectileMesh->GetBoundingBox().TransformBy(MeshPose).GetSize().Y : 0.0;
+            const float Scale = FMWItemPresentationData::GetEffectScale(Definition->Presentation.FlightEffectReferenceWidth, Width);
             UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
-                FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true);
+                FRotator::ZeroRotator, FVector(Scale), EAttachLocation::KeepRelativeOffset, true, ENCPoolMethod::None);
         }
     }
 }
@@ -105,7 +110,7 @@ void AMWItemBallisticProjectile::ResolveImpact(const FVector& ImpactPoint)
         HitVehicles.Add(Vehicle);
         const FVector Away = (Vehicle->GetActorLocation() - ImpactPoint).GetSafeNormal();
         const FVector Knockback = (Away.IsNearlyZero() ? FVector::UpVector : Away) * Data.KnockbackSpeed;
-        Vehicle->ApplyItemHit(Knockback, Data.ControlLockDuration);
+        Vehicle->ApplyItemHit(Knockback, Data.ControlLockDuration, 0.f, Definition->ItemId);
     }
     if (!Definition->Presentation.ImpactEffect.IsNull())
     {
@@ -119,7 +124,9 @@ void AMWItemBallisticProjectile::MulticastPresentImpact_Implementation(FVector_N
     {
         if (UNiagaraSystem* Effect = Definition->Presentation.ImpactEffect.LoadSynchronous())
         {
-            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, ImpactPoint);
+            const float Scale = FMWItemPresentationData::GetEffectScale(Definition->Presentation.ImpactEffectReferenceWidth,
+                2.0 * Definition->Ballistic.ImpactRadius);
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, ImpactPoint, FRotator::ZeroRotator, FVector(Scale));
         }
     }
 }

@@ -10,6 +10,7 @@ class ULevelSequence;
 class UMWItemDefinitionData;
 class UNiagaraSystem;
 class USoundBase;
+class USceneComponent;
 
 // 각 창에서 복제된 아이템의 외형을 장착하고 시퀀스만 재생한다.
 UCLASS(NotBlueprintable, Transient)
@@ -30,6 +31,7 @@ private:
     bool Start(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition, bool bAnimateAttach);
     bool PlaySequence(ULevelSequence& Sequence);
     void FinishAttach();
+    float GetVisualEffectScale(float ReferenceWidth, const USceneComponent* Subtree = nullptr) const;
     void PlayImpactPresentation();
     void ReleaseSequence();
     virtual void Tick(float DeltaSeconds) override;
@@ -45,6 +47,8 @@ private:
     UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> UseEffect;
     UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> ImpactEffect;
     FVector UseEffectOffset = FVector::ZeroVector;
+    float UseEffectReferenceWidth = 0.f;
+    float ImpactEffectReferenceWidth = 0.f;
     EStage Stage = EStage::Attach;
     float ImpactDelay = 0.f;
     bool bImpactPresented = false;

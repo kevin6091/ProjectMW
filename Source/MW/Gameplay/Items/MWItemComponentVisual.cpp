@@ -3,16 +3,21 @@
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Data/MWItemDefinitionData.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
+#include "Gameplay/Vehicle/MWVehicleSpringArmComponent.h"
 
+#include "Camera/CameraShakeBase.h"
 #include "CollisionQueryParams.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "LevelSequence.h"
 #include "LevelSequenceActor.h"
 #include "LevelSequencePlayer.h"
+#include "LogChannel.h"
 #include "MovieScene.h"
 #include "MovieSceneBinding.h"
 #include "MovieSceneBindingOverrides.h"
@@ -27,6 +32,32 @@ const FName UMWItemComponent::BoosterBaseTag(TEXT("MWItemNode=sharedassets0.asse
 const FName UMWItemComponent::BoosterBodyTag(TEXT("MWItemNode=sharedassets0.assets:1487"));
 const FName UMWItemComponent::BoosterNozzleTag(TEXT("MWItemNode=sharedassets0.assets:1645"));
 
+void UMWItemComponent::ClientPresentItemFeedback_Implementation(EMWItemId ItemId, bool bHit)
+{
+    auto* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
+    auto* Controller = Vehicle ? Cast<APlayerController>(Vehicle->GetController()) : nullptr;
+    if (!Controller || !Controller->IsLocalController() || Controller->GetViewTarget() != Vehicle)
+    {
+        return;
+    }
+    const UMWItemDefinitionData* Definition = ItemId == EMWItemId::Booster ? BoosterDefinition : GetMountedItemDefinition(ItemId);
+    if (!Definition)
+    {
+        return;
+    }
+    const auto& Feedback = bHit ? Definition->Presentation.HitFeedback : Definition->Presentation.UseFeedback;
+    CastChecked<UMWVehicleSpringArmComponent>(Vehicle->CameraBoom)->HoldItemFeedback(Feedback.HoldTime);
+    if (Controller->PlayerCameraManager)
+    {
+        if (UClass* Shake = Feedback.Shake.LoadSynchronous())
+        {
+            const UCameraShakeBase* ActiveShake = Controller->PlayerCameraManager->StartCameraShake(Shake, Feedback.ShakeScale);
+            UE_LOG(LogMWServer, Verbose, TEXT("[MWItems] Camera feedback pawn=%s item=%d hit=%d shake=%s hold=%.4f"),
+                *Vehicle->GetPathName(), static_cast<int32>(ItemId), bHit, *GetNameSafe(ActiveShake), Feedback.HoldTime);
+        }
+    }
+}
+
 USceneComponent* UMWItemComponent::FindVisualNode(const AActor& Visual, FName NodeTag)
 {
     for (USceneComponent* Component : TInlineComponentArray<USceneComponent*>(&Visual))
@@ -39,13 +70,14 @@ USceneComponent* UMWItemComponent::FindVisualNode(const AActor& Visual, FName No
     return nullptr;
 }
 
-FBox UMWItemComponent::GetLocalMeshBounds(const AActor& Actor)
+FBox UMWItemComponent::GetLocalMeshBounds(const AActor& Actor, const FTransform* Reference, const USceneComponent* Subtree)
 {
     FBox Bounds(ForceInit);
-    const FTransform ActorTransform = Actor.GetActorTransform();
+    const FTransform ActorTransform = Reference ? *Reference : Actor.GetActorTransform();
     for (const UStaticMeshComponent* Component : TInlineComponentArray<UStaticMeshComponent*>(&Actor))
     {
-        if (Component->IsVisible() && !Component->bHiddenInGame && Component->GetStaticMesh())
+        if (Component->IsVisible() && !Component->bHiddenInGame && Component->GetStaticMesh()
+            && (!Subtree || Component == Subtree || Component->IsAttachedTo(Subtree)))
         {
             Bounds += Component->GetStaticMesh()->GetBoundingBox().TransformBy(
                 Component->GetComponentTransform().GetRelativeTransform(ActorTransform));
@@ -277,10 +309,23 @@ void UMWItemComponent::StartBoosterJet()
 {
     if (USceneComponent* Nozzle = FindVisualNode(*BoosterVisual, BoosterNozzleTag))
     {
-        if (UNiagaraSystem* Effect = BoosterDefinition->Presentation.UseEffect.LoadSynchronous())
+        const FMWItemPresentationData& Art = BoosterDefinition->Presentation;
+        if (UNiagaraSystem* Effect = Art.UseEffect.LoadSynchronous())
         {
+            float Scale = 1.f;
+            if (Art.UseEffectReferenceWidth > UE_SMALL_NUMBER)
+            {
+                const FTransform NozzleSpace(Nozzle->GetComponentQuat(), Nozzle->GetComponentLocation());
+                const FBox NozzleBounds = GetLocalMeshBounds(*BoosterVisual, &NozzleSpace, Nozzle);
+                const FBox Bounds = NozzleBounds.IsValid ? NozzleBounds : GetLocalMeshBounds(*BoosterVisual, &NozzleSpace);
+                const double Width = Bounds.IsValid ? Bounds.GetSize().Y : 0.0;
+                const double NozzleScale = FMath::Abs(Nozzle->GetComponentTransform().GetScale3D().Y);
+                // 부착점 배율이 이미 상속되므로 기준 폭 계산에 중복으로 반영하지 않는다.
+                Scale = FMWItemPresentationData::GetEffectScale(Art.UseEffectReferenceWidth,
+                    Width / FMath::Max(NozzleScale, static_cast<double>(UE_SMALL_NUMBER)));
+            }
             BoosterJet = UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Nozzle, NAME_None, FVector::ZeroVector,
-                FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, false);
+                FRotator::ZeroRotator, FVector(Scale), EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None);
         }
         if (!BoosterJet && BoosterJetMesh)
         {

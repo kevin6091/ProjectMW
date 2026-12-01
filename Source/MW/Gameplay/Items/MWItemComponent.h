@@ -99,6 +99,9 @@ public:
     // 로컬 소유 차량의 실제 보유 아이템만 서버 사용 요청으로 전달한다.
     void RequestUseItem();
 
+    UFUNCTION(Client, Unreliable)
+    void ClientPresentItemFeedback(EMWItemId ItemId, bool bHit);
+
     // 허용 단계를 벗어나면 서버가 보유·부스터 시간을 초기화한다.
     void ResetItemState();
 
@@ -140,7 +143,9 @@ private:
     static const FName BoosterNozzleTag;
 
     USceneComponent* FindVisualNode(const AActor& Visual, FName NodeTag);
-    FBox GetLocalMeshBounds(const AActor& Actor);
+    friend class AMWMountedItemPresentation;
+    static FBox GetLocalMeshBounds(const AActor& Actor, const FTransform* Reference = nullptr,
+        const USceneComponent* Subtree = nullptr);
 
     struct FBoosterMount
     {

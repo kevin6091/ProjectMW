@@ -4,6 +4,7 @@
 #include "Components/BoxComponent.h"
 #include "Data/MWItemDefinitionData.h"
 #include "Engine/World.h"
+#include "Gameplay/Items/MWItemComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "LevelSequence.h"
@@ -103,7 +104,8 @@ void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
     if (UseEffect)
     {
         const FVector Location = Visual->GetActorTransform().TransformPosition(UseEffectOffset);
-        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, UseEffect, Location, Visual->GetActorRotation());
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, UseEffect, Location, Visual->GetActorRotation(),
+            FVector(GetVisualEffectScale(UseEffectReferenceWidth)));
     }
 }
 
@@ -118,10 +120,12 @@ bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDef
     UseSound = Art.UseSound.LoadSynchronous();
     UseEffect = Art.UseEffect.LoadSynchronous();
     UseEffectOffset = Definition.Ballistic.MuzzleOffset;
+    UseEffectReferenceWidth = Art.UseEffectReferenceWidth;
     if (Definition.ItemId == EMWItemId::Hammer)
     {
         ImpactSound = Art.ImpactSound.LoadSynchronous();
         ImpactEffect = Art.ImpactEffect.LoadSynchronous();
+        ImpactEffectReferenceWidth = Art.ImpactEffectReferenceWidth;
         ImpactDelay = Definition.AreaHit.ImpactDelay;
     }
     const UBoxComponent* Hull = Cast<UBoxComponent>(Vehicle.GetRootComponent());
@@ -285,15 +289,31 @@ void AMWMountedItemPresentation::Tick(float DeltaSeconds)
     Destroy();
 }
 
+float AMWMountedItemPresentation::GetVisualEffectScale(float ReferenceWidth, const USceneComponent* Subtree) const
+{
+    if (ReferenceWidth <= UE_SMALL_NUMBER)
+    {
+        return 1.f;
+    }
+    // 메시의 실제 장착 방향을 적용해 차량의 횡축에서 보이는 무기 폭을 읽는다.
+    const FTransform VehicleSpace(GetOwner()->GetActorQuat(), GetOwner()->GetActorLocation());
+    const FBox PartBounds = UMWItemComponent::GetLocalMeshBounds(*Visual, &VehicleSpace, Subtree);
+    const FBox Bounds = PartBounds.IsValid ? PartBounds : UMWItemComponent::GetLocalMeshBounds(*Visual, &VehicleSpace);
+    const double Width = Bounds.IsValid ? Bounds.GetSize().Y : 0.0;
+    return FMWItemPresentationData::GetEffectScale(ReferenceWidth, Width);
+}
+
 void AMWMountedItemPresentation::PlayImpactPresentation()
 {
     bImpactPresented = true;
     const FName HeadTag(TEXT("MWItemNode=sharedassets0.assets:1580"));
+    const USceneComponent* Head = nullptr;
     FVector Location = Visual->GetActorLocation();
     for (const USceneComponent* Node : TInlineComponentArray<USceneComponent*>(Visual.Get()))
     {
         if (Node->ComponentHasTag(HeadTag))
         {
+            Head = Node;
             Location = Node->GetComponentLocation();
             break;
         }
@@ -306,7 +326,8 @@ void AMWMountedItemPresentation::PlayImpactPresentation()
     }
     if (ImpactEffect)
     {
-        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ImpactEffect, Location);
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ImpactEffect, Location, FRotator::ZeroRotator,
+            FVector(GetVisualEffectScale(ImpactEffectReferenceWidth, Head)));
     }
 }
 

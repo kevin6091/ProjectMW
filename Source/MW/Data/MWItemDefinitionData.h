@@ -7,6 +7,7 @@
 #include "MWItemDefinitionData.generated.h"
 
 class AActor;
+class UCameraShakeBase;
 class ULevelSequence;
 class UNiagaraSystem;
 class USoundBase;
@@ -175,6 +176,21 @@ struct FMWItemBallisticData
 };
 
 USTRUCT(BlueprintType)
+struct FMWItemCameraFeedback
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftClassPtr<UCameraShakeBase> Shake;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0"))
+	float ShakeScale = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "s"))
+	float HoldTime = 0.f;
+};
+
+USTRUCT(BlueprintType)
 struct FMWItemPresentationData
 {
 	GENERATED_BODY()
@@ -218,6 +234,28 @@ struct FMWItemPresentationData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TSoftObjectPtr<UNiagaraSystem> ImpactEffect;
+
+	// 기준 폭은 제작된 Niagara가 단위 스케일에서 차지하는 실제 폭이다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "cm"))
+	float UseEffectReferenceWidth = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "cm"))
+	float FlightEffectReferenceWidth = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "cm"))
+	float ImpactEffectReferenceWidth = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemCameraFeedback UseFeedback;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemCameraFeedback HitFeedback;
+
+	static float GetEffectScale(float ReferenceWidth, double SourceWidth)
+	{
+		return ReferenceWidth > UE_SMALL_NUMBER && SourceWidth > UE_SMALL_NUMBER
+			? static_cast<float>(SourceWidth / ReferenceWidth) : 1.f;
+	}
 
 	// 연출과 발사 위치 계산이 같은 차량 상단 기준을 사용한다.
 	FTransform GetMountRelativeToHull(double HullHalfHeight) const
