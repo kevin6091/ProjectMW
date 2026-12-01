@@ -73,7 +73,7 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "Environment|Track", meta = (ClampMin = "0.0", Units = "s"))
     float TrackPlacementPopSeconds = 0.23f;
 
-    UPROPERTY(Config, EditAnywhere, Category = "Environment|Track", meta = (ClampMin = "0.0", ClampMax = "0.15"))
+    UPROPERTY(Config, EditAnywhere, Category = "Environment|Track", meta = (ClampMin = "0.0", ClampMax = "0.25"))
     float TrackPlacementPopScale = 0.075f;
 
     // 설치 섬광과 연기를 한 번 재생하는 카메라 방향 머티리얼이다.
@@ -118,8 +118,6 @@ protected:
     virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 
 private:
-    static constexpr double PeakTimeFraction = 0.35;
-
     // 와이어프레임 받침과 비슷하게 양쪽 도로 가장자리보다 조금 안쪽에 세운다.
     static constexpr double RoadWidthFraction = 0.85;
     static constexpr int32 WidthMeasurements = 7;
@@ -187,7 +185,6 @@ private:
         int32 PieceId = 0;
         FVector ContactPoint = FVector::ZeroVector;
         double StartedAt = 0.0;
-        bool bLoggedPeak = false;
         TArray<FTrackPopSurface> Surfaces;
     };
 

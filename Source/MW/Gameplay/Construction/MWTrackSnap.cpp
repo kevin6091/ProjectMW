@@ -3,6 +3,7 @@
 #include "Algo/AnyOf.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
+#include "Gameplay/Track/MWTrackRuntimeSettings.h"
 
 FTransform MWTrackSnap::ReverseFrame(const FTransform& Frame)
 {
@@ -110,6 +111,21 @@ bool MWTrackSnap::IsInBuildArea(const FMWTrackPlacementIntent& Intent, const FMW
 	});
 }
 
+bool MWTrackSnap::OverlapsPort(const FTransform& End, const FVector& SourceOffset, double LayoutScale, bool bHolding)
+{
+	const auto& Settings = *GetDefault<UMWTrackRuntimeSettings>();
+	const FVector HalfSize = bHolding
+		? Settings.PortHoldHalfSize.ComponentMax(Settings.PortCaptureHalfSize) : Settings.PortCaptureHalfSize;
+	if (HalfSize.ContainsNaN() || HalfSize.GetMin() <= 0.0 || !FMath::IsFinite(LayoutScale) || LayoutScale <= 0.0)
+	{
+		return false;
+	}
+	// 정렬된 두 상자는 같은 축을 사용한다. 마주 보는 두 포트 중심의 국소 이격을 반크기 합과 비교한다.
+	const FVector Offset = End.InverseTransformVectorNoScale(SourceOffset).GetAbs();
+	const FVector Extent = HalfSize * (2.0 * LayoutScale);
+	return Offset.X <= Extent.X && Offset.Y <= Extent.Y && Offset.Z <= Extent.Z;
+}
+
 bool MWTrackSnap::Resolve(const FMWTrackPortFrames& Ports, const FMWTrackPlacementSession& Session,
 	const FMWTrackPlacementIntent& Intent, FTransform& OutTransform)
 {
@@ -137,8 +153,12 @@ bool MWTrackSnap::Resolve(const FMWTrackPortFrames& Ports, const FMWTrackPlaceme
 	}
 
 	OutTransform = Aligned;
-	// 연결면은 먼저 평행하게 표시하되, 서버가 거리까지 확인했을 때만 끝점에 붙인다.
-	const bool bSnapped = Intent.bSnapRequested && DistanceSquared <= FMath::Square(LeaveDistance * Session.LayoutScale);
+	// 같은 끝점에 대한 진입 표본과 현재 포인터를 각각 서버의 범위로 검사한다.
+	const bool bHolding = Intent.CaptureTarget == Intent.Target
+		&& Intent.CaptureOffset.SizeSquared2D() <= FMath::Square(ApproachDistance * Session.LayoutScale)
+		&& OverlapsPort(Target->WorldFrame, Intent.CaptureOffset, Session.LayoutScale, false);
+	const bool bSnapped = Intent.bSnapRequested && OverlapsPort(Target->WorldFrame, Offset,
+		Session.LayoutScale, bHolding);
 	if (!bSnapped)
 	{
 		// 화면에 보이는 포트도 거리 판정에 사용한 오프셋만큼 이동한다.
@@ -172,8 +192,6 @@ bool MWTrackSnap::UpdateIntentFromRay(const FMWTrackPortFrames& Ports, const FMW
 	const FVector PortCenter = GetPortCenter(Ports);
 	const FQuat BaseRotation(FRotator(0.0, Session.PreviewYaw, 0.0));
 	double BestDistanceSquared = FMath::Square(ApproachDistance * Session.LayoutScale);
-	const double EnterDistanceSquared = FMath::Square(EnterDistance * Session.LayoutScale);
-	const double LeaveDistanceSquared = FMath::Square(LeaveDistance * Session.LayoutScale);
 	for (const FMWOpenTrackEnd& End : Session.OpenEnds)
 	{
 		const FMWTrackPortFrames Aligned = {
@@ -192,7 +210,8 @@ bool MWTrackSnap::UpdateIntentFromRay(const FMWTrackPortFrames& Ports, const FMW
 		}
 		const FVector Offset = Candidate.CursorLocation - ReferenceCenter;
 		const double DistanceSquared = Offset.SizeSquared2D();
-		const bool bKeepSnap = Intent.bSnapRequested && Intent.Target == End.Id && DistanceSquared <= LeaveDistanceSquared;
+		const bool bKeepSnap = Intent.bSnapRequested && Intent.CaptureTarget == End.Id
+			&& OverlapsPort(End.WorldFrame, Offset, Session.LayoutScale, true);
 		if (!bKeepSnap && DistanceSquared >= BestDistanceSquared)
 		{
 			continue;
@@ -205,7 +224,12 @@ bool MWTrackSnap::UpdateIntentFromRay(const FMWTrackPortFrames& Ports, const FMW
 		{
 			continue;
 		}
-		Candidate.bSnapRequested = bKeepSnap || DistanceSquared < EnterDistanceSquared;
+		Candidate.bSnapRequested = bKeepSnap || OverlapsPort(End.WorldFrame, Offset, Session.LayoutScale, false);
+		if (Candidate.bSnapRequested)
+		{
+			Candidate.CaptureTarget = End.Id;
+			Candidate.CaptureOffset = bKeepSnap ? Intent.CaptureOffset : FVector_NetQuantize10(Offset);
+		}
 		if (bKeepSnap)
 		{
 			Intent = Candidate;

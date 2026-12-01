@@ -8,6 +8,8 @@
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "Gameplay/Track/MWTrackRuntimeSettings.h"
 #include "LogChannel.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Player/Cursor/MWPlayerCursorComponent.h"
 #include "System/GameState/MWGameplayGameState.h"
 #include "System/MWPlayerState.h"
@@ -408,8 +410,8 @@ void UMWTrackConstructionComponent::UpdatePlacementPreview(APlayerController* Re
 	auto* Component = Requester->GetPlayerState<AMWPlayerState>()->GetPlayerConstructionComponent();
 	auto Player = Component->GetPlacement();
 	FTransform Display;
-	const bool bSnapped = MWTrackSnap::Resolve(Prepared->Ports, PlacementSession, Intent, Display)
-		&& MWTrackPlacementClearance::CheckPort(*Prepared->Actor.Get(), Prepared->GroundPoints,
+	const bool bTouchesPort = MWTrackSnap::Resolve(Prepared->Ports, PlacementSession, Intent, Display);
+	const bool bSnapped = bTouchesPort && MWTrackPlacementClearance::CheckPort(*Prepared->Actor.Get(), Prepared->GroundPoints,
 			Prepared->Ports, PlacementSession, Intent.SourcePort, &Prepared->PreviewFit) == EMWTrackPlacementResult::Accepted;
 
 	if (Player.bSnapped != bSnapped || Player.bReversed != Intent.bReversed || !Player.PreviewTransform.Equals(Display))
@@ -438,6 +440,13 @@ EMWTrackPlacementResult UMWTrackConstructionComponent::PlaceTrack(APlayerControl
 	FTransform Transform;
 	if (!MWTrackSnap::Resolve(Prepared->Ports, PlacementSession, Intent, Transform))
 	{
+#if WITH_EDITOR
+		if (FParse::Param(FCommandLine::Get(), TEXT("MWVerifyTrackPlacement")))
+		{
+			UE_LOG(LogMWServer, Display, TEXT("[MWTrackPlacement] Port volume rejected session=%d revision=%d target=%d/%d source=%d"),
+				SessionId, CourseRevision, Intent.Target.PieceId, Intent.Target.PortIndex, Intent.SourcePort);
+		}
+#endif
 		return EMWTrackPlacementResult::NotSnapped;
 	}
 
