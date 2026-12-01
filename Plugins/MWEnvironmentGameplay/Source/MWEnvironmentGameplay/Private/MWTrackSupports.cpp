@@ -512,6 +512,7 @@ void UMWEnvironmentGameplay::TickTrackSupportBuilds()
             Section->SetWorldTransform(Transform);
             Generator->AddInstanceComponent(Section);
             Section->RegisterComponent();
+            Generator->RegisterForegroundMesh(*Section);
             Build.Sections.Add(Section);
             if (IsTrackPlacementVerificationEnabled())
             {

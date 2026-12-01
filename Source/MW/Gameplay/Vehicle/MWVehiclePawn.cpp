@@ -468,7 +468,7 @@ bool AMWVehiclePawn::CanDrive() const
 		return false;
 	}
 	const FMWGameplayProgress& Progress = GS->GetProgressRef();
-	const FMWPlayerRoundState Round = PS->GetRoundState();
+	const FMWPlayerRoundState& Round = PS->GetRoundStateRef();
 	return !bFinishCollisionDisabled && Progress.Phase == EMWRoomPhase::Racing && Progress.RoundEpoch > 0
 		&& Round.RoundEpoch == Progress.RoundEpoch && Round.bRaceParticipant && Round.RaceStatus == EMWRaceStatus::Active
 		&& (HasAuthority() || (ServerDriveSnapshot.bDriveAllowed && ServerDriveSnapshot.RoundEpoch == Progress.RoundEpoch));
@@ -501,9 +501,9 @@ void AMWVehiclePawn::RefreshDrivePermission()
 		const auto* GS = GetWorld()->GetGameState<AMWGameplayGameState>();
 		const auto* PS = GetPlayerState<AMWPlayerState>();
 		if (GS && PS && GS->GetProgressRef().RoundEpoch > 0
-			&& PS->GetRoundState().RoundEpoch == GS->GetProgressRef().RoundEpoch
-			&& (PS->GetRoundState().RaceStatus == EMWRaceStatus::Finished || PS->GetRoundState().RaceStatus == EMWRaceStatus::Eliminated
-				|| !PS->GetRoundState().bRaceParticipant))
+			&& PS->GetRoundStateRef().RoundEpoch == GS->GetProgressRef().RoundEpoch
+			&& (PS->GetRoundStateRef().RaceStatus == EMWRaceStatus::Finished || PS->GetRoundStateRef().RaceStatus == EMWRaceStatus::Eliminated
+				|| !PS->GetRoundStateRef().bRaceParticipant))
 		{
 			bCollisionChanged = SetFinishCollisionDisabled(true);
 		}
@@ -638,8 +638,8 @@ void AMWVehiclePawn::PrepareForRaceFromServer()
 	const auto* GS = GetWorld()->GetGameState<AMWGameplayGameState>();
 	const auto* PS = GetPlayerState<AMWPlayerState>();
 	if (GS && (GS->GetRoomPhase() != EMWRoomPhase::PreparingRace || !PS
-		|| PS->GetRoundState().RoundEpoch != GS->GetProgressRef().RoundEpoch
-		|| PS->GetRoundState().RaceStatus != EMWRaceStatus::Waiting))
+		|| PS->GetRoundStateRef().RoundEpoch != GS->GetProgressRef().RoundEpoch
+		|| PS->GetRoundStateRef().RaceStatus != EMWRaceStatus::Waiting))
 	{
 		return;
 	}
