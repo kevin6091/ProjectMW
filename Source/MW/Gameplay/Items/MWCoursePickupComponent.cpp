@@ -80,7 +80,7 @@ void UMWCoursePickupComponent::Prepare(const FMWTrackPlacementSession& Course,
             const FVector BoxPosition = RoadPoint + FVector::UpVector * Settings.BoxOriginHeight;
             if (AMWPickupBox* Box = World->SpawnActor<AMWPickupBox>(BoxPosition, Direction.Rotation(), Params))
             {
-                Box->SetItemPool(Settings.ItemPool);
+                Box->ConfigureForCourse(Settings);
                 Box->FinishSpawning(FTransform(Direction.Rotation(), BoxPosition));
                 Boxes.Add(Box);
                 UE_LOG(LogMWServer, Log, TEXT("[MWCoursePickup] session=%d box=%s track=%s lane=%.1f location=%s"),
