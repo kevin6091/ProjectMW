@@ -18,6 +18,19 @@ class USkyLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+struct FMWTrackClearanceShape
+{
+    FBox Bounds;
+    FTransform MeshPose;
+    TWeakObjectPtr<UStaticMesh> Mesh;
+    double Margin = 0.0;
+
+    bool operator==(const FMWTrackClearanceShape& Other) const
+    {
+        return Bounds == Other.Bounds && Mesh == Other.Mesh && MeshPose.Equals(Other.MeshPose) && Margin == Other.Margin;
+    }
+};
+
 // 원본 Prefab 자식 하나의 메시·재질·상대 변환과 출처를 함께 보관한다.
 USTRUCT(BlueprintType)
 struct FMWEnvPart
@@ -232,8 +245,8 @@ public:
     // 로컬 카메라가 이 연출 시점을 사용하는 동안에만 결승 앞의 장식을 가린다.
     void BeginForegroundClearance(AActor& Camera, const FVector& Focus);
     void RegisterForegroundMesh(UStaticMeshComponent& Mesh);
-    void SetTrackCourseClearance(TArray<FBox> Bounds);
-    void SetTrackPreviewClearance(TArray<FBox> Near, TArray<FBox> SightTargets, const FVector& Eye);
+    void SetTrackCourseClearance(TArray<FMWTrackClearanceShape> Shapes);
+    void SetTrackPreviewClearance(TArray<FMWTrackClearanceShape> Near, TArray<FBox> SightTargets, const FVector& Eye);
     float TrackClearanceBlendSeconds = 0.f;
 
 protected:
@@ -382,8 +395,8 @@ private:
         TArray<FPlane, TInlineAllocator<12>> Planes;
     };
 
-    TArray<FBox> TrackCourseBounds;
-    TArray<FBox> TrackPreviewBounds;
+    TArray<FMWTrackClearanceShape> TrackCourseBounds;
+    TArray<FMWTrackClearanceShape> TrackPreviewBounds;
     TArray<FBox> TrackSightTargets;
     FVector TrackPreviewEye = FVector::ZeroVector;
     TArray<FTrackSight> TrackSightVolumes;

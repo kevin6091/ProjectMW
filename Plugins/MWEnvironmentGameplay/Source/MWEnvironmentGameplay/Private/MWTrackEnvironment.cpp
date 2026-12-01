@@ -14,7 +14,7 @@
 namespace
 {
 FBox AppendClearanceBounds(const UMWTrackRuntimeSubsystem& Runtime, const TSoftClassPtr<AActor>& TrackClass,
-    const FTransform& Pose, const AActor* Actor, double Margin, TArray<FBox>& OutBounds)
+    const FTransform& Pose, const AActor* Actor, double Margin, TArray<FMWTrackClearanceShape>& OutBounds)
 {
     FBox Total(ForceInit);
     if (const auto* Definition = Runtime.FindTrackDefinition(TrackClass))
@@ -22,7 +22,7 @@ FBox AppendClearanceBounds(const UMWTrackRuntimeSubsystem& Runtime, const TSoftC
         for (const FMWTrackShapeData& Shape : Definition->Shapes)
         {
             // 체크포인트나 트랙 기믹의 감지 범위가 주변 장식까지 걷어내지 않도록 한다.
-            if (Shape.Trigger != EMWTrackTrigger::None) continue;
+            if (Shape.Trigger != EMWTrackTrigger::None || Shape.MotionIndex != INDEX_NONE) continue;
             FBox LocalBounds(ForceInit);
             if (Shape.Shape == EMWTrackShape::Mesh)
             {
@@ -36,8 +36,10 @@ FBox AppendClearanceBounds(const UMWTrackRuntimeSubsystem& Runtime, const TSoftC
                 LocalBounds = FBox(-Extent, Extent);
             }
             if (!LocalBounds.IsValid) continue;
-            const FBox Bounds = LocalBounds.TransformBy(Shape.Local * Pose).ExpandBy(Margin);
-            OutBounds.Add(Bounds);
+            const FTransform ShapePose = Shape.Local * Pose;
+            const FBox Bounds = LocalBounds.TransformBy(ShapePose).ExpandBy(Margin);
+            UStaticMesh* Mesh = Shape.Shape == EMWTrackShape::Mesh ? Shape.Mesh.Get() : nullptr;
+            OutBounds.Add({Bounds, ShapePose, Mesh, Margin});
             Total += Bounds;
         }
     }
@@ -48,7 +50,7 @@ FBox AppendClearanceBounds(const UMWTrackRuntimeSubsystem& Runtime, const TSoftC
         if (Bounds.IsValid)
         {
             Total = Bounds.ExpandBy(Margin);
-            OutBounds.Add(Total);
+            OutBounds.Add({Total, FTransform::Identity, nullptr, Margin});
         }
     }
     return Total;
@@ -63,7 +65,7 @@ void UMWEnvironmentGameplay::RefreshTrackEnvironment()
     const auto& Course = Construction->GetPlacementSession();
     if (ClearanceSessionId == Course.SessionId && ClearanceCourseRevision == Course.CourseRevision) return;
 
-    TArray<FBox> Committed;
+    TArray<FMWTrackClearanceShape> Committed;
     bool bGeometryReady = true;
     const double Margin = FMath::Max(0.0, TrackEnvironmentClearanceMargin) * Course.LayoutScale;
     for (const FMWPlacedTrack& Piece : Course.PlacedTracks)
@@ -83,7 +85,7 @@ void UMWEnvironmentGameplay::UpdateTrackEnvironmentPreview(UWorld* World, ELevel
     const auto* PC = Cast<AMWGameplayPlayerController>(Generator->ViewPlayerController.Get());
     const auto* Construction = BoundConstruction.Get();
     const auto* Runtime = World->GetSubsystem<UMWTrackRuntimeSubsystem>();
-    TArray<FBox> Near;
+    TArray<FMWTrackClearanceShape> Near;
     TArray<FBox> SightTargets;
     FVector Eye = FVector::ZeroVector;
     if (PC && Construction && Runtime && State)
