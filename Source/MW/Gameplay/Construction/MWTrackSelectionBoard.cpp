@@ -7,6 +7,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Gameplay/Construction/MWTrackSelectionExposure.h"
+#include "Gameplay/Construction/MWTrackPlacementViewComponent.h"
+#include "Player/Cursor/MWPlayerCursorComponent.h"
 #include "Gameplay/Construction/MWTrackPresentationSettings.h"
 #include "UI/Cursor/MWCursorProjection.h"
 #include "Engine/LocalPlayer.h"
@@ -96,6 +98,7 @@ void AMWTrackSelectionBoard::BeginPlay()
 	Super::BeginPlay();
 	// 이전 레벨에 저장된 배경 슬롯의 로컬 배치를 새 전시 루트에서도 사용한다.
 	SelectionBackdrop->AttachToComponent(SelectionStage, FAttachmentTransformRules::KeepRelativeTransform);
+	InitializeSelectionFabric();
 	for (int32 Index = 0; Index < SlotAnchors.Num(); ++Index)
 	{
 		const int32 Row = Index / MWTrackSelection::Columns;
@@ -128,6 +131,69 @@ void AMWTrackSelectionBoard::BeginPlay()
 	}
 }
 
+void AMWTrackSelectionBoard::InitializeSelectionFabric()
+{
+	const auto& Style = *GetDefault<UMWTrackPresentationSettings>();
+	if (GetNetMode() == NM_DedicatedServer || !SelectionBackdrop->GetStaticMesh() || Style.SelectionPlinth.IsNull() || Style.SelectionFabric.IsNull()
+		|| Style.SelectionFabricMotion.IsEmpty())
+	{
+		return;
+	}
+	UStaticMesh* Plinth = Style.SelectionPlinth.LoadSynchronous();
+	UStaticMesh* Fabric = Style.SelectionFabric.LoadSynchronous();
+	if (!Plinth || !Fabric) return;
+
+	const TOptional<double> OldTop = GetBackdropTop();
+	const FBox OldBounds = SelectionBackdrop->GetStaticMesh()->GetBoundingBox();
+	const FBox PlinthBounds = Plinth->GetBoundingBox();
+	const FVector PlinthSize = PlinthBounds.GetSize();
+	if (PlinthSize.GetMin() <= UE_SMALL_NUMBER || !OldTop.IsSet()) return;
+
+	// 레벨에서 지정했던 상판 footprint와 윗면 높이를 새 패널에도 넘긴다.
+	FVector Scale = SelectionBackdrop->GetRelativeScale3D() * (OldBounds.GetSize() / PlinthSize);
+	Scale.Z = FMath::Min(Scale.X, Scale.Y);
+	SelectionBackdrop->SetStaticMesh(Plinth);
+	SelectionBackdrop->EmptyOverrideMaterials();
+	SelectionBackdrop->SetRelativeScale3D(Scale);
+	SelectionBackdrop->AddRelativeLocation(FVector(0.0, 0.0, OldTop.GetValue() - GetBackdropTop().GetValue()));
+
+	for (const auto& Motion : Style.SelectionFabricMotion)
+	{
+		auto* Section = NewObject<UStaticMeshComponent>(this);
+		Section->SetupAttachment(SelectionBackdrop);
+		Section->SetMobility(EComponentMobility::Movable);
+		Section->SetStaticMesh(Fabric);
+		Section->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Section->SetCanEverAffectNavigation(false);
+		Section->SetCastShadow(false);
+		Section->SetHiddenInGame(true);
+		const FVector Pivot(PlinthBounds.Max.X, FMath::Lerp(PlinthBounds.Min.Y, PlinthBounds.Max.Y,
+			FMath::Clamp(Motion.EdgePosition, 0.0, 1.0)), PlinthBounds.Max.Z);
+		Section->SetRelativeLocation(Pivot);
+		Section->SetRelativeScale3D(FVector(1.0, Motion.WidthScale, Motion.LengthScale));
+		Section->RegisterComponent();
+		FabricSections.Add(Section);
+		FabricRestLocations.Add(Pivot);
+	}
+}
+
+void AMWTrackSelectionBoard::UpdateSelectionFabric() const
+{
+	const auto& Style = *GetDefault<UMWTrackPresentationSettings>();
+	if (!FMath::IsFinite(Style.SelectionFabricPeriod) || Style.SelectionFabricPeriod <= UE_SMALL_NUMBER) return;
+	const double Progress = GetWorld()->GetTimeSeconds() / Style.SelectionFabricPeriod;
+	const double Harmonic = FMath::Clamp(Style.SelectionFabricSecondHarmonic, 0.0, 1.0);
+	for (int32 Index = 0; Index < FMath::Min(FabricSections.Num(), Style.SelectionFabricMotion.Num()); ++Index)
+	{
+		const auto& Motion = Style.SelectionFabricMotion[Index];
+		const double Phase = (Progress + Motion.Phase) * UE_TWO_PI;
+		// 위상과 움직임 크기를 조각마다 편집해 두 앞단이 동시에 들리지 않게 한다.
+		const double Wave = (FMath::Sin(Phase) + Harmonic * FMath::Sin(2.0 * Phase)) / (1.0 + Harmonic);
+		FabricSections[Index]->SetRelativeRotation(FRotator(Motion.PitchDegrees * Wave, 0.0, 0.0));
+		FabricSections[Index]->SetRelativeLocation(FabricRestLocations[Index] + FVector(0.0, 0.0, Motion.Lift * Wave));
+	}
+}
+
 void AMWTrackSelectionBoard::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
@@ -146,12 +212,14 @@ void AMWTrackSelectionBoard::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 	const auto* PC = Viewer.IsValid() ? Viewer.Get() : Cast<AMWGameplayPlayerController>(GetWorld()->GetFirstPlayerController());
 	if (PC && PC->GetConstructionPresentationPhase() == EMWRoomPhase::PreparingConstruction)
 	{
+		PlacementCameraLocation.Reset();
 		FrameSelection(OutResult, PC);
 		OutResult.Location += StageOffset;
 		return;
 	}
 	if (!bUseTopDownPlacementCamera || GS->GetRoomPhase() != EMWRoomPhase::TrackPlacement)
 	{
+		PlacementCameraLocation.Reset();
 		return;
 	}
 
@@ -161,17 +229,144 @@ void AMWTrackSelectionBoard::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 		return;
 	}
 
-	FBox Bounds(Session.BuildOrigin, Session.BuildOrigin);
-	Bounds += Session.CourseBounds;
-	for (const FMWOpenTrackEnd& End : Session.OpenEnds)
-	{
-		Bounds += End.WorldFrame.GetLocation();
-	}
-	// 끝점 너머에도 다음 조각의 중심을 옮겨 놓을 공간을 남긴다.
+	const auto& Settings = *GetDefault<UMWTrackPresentationSettings>();
+	const auto* Placement = PC ? PC->FindComponentByClass<UMWTrackPlacementViewComponent>() : nullptr;
 	// 기존 배치 카메라 각도를 출발 트랙의 방향에 맞춰 수평으로 돌린다.
 	OutResult.Rotation = Camera->GetRelativeRotation();
 	OutResult.Rotation.Yaw = FRotator::NormalizeAxis(OutResult.Rotation.Yaw + Session.PreviewYaw);
-	FrameBounds(OutResult, Bounds.ExpandBy(FVector(400.0, 400.0, 120.0) * Session.LayoutScale), Aspect, 0.9);
+	if (PlacementCameraSession != Session.SessionId)
+	{
+		PlacementCameraSession = Session.SessionId;
+		PlacementCameraLocation.Reset();
+	}
+	if (PlacementCameraLocation.IsSet() && PlacementCameraCourseRevision == Session.CourseRevision
+		&& Placement && PC && MWCursorProjection::HasActiveViewportPointer(*PC) && Placement->HasTrackedCameraEndpoint())
+	{
+		// 맞물릴 때 카메라 이동으로 같은 화면 좌표의 월드 판정이 바뀌지 않게 한다.
+		OutResult.Location = PlacementCameraLocation.GetValue();
+		OutResult.ProjectionMode = ECameraProjectionMode::Perspective;
+		OutResult.AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
+		return;
+	}
+	PlacementCameraCourseRevision = Session.CourseRevision;
+	const FVector End = Session.OpenEnds.IsEmpty()
+		? Session.BuildOrigin : Session.OpenEnds[0].WorldFrame.GetLocation();
+	FBox Bounds(End, End);
+	const TOptional<FVector> OwnPointer = Placement && PC && MWCursorProjection::HasActiveViewportPointer(*PC)
+		? Placement->GetCameraPointer() : TOptional<FVector>{};
+	const APlayerState* OwnState = PC ? PC->PlayerState : nullptr;
+	FVector PointerSum = OwnPointer.Get(FVector::ZeroVector);
+	int32 PointerCount = OwnPointer.IsSet() ? 1 : 0;
+	for (const APlayerState* Player : GS->PlayerArray)
+	{
+		const auto* State = Cast<AMWPlayerState>(Player);
+		if (!State || State == OwnState || State->IsInactive()) continue;
+		const auto& RemotePlacement = State->GetPlayerConstructionComponent()->GetPlacement();
+		const auto Cursor = State->GetCursorComponent()->GetCursorState();
+		if (RemotePlacement.SessionId != Session.SessionId || RemotePlacement.bPlaced || !Cursor.bVisible
+			|| Cursor.Context != MWCursorContexts::TrackPlacement || Cursor.Space != EMWCursorSpace::World)
+		{
+			continue;
+		}
+		FMWTrackPlacementIntent Position;
+		Position.CursorLocation = Cursor.Position;
+		if (MWTrackSnap::IsInBuildArea(Position, Session))
+		{
+			PointerSum += Cursor.Position;
+			++PointerCount;
+		}
+	}
+	if (PointerCount > 0)
+	{
+		const double Lead = Settings.PlacementCameraMaxLead * Session.LayoutScale;
+		const FVector Pointer = PointerSum / PointerCount;
+		const FVector PathPoint = ClosestPlacementPathPoint(Session, Pointer, End);
+		// 한 원격 커서가 화면 끝에 있어도 열린 포트 주변에서만 따라간다.
+		const FVector NearbyPath = End + (PathPoint - End).GetClampedToMaxSize(Lead);
+		FVector2D Screen;
+		double Scroll = 0.0;
+		if (PC && Width > 0 && Height > 0 && PC->ProjectWorldLocationToScreen(Pointer, Screen))
+		{
+			const FVector2D Edge = (Screen / FVector2D(Width, Height) * 2.0 - FVector2D::UnitVector).GetAbs();
+			Scroll = FMath::GetMappedRangeValueClamped(Settings.PlacementCameraScrollRange,
+				FVector2D(0.0, 1.0), FMath::Max(Edge.X, Edge.Y));
+		}
+		const FVector Focus = NearbyPath + (Pointer - NearbyPath).GetClampedToMaxSize(Lead) * Scroll;
+		Bounds += End + (Focus - End).GetClampedToMaxSize(Lead);
+	}
+	if (OwnPointer.IsSet())
+	{
+		if (const FBox& Preview = Placement->GetCameraPreviewBounds(); Preview.IsValid)
+		{
+			// 큰 루프는 포인터만 프레이밍하면 위아래가 잘리므로 실제 표시 바운드를 포함한다.
+			const FVector Offset = (OwnPointer.GetValue() - End).GetClampedToMaxSize(Settings.PlacementCameraMaxLead * Session.LayoutScale);
+			Bounds += Preview.ShiftBy(End + Offset - OwnPointer.GetValue());
+		}
+	}
+	const double Padding = Settings.PlacementCameraPadding * Session.LayoutScale;
+	FrameBounds(OutResult, Bounds.ExpandBy(FVector(Padding, Padding, Padding * Settings.PlacementCameraVerticalPaddingRatio)),
+		Aspect, Settings.PlacementCameraFrameFill);
+	if (PlacementCameraLocation.IsSet())
+	{
+		OutResult.Location = FMath::VInterpTo(PlacementCameraLocation.GetValue(), OutResult.Location,
+			DeltaTime, Settings.PlacementCameraFollowRate);
+	}
+	PlacementCameraLocation = OutResult.Location;
+}
+
+FVector AMWTrackSelectionBoard::ClosestPlacementPathPoint(const FMWTrackPlacementSession& Session,
+	const FVector& Position, const FVector& Fallback)
+{
+	if (PlacementPathRevision != Session.CourseRevision)
+	{
+		PlacementPath.Reset();
+		PlacementPathRevision = Session.CourseRevision;
+		for (const auto& Piece : Session.PlacedTracks)
+		{
+			if (!IsValid(Piece.Actor))
+			{
+				// 조각이 아직 복제되지 않았으면 다음 프레임에 유효 포트들과 함께 다시 구성한다.
+				PlacementPathRevision = INDEX_NONE;
+				continue;
+			}
+			FMWTrackPortFrames Ports;
+			const int32 EntryIndex = Piece.ConnectedPortIndex;
+			if ((EntryIndex != 0 && EntryIndex != 1) || !MWTrackSnap::ReadPorts(*Piece.Actor, Ports))
+			{
+				continue;
+			}
+			const FTransform Entry = Ports[EntryIndex] * Piece.WorldTransform;
+			const FTransform Exit = Ports[1 - EntryIndex] * Piece.WorldTransform;
+			const FVector Start = Entry.GetLocation();
+			const FVector End = Exit.GetLocation();
+			const double Length = FVector::Distance(Start, End);
+			const FVector EntryTangent = -Entry.GetUnitAxis(EAxis::X) * Length;
+			const FVector ExitTangent = Exit.GetUnitAxis(EAxis::X) * Length;
+			// 차선 아이템과 같은 포트 접선으로 코스 중심선을 근사한다.
+			constexpr int32 Intervals = 8;
+			FVector Previous = Start;
+			for (int32 Step = 1; Step <= Intervals; ++Step)
+			{
+				const FVector Point = FMath::CubicInterp(Start, EntryTangent, End, ExitTangent,
+					static_cast<double>(Step) / Intervals);
+				PlacementPath.Emplace(Previous, Point);
+				Previous = Point;
+			}
+		}
+	}
+	FVector Nearest = Fallback;
+	double DistanceSquared = FVector::DistSquared(Position, Nearest);
+	for (const auto& Segment : PlacementPath)
+	{
+		const FVector Point = FMath::ClosestPointOnSegment(Position, Segment.Key, Segment.Value);
+		const double CandidateDistance = FVector::DistSquared(Position, Point);
+		if (CandidateDistance < DistanceSquared)
+		{
+			DistanceSquared = CandidateDistance;
+			Nearest = Point;
+		}
+	}
+	return Nearest;
 }
 
 TOptional<double> AMWTrackSelectionBoard::GetBackdropTop() const
@@ -434,7 +629,7 @@ void AMWTrackSelectionBoard::Tick(float DeltaSeconds)
 	if (!Local || Local->GetConstructionPresentationPhase() != EMWRoomPhase::PreparingConstruction)
 	{
 		// 배치 카메라로 옮겨도 선택 전시 배경은 경기 코스에 남지 않는다.
-		SelectionBackdrop->SetHiddenInGame(true);
+		SelectionBackdrop->SetHiddenInGame(true, true);
 		if (Viewer.IsValid())
 		{
 			if (auto* Preload = ULocalPlayer::GetSubsystem<UMWTrackPreviewPreload>(Viewer->GetLocalPlayer()))
@@ -466,7 +661,8 @@ void AMWTrackSelectionBoard::Tick(float DeltaSeconds)
 	const FMWTrackSelectionSession Session = GS->GetConstructionComponent()->GetSelectionSession();
 	if (Session.SelectionSessionId <= 0) return;
 	if ((SessionId != Session.SelectionSessionId || Revision != Session.OffersRevision) && !BuildOffers(Session)) return;
-	SelectionBackdrop->SetHiddenInGame(false);
+	SelectionBackdrop->SetHiddenInGame(false, true);
+	UpdateSelectionFabric();
 	if (Session.bIsOpen)
 	{
 		const auto* PS = Viewer->GetPlayerState<AMWPlayerState>();

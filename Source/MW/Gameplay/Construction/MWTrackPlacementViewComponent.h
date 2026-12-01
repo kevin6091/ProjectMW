@@ -23,6 +23,9 @@ public:
     // 첫 화면 준비 검사에는 현재 배치 세션에서 그리는 해당 참가자의 고스트만 제공한다.
     AActor* GetArrivalGhost(int32 ExpectedSession, int32 MemberId) const;
 	TOptional<FTransform> GetPendingInstallPose(int32 ExpectedSession) const;
+	const TOptional<FVector>& GetCameraPointer() const { return CameraPointer; }
+	const FBox& GetCameraPreviewBounds() const { return CameraPreviewBounds; }
+	bool HasTrackedCameraEndpoint() const { return CameraPointer.IsSet() && Intent.Target.IsValid(); }
 	void HandlePlacementReply(int32 ReplySessionId, EMWTrackPlacementResult Result);
 
 private:
@@ -30,8 +33,6 @@ private:
 	static const FLinearColor LocalColor;
 	static const FLinearColor SnapColor;
 	static const FLinearColor RemoteColors[];
-
-	static double GetProjectedHorizontalDelta(const APlayerController& PC, const FVector& From, const FVector& To);
 
 	struct FGhostSnapBlend
 	{
@@ -42,20 +43,12 @@ private:
 		TOptional<double> ContactElapsedSeconds;
 	};
 
-	struct FPointerSample
-	{
-		float X = 0.0f;
-		int32 ViewportWidth = 0;
-	};
-
 	struct FHeldSway
 	{
 		TWeakObjectPtr<USceneComponent> Wireframes;
 		FTransform RestPose;
 		FVector Center;
-		FVector Axis;
-		TOptional<FPointerSample> PreviousPointer;
-		float AngleDegrees = 0.0f;
+		FQuat Tilt = FQuat::Identity;
 		double DisplayScale = 1.0;
 	};
 
@@ -64,10 +57,12 @@ private:
 		TOptional<FGhostSnapBlend> SnapBlend;
 		TOptional<FHeldSway> HeldSway;
 		TOptional<FTransform> PreviousSnapTarget;
+		TOptional<double> SnapPulseAge;
 		TWeakObjectPtr<AActor> Actor;
 		FMWTrackPortFrames Ports;
 		TArray<FVector> GroundPoints;
 		FMWTrackPlacementFitCache PreviewFit;
+		FBox LocalBounds = FBox(ForceInit);
 		bool bSnapped = false;
 		bool bLastRemoteReversed = false;
 		bool bLastLocalReversed = false;
@@ -79,13 +74,13 @@ private:
 	void HandleTurn();
 	void HandleAccept();
 	bool UpdateLocalPreview(AMWGameplayPlayerController& PC, const FMWTrackPlacementSession& Session, FGhost& Ghost,
-		float DeltaSeconds, TOptional<FPointerSample>& OutPointer);
+		float DeltaSeconds);
 	bool ResolveGhostFromPointer(const AMWGameplayPlayerController& PC, const FMWTrackPlacementSession& Session,
-		const FGhost& Ghost, FTransform& OutTarget, bool& bOutSnapped, FPointerSample* OutPointer = nullptr);
+		const FGhost& Ghost, FTransform& OutTarget, bool& bOutSnapped);
 	FTransform BlendGhostPose(FGhost& Ghost, const FTransform& Target, bool bSnapped, float DeltaSeconds,
 		double FreeMoveAlpha, bool bTurned = false) const;
 	void PulseSnapContact(const FGhost& Ghost, const FTransform& Target) const;
-	void UpdateVisualPose(FGhost& Ghost, double ScreenDelta, float DeltaSeconds) const;
+	void UpdateVisualPose(FGhost& Ghost, const FVector& WorldDelta, double LayoutScale, float DeltaSeconds) const;
 	void SetGhostSnapColor(FGhost& Ghost, bool bSnapped) const;
 
 	TMap<int32, FGhost> Ghosts;
@@ -93,6 +88,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMWInputData> InputData;
 	TArray<uint32> InputBindings;
 	FMWTrackPlacementIntent Intent;
+	int32 IntentCourseRevision = INDEX_NONE;
+	TOptional<FVector> CameraPointer;
+	FBox CameraPreviewBounds = FBox(ForceInit);
 	TOptional<FTransform> PendingInstallPose;
 	int32 SessionId = 0;
 	int32 PreviewSequence = 0;

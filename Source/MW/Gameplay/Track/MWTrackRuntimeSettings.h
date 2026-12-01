@@ -68,6 +68,13 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "cm", ClampMin = "0.0"))
     double TrackOverlapSeamHalfWidth = 1600.0;
 
+    // 두 끝점에 각각 붙는 상자의 반크기다. X는 진행 방향, Y는 도로 폭, Z는 높이다.
+    UPROPERTY(Config, EditAnywhere, Category = "Placement|Port")
+    FVector PortCaptureHalfSize = FVector(75.0, 68.0, 25.0);
+
+    UPROPERTY(Config, EditAnywhere, Category = "Placement|Port")
+    FVector PortHoldHalfSize = FVector(110.0, 97.0, 39.0);
+
     // 전원에게 공개한 후보 준비 실패 뒤 동시에 들어온 재시도 요청을 한 번만 처리한다.
     UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "s", ClampMin = "0.1"))
     float ReselectionRetryCooldown = 1.0f;
