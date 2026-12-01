@@ -31,6 +31,7 @@ void UMWVehicleSpringArmComponent::ResetCameraLag()
 void UMWVehicleSpringArmComponent::FollowTrackImpact()
 {
 	bFollowTrackImpact = true;
+	TrackImpactBlendElapsed = 0.f;
 }
 
 void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag,
@@ -42,14 +43,7 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 	}
 	// 커지기에서 보간한 차체 배율만큼 카메라 거리와 오프셋을 함께 늘려 차체의 화면 비율을 유지한다.
 	const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
-	if (bFollowTrackImpact)
-	{
-		// 피격 프레임부터 착지까지 위치는 차체를 즉시 따라간다. 회전 감쇠는 계속 적용한다.
-		bDoLocationLag = false;
-		const UMWVehicleMovementComponent* Movement = Vehicle
-			? Cast<UMWVehicleMovementComponent>(Vehicle->GetMovementComponent()) : nullptr;
-		bFollowTrackImpact = Movement && !Movement->IsGrounded();
-	}
+	bDoLocationLag = bDoLocationLag && !bFollowTrackImpact;
 	const float BodyScale = Vehicle ? Vehicle->GetBodySizeMultiplier() : 1.f;
 	const float ArmLength = TargetArmLength * BodyScale;
 	const FVector ArmOrigin = GetComponentLocation() + TargetOffset * BodyScale;
@@ -89,7 +83,21 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 		}
 	}
 
-	if (bDoLocationLag && CameraLagMaxDistance > 0.f)
+	if (bFollowTrackImpact)
+	{
+		// 피격 전 카메라와 보정된 차체의 간격만 줄인다. 블렌드 중에도 목표는 현재 차체를 따라 움직인다.
+		if (TrackImpactBlendElapsed == 0.f)
+		{
+			TrackImpactBlendOffset = bHasCameraHistory ? PreviousDesiredLoc - ArmOrigin : FVector::ZeroVector;
+		}
+		const float Duration = FMath::Max(TrackImpactBlendSeconds, UE_KINDA_SMALL_NUMBER);
+		TrackImpactBlendElapsed = FMath::Min(TrackImpactBlendElapsed + FMath::Max(0.f, DeltaTime), Duration);
+		DesiredLocation += TrackImpactBlendOffset * (1.f - FMath::SmoothStep(0.f, Duration, TrackImpactBlendElapsed));
+		const UMWVehicleMovementComponent* Movement = Vehicle
+			? Cast<UMWVehicleMovementComponent>(Vehicle->GetMovementComponent()) : nullptr;
+		bFollowTrackImpact = TrackImpactBlendElapsed < Duration || (Movement && !Movement->IsGrounded());
+	}
+	else if (bDoLocationLag && CameraLagMaxDistance > 0.f)
 	{
 		DesiredLocation = ArmOrigin + (DesiredLocation - ArmOrigin).GetClampedToMaxSize(CameraLagMaxDistance);
 	}
