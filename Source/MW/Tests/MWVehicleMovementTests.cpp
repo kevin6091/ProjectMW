@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "Gameplay/Track/MWTrackRuntimeComponent.h"
@@ -28,6 +29,7 @@
 #include "Gameplay/Construction/MWTrackPlacementClearance.h"
 #include "Data/MWTrackDefinitionData.h"
 #include "System/MWAssetManager.h"
+#include "MWGameplayTags.h"
 #include "Components/ArrowComponent.h"
 #include "Algo/Count.h"
 #include "Algo/AllOf.h"
@@ -1205,12 +1207,49 @@ bool FMWPersonalFinishTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWTrackSelectionEligibilityTest, "MW.Gameplay.TrackSelection.ExcludedDefinitionRemainsAvailable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FMWTrackSelectionEligibilityTest::RunTest(const FString& Parameters)
+{
+	MWVehicleTests::FScene Scene;
+	auto* Runtime = Scene.World->GetSubsystem<UMWTrackRuntimeSubsystem>();
+	auto* Catalog = UMWAssetManager::Get().LoadAssetSynchronous<UMWTrackDefinitionData>(MWGameplayTags::Asset_Track_RuntimeCatalog);
+	if (!TestNotNull(TEXT("Track runtime is initialized"), Runtime) || !TestNotNull(TEXT("Track catalog loads"), Catalog))
+	{
+		return false;
+	}
+
+	const auto InitialPool = Runtime->GetSelectionPool();
+	if (!TestTrue(TEXT("The catalog offers a track to exclude"), !InitialPool.IsEmpty()))
+	{
+		return false;
+	}
+
+	const auto& TrackClass = InitialPool[0];
+	FMWTrackDefinition* Piece = Catalog->Pieces.FindByPredicate([&TrackClass](const FMWTrackDefinition& Candidate)
+	{
+		return Candidate.TrackClass == TrackClass;
+	});
+	if (!TestNotNull(TEXT("An offered track has a definition"), Piece))
+	{
+		return false;
+	}
+
+	const TGuardValue<bool> RestoreSelection(Piece->bIncludeInConstructionSelection, false);
+	const auto FilteredPool = Runtime->GetSelectionPool();
+	TestFalse(TEXT("The disabled track is absent from the construction selection pool"), FilteredPool.Contains(TrackClass));
+	TestEqual(TEXT("The other candidates stay available"), FilteredPool.Num(), InitialPool.Num() - 1);
+	TestTrue(TEXT("The excluded BP still resolves its original runtime definition"), Runtime->FindTrackDefinition(TrackClass) == Piece);
+	return true;
+}
+
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMWGameplayRoundFlowTest, "MW.Gameplay.RoundLoop",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 void FMWGameplayRoundFlowTest::GetTests(TArray<FString>& OutNames, TArray<FString>& OutCommands) const
 {
-	OutNames.Append({TEXT("ScoringExpansionAndSuddenDeath"), TEXT("ReselectionWithoutInitialFit"), TEXT("ReselectionWithTwoPreparedOffers"), TEXT("FinishDeadline")});
-	OutCommands.Append({TEXT("Normal"), TEXT("NoInitialFit"), TEXT("TwoPreparedOffers"), TEXT("FinishDeadline")});
+	OutNames.Append({TEXT("ScoringExpansionAndSuddenDeath"), TEXT("ReselectionWithoutInitialFit"), TEXT("ReselectionWithTwoPreparedOffers"),
+		TEXT("FinishDeadline"), TEXT("SelectsFromLiveCatalog")});
+	OutCommands.Append({TEXT("Normal"), TEXT("NoInitialFit"), TEXT("TwoPreparedOffers"), TEXT("FinishDeadline"), TEXT("LiveCatalog")});
 }
 
 bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
@@ -1267,6 +1306,23 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 	FindFProperty<FDoubleProperty>(Mode->SelectionBoard->GetClass(), TEXT("LayoutScale"))->SetPropertyValue_InContainer(Mode->SelectionBoard.Get(), 10.0);
 	auto* Runtime = Scene.World->GetSubsystem<UMWTrackRuntimeSubsystem>();
 	Runtime->OnWorldBeginPlay(*Scene.World); // 트랙 서비스만 시작한다. 다른 서비스의 테스트용 수명은 만들지 않는다.
+	if (Parameters == TEXT("LiveCatalog"))
+	{
+		Scene.World->SetBegunPlay(true);
+		const auto Pool = Runtime->GetSelectionPool();
+		Mode->EnterPhase(EMWRoomPhase::PreparingConstruction);
+		const auto Selection = State->GetConstructionComponent()->GetSelectionSession();
+		TestEqual(TEXT("The production catalog offers six slots"), Selection.Offers.Num(), MWTrackSelection::OfferCount);
+		TSet<FSoftObjectPath> OfferedClasses;
+		for (const auto& Offer : Selection.Offers)
+		{
+			TestTrue(TEXT("Every offered track is in the eligible pool"), Pool.Contains(Offer.TrackClass));
+			OfferedClasses.Add(Offer.TrackClass.ToSoftObjectPath());
+		}
+		TestEqual(TEXT("Production offers are distinct"), OfferedClasses.Num(), MWTrackSelection::OfferCount);
+		return true;
+	}
+
 	auto& ExcludedTracks = GetMutableDefault<UMWTrackRuntimeSettings>()->CourseOnlyTracks;
 	const TGuardValue<TArray<TSoftClassPtr<AActor>>> RestoreTrackPool(ExcludedTracks, ExcludedTracks);
 	// 라운드 진행은 직선 코스로 검증한다. 재선택 시나리오는 해당 단계에서만 배치 불가 조건을 만든다.
@@ -1276,6 +1332,24 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 		TEXT("BP_Track_WoodStraight_Hole_C"), TEXT("BP_Track_WoodStraight_PowerUps_C"),
 		TEXT("BP_Track_WoodStraight_Short_C"), TEXT("BP_Track_WoodStraight_Stretch_C"),
 	};
+	auto* Catalog = UMWAssetManager::Get().LoadAssetSynchronous<UMWTrackDefinitionData>(MWGameplayTags::Asset_Track_RuntimeCatalog);
+	if (!TestNotNull(TEXT("Round flow fixtures have a track catalog"), Catalog)) return false;
+	TArray<FMWTrackDefinition*> TemporarilyEnabledFixtures;
+	ON_SCOPE_EXIT
+	{
+		for (FMWTrackDefinition* Piece : TemporarilyEnabledFixtures)
+		{
+			Piece->bIncludeInConstructionSelection = false;
+		}
+	};
+	for (FMWTrackDefinition& Piece : Catalog->Pieces)
+	{
+		if (!Piece.bIncludeInConstructionSelection && Algo::Find(StraightFixtures, FName(Piece.TrackClass.ToSoftObjectPath().GetAssetName())))
+		{
+			TemporarilyEnabledFixtures.Add(&Piece);
+			Piece.bIncludeInConstructionSelection = true;
+		}
+	}
 	for (const auto& Track : Runtime->GetSelectionPool())
 	{
 		if (!Algo::Find(StraightFixtures, FName(Track.ToSoftObjectPath().GetAssetName())))

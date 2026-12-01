@@ -17,6 +17,10 @@ struct FMWTrackDefinition
 	UPROPERTY(EditAnywhere, Category = "Track")
 	TSoftClassPtr<AActor> TrackClass;
 
+	// 배치된 트랙의 런타임 정의는 유지한 채 건설 후보 추첨만 제어한다.
+	UPROPERTY(EditAnywhere, Category = "Selection")
+	bool bIncludeInConstructionSelection = true;
+
 	UPROPERTY(EditAnywhere, Category = "Track")
 	TArray<FMWTrackShapeData> Shapes;
 
