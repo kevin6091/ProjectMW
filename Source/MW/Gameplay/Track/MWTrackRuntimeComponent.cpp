@@ -579,8 +579,8 @@ void UMWTrackRuntimeComponent::UpdateLift(double Time)
     {
         if (AMWVehiclePawn* Vehicle = Rider.Get())
         {
-            // 원격 차량도 보간 시작 위치를 기록하기 전에 이번 프레임의 발판 이동량을 반영해야 한다.
-            Vehicle->AddActorWorldOffset(Delta, false, nullptr, ETeleportType::None);
+            // 발판과 함께 옮긴 뒤 차량의 표시 이력에도 같은 좌표 변화를 반영한다.
+            Vehicle->ApplyTrackLiftDelta(Delta);
         }
     }
 }

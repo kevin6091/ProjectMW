@@ -413,6 +413,9 @@ void UMWVehicleMovementComponent::CaptureDriveSnapshot(FMWVehicleDriveSnapshot& 
 
 	OutSnapshot.Velocity = Velocity;
 	OutSnapshot.bGrounded = bGrounded;
+	const UMWTrackRuntimeComponent* Lift = TrackLiftBase.Get();
+	OutSnapshot.TrackLiftBase = Lift ? Lift->GetOwner() : nullptr;
+	OutSnapshot.TrackLiftOffset = OutSnapshot.TrackLiftBase.IsValid() ? Lift->GetLiftWorldOffset() : FVector::ZeroVector;
 	OutSnapshot.bRolloverRecovering = RolloverRecovery.IsSet();
 	OutSnapshot.ImpactYawRate = ImpactYawRate;
 	OutSnapshot.ItemControlLockRemaining = ItemControlLockRemaining;

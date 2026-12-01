@@ -1,4 +1,5 @@
 #include "Gameplay/Vehicle/MWVehicleNetworkTypes.h"
+#include "GameFramework/Actor.h"
 
 bool FMWVehicleDriveSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess)
 {
@@ -21,6 +22,25 @@ bool FMWVehicleDriveSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bool&
 	bool bLocationSuccess = false;
 	bool bVelocitySuccess = false;
 	Location.NetSerialize(Ar, Map, bLocationSuccess);
+	UObject* LiftActor = TrackLiftBase.Get();
+	uint8 RidingLift = LiftActor != nullptr ? 1 : 0;
+	Ar.SerializeBits(&RidingLift, 1);
+	bool bLiftMapped = true;
+	bool bLiftOffsetSuccess = true;
+	if (RidingLift)
+	{
+		bLiftMapped = Map->SerializeObject(Ar, AActor::StaticClass(), LiftActor);
+		TrackLiftOffset.NetSerialize(Ar, Map, bLiftOffsetSuccess);
+	}
+	else if (Ar.IsLoading())
+	{
+		LiftActor = nullptr;
+		TrackLiftOffset = FVector::ZeroVector;
+	}
+	if (Ar.IsLoading())
+	{
+		TrackLiftBase = Cast<AActor>(LiftActor);
+	}
 	Rotation.SerializeCompressedShort(Ar);
 	Velocity.NetSerialize(Ar, Map, bVelocitySuccess);
 	uint8 Grounded = bGrounded ? 1 : 0;
@@ -66,6 +86,6 @@ bool FMWVehicleDriveSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bool&
 		MassMultiplier = 1.f;
 	}
 	Ar << ServerTimeSeconds;
-	bOutSuccess = bLocationSuccess && bVelocitySuccess && bGroundNormalSuccess && !Ar.IsError();
-	return true;
+	bOutSuccess = bLocationSuccess && bVelocitySuccess && bGroundNormalSuccess && bLiftOffsetSuccess && !Ar.IsError();
+	return bLiftMapped;
 }
