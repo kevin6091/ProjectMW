@@ -593,6 +593,7 @@ void AMWVehiclePawn::ReconcilePredictedDrive()
 	{
 		return;
 	}
+	const bool bNewTrackImpact = ServerDriveSnapshot.TrackHazardImpactId != LastAuthoritativeSnapshot.TrackHazardImpactId;
 
 	int32 AckedCount = 0;
 	while (AckedCount < PredictedMoves.Num() && !IsNewerSequence(PredictedMoves[AckedCount].Command.MoveId, Ack))
@@ -612,7 +613,7 @@ void AMWVehiclePawn::ReconcilePredictedDrive()
 			AckedContactMotions = LastAcked.ContactMotions;
 		}
 	}
-	const bool bNeedsCorrection = !Comparison || NeedsDriveCorrection(*Comparison, ServerDriveSnapshot);
+	const bool bNeedsCorrection = bNewTrackImpact || !Comparison || NeedsDriveCorrection(*Comparison, ServerDriveSnapshot);
 	for (FPredictedContactMotion& Motion : AckedContactMotions)
 	{
 		if (bNeedsCorrection && Comparison && Motion.RemainingTime > 0.f)
@@ -653,7 +654,8 @@ void AMWVehiclePawn::ReconcilePredictedDrive()
 	const FTransform CorrectedPresentation = GetLocalDrivePresentation();
 	const double VisibleDistance = FVector::Dist(PreviousPresentation.GetLocation(), CorrectedPresentation.GetLocation());
 	const double VisibleAngle = FMath::RadiansToDegrees(PreviousPresentation.GetRotation().AngularDistance(CorrectedPresentation.GetRotation()));
-	if (VisibleDistance <= MaxVisualCorrectionDistance && VisibleAngle <= MaxVisualCorrectionAngle)
+	// 피격 회피 경로를 즉시 보여 줘야 뒤늦게 감쇠하는 위치 때문에 NPC를 통과하는 것처럼 보이지 않는다.
+	if (!bNewTrackImpact && VisibleDistance <= MaxVisualCorrectionDistance && VisibleAngle <= MaxVisualCorrectionAngle)
 	{
 		PresentationCorrectionOffset = PreviousPresentation.GetLocation() - CorrectedPresentation.GetLocation();
 		PresentationCorrectionRotation = (PreviousPresentation.GetRotation() * CorrectedPresentation.GetRotation().Inverse()).GetNormalized();
@@ -662,6 +664,10 @@ void AMWVehiclePawn::ReconcilePredictedDrive()
 	{
 		PresentationCorrectionOffset = FVector::ZeroVector;
 		PresentationCorrectionRotation = FQuat::Identity;
+	}
+	if (bNewTrackImpact)
+	{
+		FollowTrackImpactWithCamera();
 	}
 	UE_LOG(LogMWVehicleNet, Verbose, TEXT("%s corrected stream %u ack %u (same=%d); replaying %d moves; root delta %.1f cm / %.1f deg"),
 		*GetName(), ServerDriveSnapshot.StreamId, Ack, bSameAck, PredictedMoves.Num(),
@@ -728,6 +734,14 @@ void AMWVehiclePawn::ResetDrivePresentation()
 	if (UMWVehicleSpringArmComponent* SpringArm = Cast<UMWVehicleSpringArmComponent>(CameraBoom))
 	{
 		SpringArm->ResetCameraLag();
+	}
+}
+
+void AMWVehiclePawn::FollowTrackImpactWithCamera()
+{
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		CastChecked<UMWVehicleSpringArmComponent>(CameraBoom)->FollowTrackImpact();
 	}
 }
 
@@ -1006,6 +1020,7 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 			const double ImpactPlaybackTime = FMath::Clamp(ServerNow, SampleTime, SampleTime + MaxProxyExtrapolation);
 			ProxyPlaybackTime = FMath::Max(ProxyPlaybackTime, ImpactPlaybackTime);
 			bHasProxyPresentation = false;
+			FollowTrackImpactWithCamera();
 		}
 		else if (SampleTime > Last.ServerTimeSeconds)
 		{

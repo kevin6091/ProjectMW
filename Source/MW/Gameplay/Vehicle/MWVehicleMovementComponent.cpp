@@ -1323,6 +1323,7 @@ void UMWVehicleMovementComponent::ApplyTrackHazardImpact(const FVector& DeltaVel
 	ApplyExternalVelocityChange(DeltaVelocity);
 	++Vehicle->TrackHazardImpactId;
 	Vehicle->bContactSnapshotPending = true;
+	Vehicle->FollowTrackImpactWithCamera();
 }
 
 void UMWVehicleMovementComponent::ApplyExternalVelocityChange(const FVector& DeltaVelocity)

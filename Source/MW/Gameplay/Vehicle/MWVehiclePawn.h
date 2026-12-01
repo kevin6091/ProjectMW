@@ -256,6 +256,7 @@ private:
 	bool IsNewerSequence(uint32 Candidate, uint32 Previous);
 	bool NeedsDriveCorrection(const FMWVehicleDriveSnapshot& Prediction, const FMWVehicleDriveSnapshot& Server);
 	bool IsValidDriveInput(const FMWVehicleDriveInput& Input);
+	void FollowTrackImpactWithCamera();
 
     bool bRespawningAtCheckpoint = false;
 	double NextRaceFailureCheck = 0.0;

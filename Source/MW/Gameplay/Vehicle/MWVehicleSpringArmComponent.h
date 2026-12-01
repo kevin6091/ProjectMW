@@ -12,6 +12,7 @@ class MW_API UMWVehicleSpringArmComponent : public USpringArmComponent
 
 public:
 	void ResetCameraLag();
+	void FollowTrackImpact();
 
 protected:
 	virtual void UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag, bool bDoRotationLag, float DeltaTime) override;
@@ -22,4 +23,5 @@ private:
 
 	FQuat PreviousTargetRotation = FQuat::Identity;
 	bool bHasCameraHistory = false;
+	bool bFollowTrackImpact = false;
 };

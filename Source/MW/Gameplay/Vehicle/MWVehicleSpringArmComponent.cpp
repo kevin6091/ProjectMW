@@ -2,6 +2,7 @@
 
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
+#include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "PhysicsEngine/PhysicsSettings.h"
 
@@ -24,6 +25,12 @@ FQuat UMWVehicleSpringArmComponent::ShortestRotation(const FQuat& Rotation)
 void UMWVehicleSpringArmComponent::ResetCameraLag()
 {
 	bHasCameraHistory = false;
+	bFollowTrackImpact = false;
+}
+
+void UMWVehicleSpringArmComponent::FollowTrackImpact()
+{
+	bFollowTrackImpact = true;
 }
 
 void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag,
@@ -35,6 +42,14 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 	}
 	// 커지기에서 보간한 차체 배율만큼 카메라 거리와 오프셋을 함께 늘려 차체의 화면 비율을 유지한다.
 	const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
+	if (bFollowTrackImpact)
+	{
+		// 피격 프레임부터 착지까지 위치는 차체를 즉시 따라간다. 회전 감쇠는 계속 적용한다.
+		bDoLocationLag = false;
+		const UMWVehicleMovementComponent* Movement = Vehicle
+			? Cast<UMWVehicleMovementComponent>(Vehicle->GetMovementComponent()) : nullptr;
+		bFollowTrackImpact = Movement && !Movement->IsGrounded();
+	}
 	const float BodyScale = Vehicle ? Vehicle->GetBodySizeMultiplier() : 1.f;
 	const float ArmLength = TargetArmLength * BodyScale;
 	const FVector ArmOrigin = GetComponentLocation() + TargetOffset * BodyScale;
