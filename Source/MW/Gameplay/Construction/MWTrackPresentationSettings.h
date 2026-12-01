@@ -67,6 +67,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category="Selection|Fabric", meta=(ClampMin="0", Units="s"))
 	double SelectionFabricPeriod = 11.37;
 
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Fabric", meta=(ClampMin="0", ClampMax="1"))
+	double SelectionFabricSecondHarmonic = 0.0;
+
 	UPROPERTY(Config, EditAnywhere, Category="Selection|Fabric")
 	TArray<FMWSelectionFabricMotion> SelectionFabricMotion;
 
@@ -91,8 +94,18 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category="Placement", meta=(ClampMin="0", Units="s"))
 	double SnapPulseSeconds = 0.17;
 
+	// 같은 반동 곡선을 미리보기와 확정 직후 연출에서 사용한다.
+	UPROPERTY(Config, EditAnywhere, Category="Placement")
+	TArray<double> ConnectionPulseKeys;
+
 	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="1", Units="cm"))
 	double PlacementCameraPadding = 550.0;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="0"))
+	double PlacementCameraVerticalPaddingRatio = 0.3;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="0.1", ClampMax="1"))
+	double PlacementCameraFrameFill = 0.9;
 
 	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="0", Units="cm"))
 	double PlacementCameraMaxLead = 700.0;

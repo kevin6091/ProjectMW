@@ -23,13 +23,6 @@ bool UMWTrackConstructionComponent::FPreparedTrack::SetTransform(const FTransfor
 	return Track && Track->SetActorTransform(Transform, false, nullptr, ETeleportType::TeleportPhysics);
 }
 
-FMWTrackEndId UMWTrackConstructionComponent::FPreparedTrack::GetHeldPort(int32 CourseRevision, double Now) const
-{
-	// 이전 리비전과 만료된 프리뷰는 새 확정의 해제 여유를 열어 주지 않는다.
-	return HeldPortRevision == CourseRevision && Now - HeldPortSampleTime <= UMWPlayerCursorComponent::ExpirySeconds
-		? HeldPortTarget : FMWTrackEndId{};
-}
-
 void UMWTrackConstructionComponent::FPreparedTrack::Destroy() const
 {
 	if (AActor* Track = Actor.Get())
@@ -417,11 +410,7 @@ void UMWTrackConstructionComponent::UpdatePlacementPreview(APlayerController* Re
 	auto* Component = Requester->GetPlayerState<AMWPlayerState>()->GetPlayerConstructionComponent();
 	auto Player = Component->GetPlacement();
 	FTransform Display;
-	const bool bTouchesPort = MWTrackSnap::Resolve(Prepared->Ports, PlacementSession, Intent, Display,
-		Prepared->GetHeldPort(PlacementSession.CourseRevision, Now));
-	Prepared->HeldPortTarget = bTouchesPort ? Intent.Target : FMWTrackEndId{};
-	Prepared->HeldPortRevision = PlacementSession.CourseRevision;
-	Prepared->HeldPortSampleTime = Now;
+	const bool bTouchesPort = MWTrackSnap::Resolve(Prepared->Ports, PlacementSession, Intent, Display);
 	const bool bSnapped = bTouchesPort && MWTrackPlacementClearance::CheckPort(*Prepared->Actor.Get(), Prepared->GroundPoints,
 			Prepared->Ports, PlacementSession, Intent.SourcePort, &Prepared->PreviewFit) == EMWTrackPlacementResult::Accepted;
 
@@ -449,8 +438,7 @@ EMWTrackPlacementResult UMWTrackConstructionComponent::PlaceTrack(APlayerControl
 	}
 
 	FTransform Transform;
-	if (!MWTrackSnap::Resolve(Prepared->Ports, PlacementSession, Intent, Transform,
-		Prepared->GetHeldPort(CourseRevision, FPlatformTime::Seconds())))
+	if (!MWTrackSnap::Resolve(Prepared->Ports, PlacementSession, Intent, Transform))
 	{
 #if WITH_EDITOR
 		if (FParse::Param(FCommandLine::Get(), TEXT("MWVerifyTrackPlacement")))

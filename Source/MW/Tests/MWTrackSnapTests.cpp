@@ -52,7 +52,7 @@ bool FMWTrackPreviewMatchesSnapTest::RunTest(const FString& Parameters)
 	Intent.bReversed = false;
 	TestTrue(TEXT("Turning preserves the snap in the hold radius"), AimAt(OutsideSnap));
 	TestTrue(TEXT("The other end is still snapped to the same target"),
-		MWTrackSnap::Resolve(Ports, Session, Intent, Display, End.Id));
+		MWTrackSnap::Resolve(Ports, Session, Intent, Display));
 	TestTrue(TEXT("The other port sits exactly at the target"),
 		Display.TransformPosition(Ports[0].GetLocation()).Equals(TargetLocation, 0.01));
 	return true;
@@ -79,18 +79,23 @@ bool FMWTrackPortVolumeTest::RunTest(const FString& Parameters)
 	Intent.Target = End.Id;
 	Intent.SourcePort = 0;
 	FTransform Display;
-	const auto ResolveAt = [&](const FVector& LocalOffset, FMWTrackEndId Held = {})
+	const auto ResolveAt = [&](const FVector& LocalOffset)
 	{
 		Intent.CursorLocation = Center + End.WorldFrame.TransformVectorNoScale(LocalOffset);
-		return MWTrackSnap::Resolve(Ports, Session, Intent, Display, Held);
+		return MWTrackSnap::Resolve(Ports, Session, Intent, Display);
 	};
 	TestTrue(TEXT("Both port boxes overlap at their corner"), ResolveAt(FVector(Enter.X * .95, Enter.Y * .95, 0)));
 	const FVector Hysteresis((Enter.X + Leave.X) * .5, 0, 0);
 	TestFalse(TEXT("A fresh click must enter the smaller volume"), ResolveAt(Hysteresis));
-	TestFalse(TEXT("A different endpoint cannot authorize hold space"), ResolveAt(Hysteresis, FMWTrackEndId{2, 0}));
-	TestTrue(TEXT("A checked contact remains within the hold volume"), ResolveAt(Hysteresis, End.Id));
-	TestFalse(TEXT("Outside the hold volume releases snap"), ResolveAt(FVector(Leave.X + 1.0, 0, 0), End.Id));
-	TestFalse(TEXT("A vertical miss cannot snap despite matching XY"), ResolveAt(FVector(0, 0, Leave.Z + 1.0), End.Id));
+	Intent.CaptureTarget = {2, 0};
+	TestFalse(TEXT("A different endpoint cannot authorize hold space"), ResolveAt(Hysteresis));
+	Intent.CaptureTarget = End.Id;
+	Intent.CaptureOffset = End.WorldFrame.TransformVectorNoScale(Hysteresis);
+	TestFalse(TEXT("A capture sample outside the enter volume cannot authorize hold space"), ResolveAt(Hysteresis));
+	Intent.CaptureOffset = FVector::ZeroVector;
+	TestTrue(TEXT("Reliable placement works without a prior preview packet"), ResolveAt(Hysteresis));
+	TestFalse(TEXT("Outside the hold volume releases snap"), ResolveAt(FVector(Leave.X + 1.0, 0, 0)));
+	TestFalse(TEXT("A vertical miss cannot snap despite matching XY"), ResolveAt(FVector(0, 0, Leave.Z + 1.0)));
 	return true;
 }
 

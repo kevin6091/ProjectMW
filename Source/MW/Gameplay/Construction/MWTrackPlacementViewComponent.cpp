@@ -355,15 +355,15 @@ bool UMWTrackPlacementViewComponent::ResolveGhostFromPointer(const AMWGameplayPl
 	{
 		IntentCourseRevision = Session.CourseRevision;
 		Intent.Target = {};
+		Intent.CaptureTarget = {};
 		Intent.bSnapRequested = false;
 	}
-	const FMWTrackEndId HeldTarget = Intent.bSnapRequested ? Intent.Target : FMWTrackEndId{};
 	if (!MWCursorProjection::SampleViewportPointer(PC, Screen) || !PC.DeprojectScreenPositionToWorld(Screen.X, Screen.Y, Origin, Ray)
 		|| !MWTrackSnap::UpdateIntentFromRay(Ghost.Ports, Session, Origin, Ray, Intent))
 	{
 		return false;
 	}
-	bOutSnapped = MWTrackSnap::Resolve(Ghost.Ports, Session, Intent, OutTarget, HeldTarget);
+	bOutSnapped = MWTrackSnap::Resolve(Ghost.Ports, Session, Intent, OutTarget);
 	return true;
 }
 
@@ -524,7 +524,8 @@ void UMWTrackPlacementViewComponent::UpdateVisualPose(FGhost& Ghost, const FVect
 	if (Ghost.SnapPulseAge.IsSet() && Presentation->SnapPulseSeconds > 0.0)
 	{
 		const double Progress = Ghost.SnapPulseAge.GetValue() / Presentation->SnapPulseSeconds;
-		DisplayScale += (Presentation->SnapPeakScale - 1.0) * MWTrackConnectionPulse::Evaluate(Progress);
+		DisplayScale += (Presentation->SnapPeakScale - 1.0)
+			* MWTrackConnectionPulse::Evaluate(Progress, Presentation->ConnectionPulseKeys);
 		Ghost.SnapPulseAge.GetValue() += DeltaSeconds;
 		if (Progress >= 1.0)
 		{

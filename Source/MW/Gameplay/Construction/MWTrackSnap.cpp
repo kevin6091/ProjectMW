@@ -127,7 +127,7 @@ bool MWTrackSnap::OverlapsPort(const FTransform& End, const FVector& SourceOffse
 }
 
 bool MWTrackSnap::Resolve(const FMWTrackPortFrames& Ports, const FMWTrackPlacementSession& Session,
-	const FMWTrackPlacementIntent& Intent, FTransform& OutTransform, FMWTrackEndId HeldTarget)
+	const FMWTrackPlacementIntent& Intent, FTransform& OutTransform)
 {
 	OutTransform = MakeRawTransform(Ports, Session, Intent);
 	if (!Intent.Target.IsValid() || (Intent.SourcePort != 0 && Intent.SourcePort != 1))
@@ -153,9 +153,12 @@ bool MWTrackSnap::Resolve(const FMWTrackPortFrames& Ports, const FMWTrackPlaceme
 	}
 
 	OutTransform = Aligned;
-	// 이전에 검사한 같은 연결에만 해제 상자를 적용한다. 새 요청은 진입 상자를 통과해야 한다.
+	// 같은 끝점에 대한 진입 표본과 현재 포인터를 각각 서버의 범위로 검사한다.
+	const bool bHolding = Intent.CaptureTarget == Intent.Target
+		&& Intent.CaptureOffset.SizeSquared2D() <= FMath::Square(ApproachDistance * Session.LayoutScale)
+		&& OverlapsPort(Target->WorldFrame, Intent.CaptureOffset, Session.LayoutScale, false);
 	const bool bSnapped = Intent.bSnapRequested && OverlapsPort(Target->WorldFrame, Offset,
-		Session.LayoutScale, HeldTarget == Intent.Target);
+		Session.LayoutScale, bHolding);
 	if (!bSnapped)
 	{
 		// 화면에 보이는 포트도 거리 판정에 사용한 오프셋만큼 이동한다.
@@ -207,7 +210,7 @@ bool MWTrackSnap::UpdateIntentFromRay(const FMWTrackPortFrames& Ports, const FMW
 		}
 		const FVector Offset = Candidate.CursorLocation - ReferenceCenter;
 		const double DistanceSquared = Offset.SizeSquared2D();
-		const bool bKeepSnap = Intent.bSnapRequested && Intent.Target == End.Id
+		const bool bKeepSnap = Intent.bSnapRequested && Intent.CaptureTarget == End.Id
 			&& OverlapsPort(End.WorldFrame, Offset, Session.LayoutScale, true);
 		if (!bKeepSnap && DistanceSquared >= BestDistanceSquared)
 		{
@@ -222,6 +225,11 @@ bool MWTrackSnap::UpdateIntentFromRay(const FMWTrackPortFrames& Ports, const FMW
 			continue;
 		}
 		Candidate.bSnapRequested = bKeepSnap || OverlapsPort(End.WorldFrame, Offset, Session.LayoutScale, false);
+		if (Candidate.bSnapRequested)
+		{
+			Candidate.CaptureTarget = End.Id;
+			Candidate.CaptureOffset = bKeepSnap ? Intent.CaptureOffset : FVector_NetQuantize10(Offset);
+		}
 		if (bKeepSnap)
 		{
 			Intent = Candidate;

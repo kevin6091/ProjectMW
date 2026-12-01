@@ -25,7 +25,7 @@ public:
 		const FVector& RayOrigin, const FVector& RayDirection, FMWTrackPlacementIntent& Intent);
 	// 표시할 자세를 반환한다. true일 때만 끝점까지 붙은 설치 자세다.
 	static bool Resolve(const FMWTrackPortFrames& Ports, const FMWTrackPlacementSession& Session,
-		const FMWTrackPlacementIntent& Intent, FTransform& OutTransform, FMWTrackEndId HeldTarget = {});
+		const FMWTrackPlacementIntent& Intent, FTransform& OutTransform);
 
 private:
 	static bool OverlapsPort(const FTransform& End, const FVector& SourceOffset, double LayoutScale, bool bHolding);

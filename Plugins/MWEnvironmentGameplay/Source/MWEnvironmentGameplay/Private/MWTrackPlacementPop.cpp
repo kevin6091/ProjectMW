@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
 #include "Gameplay/Construction/MWTrackConnectionPulse.h"
+#include "Gameplay/Construction/MWTrackPresentationSettings.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "Misc/CommandLine.h"
@@ -117,7 +118,8 @@ void UMWEnvironmentGameplay::TickTrackPlacementPops()
             return true;
         }
 
-        const double Scale = 1.0 + TrackPlacementPopScale * MWTrackConnectionPulse::Evaluate(Progress);
+        const double Scale = 1.0 + TrackPlacementPopScale * MWTrackConnectionPulse::Evaluate(Progress,
+            GetDefault<UMWTrackPresentationSettings>()->ConnectionPulseKeys);
         for (const FTrackPopSurface& Surface : Pop.Surfaces)
         {
             if (auto* Visual = Surface.Visual.Get())

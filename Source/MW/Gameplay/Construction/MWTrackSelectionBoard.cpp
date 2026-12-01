@@ -182,12 +182,13 @@ void AMWTrackSelectionBoard::UpdateSelectionFabric() const
 	const auto& Style = *GetDefault<UMWTrackPresentationSettings>();
 	if (!FMath::IsFinite(Style.SelectionFabricPeriod) || Style.SelectionFabricPeriod <= UE_SMALL_NUMBER) return;
 	const double Progress = GetWorld()->GetTimeSeconds() / Style.SelectionFabricPeriod;
+	const double Harmonic = FMath::Clamp(Style.SelectionFabricSecondHarmonic, 0.0, 1.0);
 	for (int32 Index = 0; Index < FMath::Min(FabricSections.Num(), Style.SelectionFabricMotion.Num()); ++Index)
 	{
 		const auto& Motion = Style.SelectionFabricMotion[Index];
 		const double Phase = (Progress + Motion.Phase) * UE_TWO_PI;
 		// 위상과 움직임 크기를 조각마다 편집해 두 앞단이 동시에 들리지 않게 한다.
-		const double Wave = (FMath::Sin(Phase) + 0.3 * FMath::Sin(2.0 * Phase)) / 1.3;
+		const double Wave = (FMath::Sin(Phase) + Harmonic * FMath::Sin(2.0 * Phase)) / (1.0 + Harmonic);
 		FabricSections[Index]->SetRelativeRotation(FRotator(Motion.PitchDegrees * Wave, 0.0, 0.0));
 		FabricSections[Index]->SetRelativeLocation(FabricRestLocations[Index] + FVector(0.0, 0.0, Motion.Lift * Wave));
 	}
@@ -303,7 +304,8 @@ void AMWTrackSelectionBoard::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 		}
 	}
 	const double Padding = Settings.PlacementCameraPadding * Session.LayoutScale;
-	FrameBounds(OutResult, Bounds.ExpandBy(FVector(Padding, Padding, Padding * 0.3)), Aspect, 0.9);
+	FrameBounds(OutResult, Bounds.ExpandBy(FVector(Padding, Padding, Padding * Settings.PlacementCameraVerticalPaddingRatio)),
+		Aspect, Settings.PlacementCameraFrameFill);
 	if (PlacementCameraLocation.IsSet())
 	{
 		OutResult.Location = FMath::VInterpTo(PlacementCameraLocation.GetValue(), OutResult.Location,

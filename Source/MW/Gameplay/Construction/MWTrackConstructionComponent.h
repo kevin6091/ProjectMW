@@ -89,12 +89,8 @@ private:
 		bool bEnableTick = false;
 		int32 LastPreviewSequence = 0;
 		double NextPreviewTime = 0.0;
-		FMWTrackEndId HeldPortTarget;
-		int32 HeldPortRevision = INDEX_NONE;
-		double HeldPortSampleTime = 0.0;
 
 		bool SetTransform(const FTransform& Transform) const;
-		FMWTrackEndId GetHeldPort(int32 CourseRevision, double Now) const;
 		void Destroy() const;
 	};
 
