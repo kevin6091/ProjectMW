@@ -614,7 +614,10 @@ TSharedRef<SWidget> UMWUCMTitleRootWidget::MakeIntroSkipButton() const
     const auto* Label = TitleScreen
         ? Cast<UTextBlock>(TitleScreen->GetWidgetFromName(TEXT("Button_CreateRoom_Label"))) : nullptr;
     const FButtonStyle& Style = Sign ? Sign->GetStyle() : FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("Button"));
-    const FSlateFontInfo TitleFont = Label ? Label->GetFont() : FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 36);
+    // 타이틀 메뉴보다 작은 보조 안내로 읽히도록 글자와 판 내부 여백을 함께 줄인다.
+    constexpr float IntroSkipScale = 0.72f;
+    FSlateFontInfo TitleFont = Label ? Label->GetFont() : FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 36);
+    TitleFont.Size *= IntroSkipScale;
     FSlateFontInfo HintFont = TitleFont;
     HintFont.Size *= 0.78f;
     const FSlateColor TextColor = Label ? Label->GetColorAndOpacity() : FSlateColor(FLinearColor::White);
@@ -624,7 +627,7 @@ TSharedRef<SWidget> UMWUCMTitleRootWidget::MakeIntroSkipButton() const
         .ButtonStyle(&Style)
         .ButtonColorAndOpacity(Sign ? Sign->GetBackgroundColor() : FLinearColor::White)
         .HAlign(HAlign_Center)
-        .ContentPadding(FMargin(46.f, 16.f))
+        .ContentPadding(FMargin(46.f, 16.f) * IntroSkipScale)
         .OnClicked_Lambda([WeakFlow = TWeakObjectPtr<AMWUCMTitleFlow>(Flow)]()
         {
             if (AMWUCMTitleFlow* TitleFlow = WeakFlow.Get())
