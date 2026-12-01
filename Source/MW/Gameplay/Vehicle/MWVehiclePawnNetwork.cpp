@@ -349,6 +349,7 @@ void AMWVehiclePawn::TickAuthorityDrive(float DeltaTime)
 
 void AMWVehiclePawn::TickPredictedDrive(float DeltaTime)
 {
+	TOptional<FVector> PreviousTrackImpactPresentation;
 	// 표시를 위해 과거 위치에 둔 상대 루트는 이번 예측 Sweep에서 빼고, 아래에서 별도로 검사한다.
 	TArray<AMWVehiclePawn*, TInlineAllocator<3>> ContactSources;
 	for (TActorIterator<AMWVehiclePawn> It(GetWorld()); It; ++It)
@@ -389,7 +390,7 @@ void AMWVehiclePawn::TickPredictedDrive(float DeltaTime)
 	}
 	else if (IsNewerSequence(ServerDriveSnapshot.Revision, AppliedRevision))
 	{
-		ReconcilePredictedDrive();
+		ReconcilePredictedDrive(PreviousTrackImpactPresentation);
 		AppliedRevision = ServerDriveSnapshot.Revision;
 	}
 	if (!CanDrive())
@@ -419,6 +420,14 @@ void AMWVehiclePawn::TickPredictedDrive(float DeltaTime)
 		}
 		SimulatePredictedMove(Move);
 		DriveStepTime -= DriveStep;
+	}
+	if (PreviousTrackImpactPresentation.IsSet())
+	{
+		// 이번 프레임의 새 입력까지 계산한 뒤, 서버 피격 위치 이후의 예측 경로에서 표시 보정을 시작한다.
+		const FVector CorrectedLocation = GetLocalDrivePresentation().GetLocation();
+		const FVector BlendStart = FMath::ClosestPointOnSegment(PreviousTrackImpactPresentation.GetValue(),
+			FVector(ServerDriveSnapshot.Location), CorrectedLocation);
+		PresentationCorrectionOffset = BlendStart - CorrectedLocation;
 	}
 	const bool bBufferFull = PredictedMoves.Num() == MaxPendingMoves;
 	if (bPredictionBufferFull != bBufferFull)
@@ -584,7 +593,7 @@ void AMWVehiclePawn::SimulatePredictedMove(FPredictedMove& Move, bool bReplaying
 	Move.ContactMotions = PredictedContactMotions;
 }
 
-void AMWVehiclePawn::ReconcilePredictedDrive()
+void AMWVehiclePawn::ReconcilePredictedDrive(TOptional<FVector>& PreviousTrackImpactPresentation)
 {
 	const uint32 Ack = ServerDriveSnapshot.LastProcessedMoveId;
 	const uint32 PreviousAck = LastAuthoritativeSnapshot.LastProcessedMoveId;
@@ -651,23 +660,23 @@ void AMWVehiclePawn::ReconcilePredictedDrive()
 
 	// 보정 오프셋은 원본 충돌체가 아니라 화면에 표시할 현재 시각의 위치를 기준으로 구한다.
 	const FTransform CorrectedRoot = CollisionRoot->GetComponentTransform();
-	const FTransform CorrectedPresentation = GetLocalDrivePresentation();
-	const double VisibleDistance = FVector::Dist(PreviousPresentation.GetLocation(), CorrectedPresentation.GetLocation());
-	const double VisibleAngle = FMath::RadiansToDegrees(PreviousPresentation.GetRotation().AngularDistance(CorrectedPresentation.GetRotation()));
-	// 피격 회피 경로를 즉시 보여 줘야 뒤늦게 감쇠하는 위치 때문에 NPC를 통과하는 것처럼 보이지 않는다.
-	if (!bNewTrackImpact && VisibleDistance <= MaxVisualCorrectionDistance && VisibleAngle <= MaxVisualCorrectionAngle)
+	PresentationCorrectionOffset = FVector::ZeroVector;
+	PresentationCorrectionRotation = FQuat::Identity;
+	if (bNewTrackImpact)
 	{
-		PresentationCorrectionOffset = PreviousPresentation.GetLocation() - CorrectedPresentation.GetLocation();
-		PresentationCorrectionRotation = (PreviousPresentation.GetRotation() * CorrectedPresentation.GetRotation().Inverse()).GetNormalized();
+		PreviousTrackImpactPresentation = PreviousPresentation.GetLocation();
+		FollowTrackImpactWithCamera();
 	}
 	else
 	{
-		PresentationCorrectionOffset = FVector::ZeroVector;
-		PresentationCorrectionRotation = FQuat::Identity;
-	}
-	if (bNewTrackImpact)
-	{
-		FollowTrackImpactWithCamera();
+		const FTransform CorrectedPresentation = GetLocalDrivePresentation();
+		const double VisibleDistance = FVector::Dist(PreviousPresentation.GetLocation(), CorrectedPresentation.GetLocation());
+		const double VisibleAngle = FMath::RadiansToDegrees(PreviousPresentation.GetRotation().AngularDistance(CorrectedPresentation.GetRotation()));
+		if (VisibleDistance <= MaxVisualCorrectionDistance && VisibleAngle <= MaxVisualCorrectionAngle)
+		{
+			PresentationCorrectionOffset = PreviousPresentation.GetLocation() - CorrectedPresentation.GetLocation();
+			PresentationCorrectionRotation = (PreviousPresentation.GetRotation() * CorrectedPresentation.GetRotation().Inverse()).GetNormalized();
+		}
 	}
 	UE_LOG(LogMWVehicleNet, Verbose, TEXT("%s corrected stream %u ack %u (same=%d); replaying %d moves; root delta %.1f cm / %.1f deg"),
 		*GetName(), ServerDriveSnapshot.StreamId, Ack, bSameAck, PredictedMoves.Num(),
@@ -1013,12 +1022,12 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		bNewTrackImpact = ServerDriveSnapshot.TrackHazardImpactId != Last.TrackHazardImpactId;
 		if (bNewTrackImpact)
 		{
-			// NPC는 현재 서버 시각으로 움직이므로 피격 상태를 수신한 프레임에 표시를 맞춘다.
-			// 끊겨 있던 정지 보간과 위치 감쇠를 함께 비우고, 일반 갱신부터 다시 완충한다.
+			// 피격 전 위치 이력은 버리고 즉시 반동을 반영한다. 클라이언트는 새 속도로 지난 지연 시간까지 소급 이동하지 않는다.
 			ProxySnapshots.Reset();
 			ProxySnapshots.Add(ServerDriveSnapshot);
-			const double ImpactPlaybackTime = FMath::Clamp(ServerNow, SampleTime, SampleTime + MaxProxyExtrapolation);
-			ProxyPlaybackTime = FMath::Max(ProxyPlaybackTime, ImpactPlaybackTime);
+			ProxyPlaybackTime = HasAuthority()
+				? FMath::Max(ProxyPlaybackTime, FMath::Clamp(ServerNow, SampleTime, SampleTime + MaxProxyExtrapolation))
+				: SampleTime;
 			bHasProxyPresentation = false;
 			FollowTrackImpactWithCamera();
 		}

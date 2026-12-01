@@ -427,7 +427,7 @@ private:
 	};
 	FBodyTransition BodyTransition;
 	void PublishDriveSnapshot(bool bNewStream = false);
-	void ReconcilePredictedDrive();
+	void ReconcilePredictedDrive(TOptional<FVector>& PreviousTrackImpactPresentation);
 	void SimulatePredictedMove(FPredictedMove& Move, bool bReplaying = false);
 	void SmoothDrivePresentation(float DeltaTime);
 	FTransform GetLocalDrivePresentation() const;

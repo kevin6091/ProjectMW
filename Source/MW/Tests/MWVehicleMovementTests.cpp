@@ -1026,11 +1026,13 @@ bool FMWRaceDriveNetworkTest::RunTest(const FString& Parameters)
 	++TrackImpact.TrackHazardImpactId;
 	TrackImpact.ServerTimeSeconds = PreparedSnapshot.ServerTimeSeconds + 0.25;
 	TrackImpact.Velocity = FVector(600, 0, 1000);
+	Pawn->ProxyPlaybackTime = TrackImpact.ServerTimeSeconds + Pawn->SnapshotInterval;
 	Pawn->ServerDriveSnapshot = TrackImpact;
 	const FMWVehicleDriveSnapshot ImpactPresentation = Pawn->GetProxyDrivePresentation(1.f / 60.f);
-	TestTrue(TEXT("Track impact immediately replaces the buffered stationary pose"),
-		Pawn->ProxySnapshots.Num() == 1 && Pawn->ProxyPlaybackTime >= TrackImpact.ServerTimeSeconds
-		&& ImpactPresentation.Velocity == TrackImpact.Velocity && !Pawn->bHasProxyPresentation);
+	TestTrue(TEXT("Track impact immediately applies its pose and velocity without extrapolating the new velocity into the past"),
+		Pawn->ProxySnapshots.Num() == 1 && Pawn->ProxyPlaybackTime == TrackImpact.ServerTimeSeconds
+		&& ImpactPresentation.Location == TrackImpact.Location && ImpactPresentation.Velocity == TrackImpact.Velocity
+		&& !Pawn->bHasProxyPresentation);
 	Pawn->bHasProxyPresentation = true;
 	++TrackImpact.Revision;
 	TrackImpact.ServerTimeSeconds += Pawn->SnapshotInterval;
