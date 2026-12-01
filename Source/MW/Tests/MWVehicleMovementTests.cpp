@@ -1445,6 +1445,26 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 			Intent.bSnapRequested = true;
 			Intent.CursorLocation = MWTrackSnap::AlignPorts(Ports[Intent.SourcePort], End.WorldFrame)
 				.TransformPosition((Ports[0].GetLocation() + Ports[1].GetLocation()) * .5);
+			if (Parameters == TEXT("Normal") && State->GetProgress().RoundIndex == 1 && Index == Controllers.Num() - 1)
+			{
+				const int32 FreePort = 1 - Intent.SourcePort;
+				const FTransform RoadPose = MWTrackSnap::AlignPorts(Ports[Intent.SourcePort], End.WorldFrame);
+				const FTransform TailFrame = Ports[FreePort] * RoadPose;
+				const FTransform FinishPose = MWTrackSnap::AlignPorts(Session.Ground.FinishPort, TailFrame);
+				auto& Course = Construction->PlacementSession.PlacedTracks;
+				const TGuardValue<TArray<FMWPlacedTrack>> RestoreCourse(Course, Course);
+				Course.Add({.PieceId = 1000, .WorldTransform = FinishPose, .TrackClass = Session.Ground.FinishTrackClass});
+				if (!TestTrue(TEXT("The server rejects a crossing at the finish even when the player road fits"),
+					Construction->PlaceTrack(Controllers[Index], Session.SessionId, Session.CourseRevision, Intent)
+						== EMWTrackPlacementResult::CourseOverlap)) return false;
+				TestEqual(TEXT("Blocked finish leaves the course revision intact"),
+					Construction->GetPlacementSession().CourseRevision, Session.CourseRevision);
+				// 참가자 이탈 시 바로 마감하는 기존 끝점도 같은 판정을 거쳐야 한다.
+				Course.Last().WorldTransform = MWTrackSnap::AlignPorts(Session.Ground.FinishPort, End.WorldFrame);
+				FTransform OutFinish;
+				TestFalse(TEXT("The departure path cannot position a finish through an existing road"),
+					Construction->PositionEndCap(End, OutFinish));
+			}
 			if (!TestTrue(TEXT("Server accepts a real socket placement"), Construction->PlaceTrack(Controllers[Index], Session.SessionId,
 				Session.CourseRevision, Intent) == EMWTrackPlacementResult::Accepted)) return false;
 		}

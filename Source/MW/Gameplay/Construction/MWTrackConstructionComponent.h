@@ -122,7 +122,8 @@ private:
 	EMWTrackPlacementResult OpenPlacementReselection(int32 RequestingMemberId);
 	void RollbackRoundPlacementForReselection(const TArray<AMWPlayerState*>& Players);
 	void ResumePlacementAfterReselection();
-	bool PositionEndCap(const FMWOpenTrackEnd& Tail, FTransform& OutTransform) const;
+	bool PositionEndCap(const FMWOpenTrackEnd& Tail, FTransform& OutTransform,
+		const FMWPlacedTrack* PendingTail = nullptr) const;
 	void FinishPlacement(const FMWOpenTrackEnd& Tail, const FTransform& EndTransform);
 
 	UPROPERTY(ReplicatedUsing=OnRep_SelectionSession)
