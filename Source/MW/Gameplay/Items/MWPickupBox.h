@@ -6,6 +6,7 @@
 #include "MWPickupBox.generated.h"
 
 class UBoxComponent;
+class UMWCoursePickupSettings;
 class USceneComponent;
 class UStaticMeshComponent;
 
@@ -19,6 +20,7 @@ public:
     AMWPickupBox();
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void SetItemPool(const TArray<EMWItemId>& Items);
+    void ConfigureForCourse(const UMWCoursePickupSettings& Settings);
 
 protected:
     // 서버 중첩 처리를 등록하고 현재 획득 가능 상태를 충돌·표시에 반영한다.

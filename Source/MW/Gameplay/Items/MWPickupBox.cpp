@@ -137,6 +137,28 @@ void AMWPickupBox::SetItemPool(const TArray<EMWItemId>& Items)
     }
 }
 
+void AMWPickupBox::ConfigureForCourse(const UMWCoursePickupSettings& Settings)
+{
+    if (!HasAuthority()) return;
+    SetItemPool(Settings.ItemPool);
+    const UStaticMesh* Body = Settings.Body.Mesh.LoadSynchronous();
+    if (!Body) return;
+
+    // 회전 중 본체의 가장 먼 모서리도 닿을 수 있게 하고, 아래 도로와의 수직 획득 간격은 유지한다.
+    const FTransform BodyPose(Settings.Body.Rotation, Settings.Body.Offset, FVector(Settings.Body.Scale));
+    const FQuat Tilt(FVector::RightVector, FMath::DegreesToRadians(IdleTilt));
+    FVector Corners[8];
+    Body->GetBoundingBox().GetVertices(Corners);
+    double RadiusSquared = 0.0;
+    for (const FVector& Corner : Corners)
+    {
+        RadiusSquared = FMath::Max(RadiusSquared, Tilt.RotateVector(BodyPose.TransformPosition(Corner)).SizeSquared2D());
+    }
+    const double Radius = FMath::Sqrt(RadiusSquared);
+    const FVector Extent = Trigger->GetUnscaledBoxExtent();
+    Trigger->SetBoxExtent(FVector(FMath::Max(Extent.X, Radius), FMath::Max(Extent.Y, Radius), Extent.Z));
+}
+
 // 서버에서만 실제 차량의 지급 가능 여부를 검사하고 성공 시 상자를 비활성화한다.
 void AMWPickupBox::HandleOverlap(UPrimitiveComponent*, AActor* OtherActor, UPrimitiveComponent*, int32, bool,
                                  const FHitResult&)
