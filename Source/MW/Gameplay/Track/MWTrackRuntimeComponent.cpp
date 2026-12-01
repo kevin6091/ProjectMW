@@ -865,9 +865,58 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
             }
             const FVector Extent = Bounds.GetExtent();
             // 조립 전 카탈로그를 열어도 기존 차종 배치를 읽을 수 있다.
-            const FTransform VisualToLane = Choice->bUseAuthoredPose
+            FTransform VisualToLane = Choice->bUseAuthoredPose
                 ? Choice->VisualToLane : FTransform(FRotator(0, Extent.Y > Extent.X ? -90.0 : 0.0, 0));
-            const FBox AlignedBounds = Bounds.TransformBy(VisualToLane);
+            FBox AlignedBounds = Bounds.TransformBy(VisualToLane);
+            FTrafficPortal EntryPortal;
+            FTrafficPortal ExitPortal;
+            if (EntryHatch && ExitHatch)
+            {
+                const FVector Side = FVector::CrossProduct(Up, Forward);
+                const FVector HalfFootprint = AlignedBounds.Min.GetAbs().ComponentMax(AlignedBounds.Max.GetAbs());
+                const auto FitOpening = [&Forward, &Side, &HalfFootprint](const FBox& Aperture)
+                {
+                    const FVector HalfOpening = Aperture.GetExtent();
+                    const double LengthScale = FVector::DotProduct(HalfOpening, Forward.GetAbs()) /
+                        FMath::Max(HalfFootprint.X, UE_DOUBLE_SMALL_NUMBER);
+                    const double WidthScale = FVector::DotProduct(HalfOpening, Side.GetAbs()) /
+                        FMath::Max(HalfFootprint.Y, UE_DOUBLE_SMALL_NUMBER);
+                    return FMath::Min(LengthScale, WidthScale);
+                };
+                const FBox& EntryOpening = EntryHatch->TrafficAperture;
+                const FBox& ExitOpening = ExitHatch->TrafficAperture;
+                // 더 작은 개구부를 기준으로 차선 원점에서 균일하게 줄인다. 차종과 부품의 비율을 보존한다.
+                const double Scale = FMath::Min3(1.0, FitOpening(EntryOpening), FitOpening(ExitOpening));
+                if (FMath::IsFinite(Scale) && Scale > UE_DOUBLE_SMALL_NUMBER)
+                {
+                    const FBox FittedBounds(AlignedBounds.Min * Scale, AlignedBounds.Max * Scale);
+                    const auto ReadPortal = [&Lane, &Forward, &Up, &Side, &FittedBounds](const FBox& Aperture)
+                    {
+                        FTrafficPortal Portal;
+                        const FVector HalfOpening = Aperture.GetExtent();
+                        const FVector ToCenter = Aperture.GetCenter() - Lane.Start.GetLocation();
+                        Portal.HalfLength = FVector::DotProduct(HalfOpening, Forward.GetAbs());
+                        Portal.Distance = FVector::DotProduct(ToCenter, Forward);
+                        Portal.LateralOffset = Side * FVector::DotProduct(ToCenter, Side);
+                        // 축소한 지붕까지 문 아래로 내려간 뒤 표시를 시작하거나 끝낸다.
+                        Portal.Depth = FMath::Max(0.0, FittedBounds.Max.Z - FVector::DotProduct(ToCenter, Up) +
+                            FVector::DotProduct(HalfOpening, Up.GetAbs()));
+                        Portal.LiftSeconds = Portal.Depth / Lane.Speed;
+                        return Portal;
+                    };
+                    const FTrafficPortal Entry = ReadPortal(EntryOpening);
+                    const FTrafficPortal Exit = ReadPortal(ExitOpening);
+                    if (Entry.LiftSeconds > 0.0 && Exit.LiftSeconds > 0.0 && Exit.Distance > Entry.Distance)
+                    {
+                        EntryPortal = Entry;
+                        ExitPortal = Exit;
+                        // 외형의 배율·바닥 오프셋과 피격 경계를 한 번에 같은 크기로 적용한다.
+                        VisualToLane.MultiplyScale3D(FVector(Scale));
+                        VisualToLane.ScaleTranslation(Scale);
+                        AlignedBounds = FittedBounds;
+                    }
+                }
+            }
 
             UBoxComponent* Hit = NewObject<UBoxComponent>(&Actor, NAME_None, RF_Transient);
             Hit->InitBoxExtent(AlignedBounds.GetExtent());
@@ -900,38 +949,13 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
                 const double EndDistance = ExitDistance - FMath::Min(0.0, Slot.RearDistance);
                 Slot.DriveSeconds = (EndDistance - Slot.StartDistance) / Lane.Speed;
                 Slot.OffsetSeconds = LaneIndex * 0.75;
-                if (EntryHatch && ExitHatch)
+                if (EntryPortal.LiftSeconds > 0.0)
                 {
-                    const FVector Side = FVector::CrossProduct(Up, Forward);
-                    const auto ReadPortal = [&AlignedBounds, &Lane, &Forward, &Up, &Side](const FBox& Aperture)
-                    {
-                        FTrafficPortal Portal;
-                        const FVector Extent = Aperture.GetExtent();
-                        Portal.HalfLength = FVector::DotProduct(Extent, Forward.GetAbs());
-                        const double HalfWidth = FVector::DotProduct(Extent, Side.GetAbs());
-                        if (FMath::Max(-AlignedBounds.Min.X, AlignedBounds.Max.X) > Portal.HalfLength ||
-                            FMath::Max(-AlignedBounds.Min.Y, AlignedBounds.Max.Y) > HalfWidth)
-                        {
-                            return FTrafficPortal{};
-                        }
-                        const FVector ToCenter = Aperture.GetCenter() - Lane.Start.GetLocation();
-                        Portal.Distance = FVector::DotProduct(ToCenter, Forward);
-                        Portal.LateralOffset = Side * FVector::DotProduct(ToCenter, Side);
-                        // 차체 지붕이 닫힌 문 아랫면보다 낮은 곳에서 표시를 시작하고 끝낸다.
-                        Portal.Depth = FMath::Max(0.0, AlignedBounds.Max.Z - FVector::DotProduct(ToCenter, Up) +
-                            FVector::DotProduct(Extent, Up.GetAbs()));
-                        Portal.LiftSeconds = Portal.Depth / Lane.Speed;
-                        return Portal;
-                    };
-                    const FTrafficPortal Entry = ReadPortal(EntryHatch->TrafficAperture);
-                    const FTrafficPortal Exit = ReadPortal(ExitHatch->TrafficAperture);
-                    if (Entry.LiftSeconds > 0.0 && Exit.LiftSeconds > 0.0 && Exit.Distance > Entry.Distance)
-                    {
-                        Slot.Entry = Entry;
-                        Slot.Exit = Exit;
-                        Slot.StartDistance = Entry.Distance;
-                        Slot.DriveSeconds = Entry.LiftSeconds + (Exit.Distance - Entry.Distance) / Lane.Speed + Exit.LiftSeconds;
-                    }
+                    Slot.Entry = EntryPortal;
+                    Slot.Exit = ExitPortal;
+                    Slot.StartDistance = EntryPortal.Distance;
+                    Slot.DriveSeconds = EntryPortal.LiftSeconds +
+                        (ExitPortal.Distance - EntryPortal.Distance) / Lane.Speed + ExitPortal.LiftSeconds;
                 }
             }
             Slot.RouteSeconds = Slot.DriveSeconds - Slot.Entry.LiftSeconds - Slot.Exit.LiftSeconds;
