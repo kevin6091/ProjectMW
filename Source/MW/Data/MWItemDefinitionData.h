@@ -191,6 +191,24 @@ struct FMWItemCameraFeedback
 };
 
 USTRUCT(BlueprintType)
+struct FMWItemEffectPlacement
+{
+	GENERATED_BODY()
+
+	// 장착 메시의 임포트 배율과 독립된 기준점 좌표계다. 이동값은 cm, Scale은 연출 배율이다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FTransform Relative = FTransform::Identity;
+
+	FTransform Resolve(FTransform Anchor, float SizeScale) const
+	{
+		Anchor.SetScale3D(FVector::OneVector);
+		FTransform Result = Relative * Anchor;
+		Result.SetScale3D(Result.GetScale3D() * SizeScale);
+		return Result;
+	}
+};
+
+USTRUCT(BlueprintType)
 struct FMWItemPresentationData
 {
 	GENERATED_BODY()
@@ -244,6 +262,19 @@ struct FMWItemPresentationData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "cm"))
 	float ImpactEffectReferenceWidth = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemEffectPlacement UsePlacement;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemEffectPlacement FlightPlacement;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemEffectPlacement ImpactPlacement;
+
+	// 부스터 장착 폭의 기준은 차량 충돌체 폭이다. 0이면 기존 장착 배율을 사용한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0"))
+	float BoosterMountWidthRatio = 0.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FMWItemCameraFeedback UseFeedback;
@@ -307,6 +338,14 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	FMWItemPresentationData Presentation;
+
+	FTransform GetBallisticLaunchTransform(const FTransform& Hull, double HullHalfHeight) const
+	{
+		const FTransform Mount = Presentation.GetMountRelativeToHull(HullHalfHeight);
+		const FVector Location = Hull.TransformPosition(Mount.TransformPosition(Ballistic.MuzzleOffset));
+		const FRotator Rotation(Ballistic.LaunchPitch, Hull.GetUnitAxis(EAxis::X).Rotation().Yaw, 0.f);
+		return FTransform(Rotation, Location);
+	}
 
 	// 엔진 에셋 관리자의 MWAssetData 인덱스를 조회한다. 주행 Tick에서는 보관한 정의를 사용한다.
 	UFUNCTION(BlueprintPure, Category = "MW|Items")

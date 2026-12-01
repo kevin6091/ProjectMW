@@ -54,10 +54,14 @@ void AMWItemBallisticProjectile::BeginPlay()
         {
             const UStaticMesh* ProjectileMesh = Definition->Ballistic.ProjectileMesh;
             const FTransform MeshPose(Definition->Ballistic.ProjectileMeshRotation);
-            const double Width = ProjectileMesh ? ProjectileMesh->GetBoundingBox().TransformBy(MeshPose).GetSize().Y : 0.0;
-            const float Scale = FMWItemPresentationData::GetEffectScale(Definition->Presentation.FlightEffectReferenceWidth, Width);
-            UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
-                FRotator::ZeroRotator, FVector(Scale), EAttachLocation::KeepRelativeOffset, true, ENCPoolMethod::None);
+            const FBox Bounds = ProjectileMesh ? ProjectileMesh->GetBoundingBox().TransformBy(MeshPose) : FBox(ForceInit);
+            const FVector Tail = Bounds.IsValid ? FVector(Bounds.Min.X, Bounds.GetCenter().Y, Bounds.GetCenter().Z) : FVector::ZeroVector;
+            const auto& Art = Definition->Presentation;
+            const float Scale = FMWItemPresentationData::GetEffectScale(Art.FlightEffectReferenceWidth,
+                Bounds.IsValid ? Bounds.GetSize().Y : 0.0);
+            const FTransform Spawn = Art.FlightPlacement.Resolve(FTransform(Tail), Scale);
+            UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, GetRootComponent(), NAME_None, Spawn.GetLocation(),
+                Spawn.Rotator(), Spawn.GetScale3D(), EAttachLocation::KeepRelativeOffset, true, ENCPoolMethod::None);
         }
     }
 }
@@ -83,14 +87,15 @@ void AMWItemBallisticProjectile::Tick(float DeltaSeconds)
     {
         if (FlightPath.HitResult.IsValidBlockingHit())
         {
-            ResolveImpact(FlightPath.HitResult.ImpactPoint);
+            ResolveImpact(FlightPath.HitResult);
         }
         Destroy();
     }
 }
 
-void AMWItemBallisticProjectile::ResolveImpact(const FVector& ImpactPoint)
+void AMWItemBallisticProjectile::ResolveImpact(const FHitResult& Hit)
 {
+    const FVector& ImpactPoint = Hit.ImpactPoint;
     const FMWItemBallisticData& Data = Definition->Ballistic;
     // 발사 때는 노면 착탄점만 정한다. 차량이 범위 안에 있는지는 실제 착탄 순간에 확인한다.
     TArray<FOverlapResult> Candidates;
@@ -114,11 +119,11 @@ void AMWItemBallisticProjectile::ResolveImpact(const FVector& ImpactPoint)
     }
     if (!Definition->Presentation.ImpactEffect.IsNull())
     {
-        MulticastPresentImpact(ImpactPoint);
+        MulticastPresentImpact(ImpactPoint, Hit.ImpactNormal);
     }
 }
 
-void AMWItemBallisticProjectile::MulticastPresentImpact_Implementation(FVector_NetQuantize ImpactPoint)
+void AMWItemBallisticProjectile::MulticastPresentImpact_Implementation(FVector_NetQuantize10 ImpactPoint, FVector_NetQuantizeNormal ImpactNormal)
 {
     if (GetNetMode() != NM_DedicatedServer && Definition)
     {
@@ -126,7 +131,10 @@ void AMWItemBallisticProjectile::MulticastPresentImpact_Implementation(FVector_N
         {
             const float Scale = FMWItemPresentationData::GetEffectScale(Definition->Presentation.ImpactEffectReferenceWidth,
                 2.0 * Definition->Ballistic.ImpactRadius);
-            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, ImpactPoint, FRotator::ZeroRotator, FVector(Scale));
+            // 노면과 같은 방향의 착탄 표시에서 DataAsset의 높이 오프셋을 충돌면 법선으로 적용한다.
+            const FTransform Surface(FRotationMatrix::MakeFromZ(ImpactNormal).ToQuat(), ImpactPoint);
+            const FTransform Spawn = Definition->Presentation.ImpactPlacement.Resolve(Surface, Scale);
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, Spawn.GetLocation(), Spawn.Rotator(), Spawn.GetScale3D());
         }
     }
 }

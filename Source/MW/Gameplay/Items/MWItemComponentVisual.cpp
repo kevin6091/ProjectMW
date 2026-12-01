@@ -7,6 +7,7 @@
 
 #include "Camera/CameraShakeBase.h"
 #include "CollisionQueryParams.h"
+#include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -191,8 +192,23 @@ bool UMWItemComponent::SpawnBoosterVisual()
     }
     BoosterVisual->SetReplicates(false);
     BoosterVisual->SetActorEnableCollision(false);
-    const FBoosterMount Mount = bHasExplicitMount ? FBoosterMount{MountTransform, ExhaustLengthScale}
-                                                 : GetBoosterMount(*Vehicle, *BoosterVisual);
+    FBoosterMount Mount = bHasExplicitMount ? FBoosterMount{MountTransform, ExhaustLengthScale}
+                                           : GetBoosterMount(*Vehicle, *BoosterVisual);
+    const float WidthRatio = BoosterDefinition ? BoosterDefinition->Presentation.BoosterMountWidthRatio : 0.f;
+    if (const UBoxComponent* Hull = Cast<UBoxComponent>(Vehicle->GetRootComponent()); Hull && WidthRatio > 0.f)
+    {
+        const FBox LocalBounds = GetLocalMeshBounds(*BoosterVisual);
+        const FBox Before = LocalBounds.TransformBy(Mount.Transform);
+        if (Before.IsValid && Before.GetSize().Y > UE_SMALL_NUMBER)
+        {
+            const double Width = 2.0 * Hull->GetUnscaledBoxExtent().Y * WidthRatio;
+            Mount.Transform.MultiplyScale3D(FVector(Width / Before.GetSize().Y));
+            const FBox After = LocalBounds.TransformBy(Mount.Transform);
+            // 기준 장착점의 바닥 높이와 가로 중심을 유지하며 본체만 키운다.
+            Mount.Transform.AddToTranslation(FVector(Before.GetCenter().X - After.GetCenter().X,
+                Before.GetCenter().Y - After.GetCenter().Y, Before.Min.Z - After.Min.Z));
+        }
+    }
     BoosterVisual->SetActorTransform(Mount.Transform * Vehicle->GetActorTransform());
     BoosterVisual->AttachToComponent(Vehicle->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
     if (!FindVisualNode(*BoosterVisual, BoosterNozzleTag))
@@ -312,20 +328,21 @@ void UMWItemComponent::StartBoosterJet()
         const FMWItemPresentationData& Art = BoosterDefinition->Presentation;
         if (UNiagaraSystem* Effect = Art.UseEffect.LoadSynchronous())
         {
-            float Scale = 1.f;
-            if (Art.UseEffectReferenceWidth > UE_SMALL_NUMBER)
+            FVector Forward = Nozzle->GetForwardVector();
+            if (FVector::DotProduct(Forward, GetOwner()->GetActorForwardVector()) < 0.0)
             {
-                const FTransform NozzleSpace(Nozzle->GetComponentQuat(), Nozzle->GetComponentLocation());
-                const FBox NozzleBounds = GetLocalMeshBounds(*BoosterVisual, &NozzleSpace, Nozzle);
-                const FBox Bounds = NozzleBounds.IsValid ? NozzleBounds : GetLocalMeshBounds(*BoosterVisual, &NozzleSpace);
-                const double Width = Bounds.IsValid ? Bounds.GetSize().Y : 0.0;
-                const double NozzleScale = FMath::Abs(Nozzle->GetComponentTransform().GetScale3D().Y);
-                // 부착점 배율이 이미 상속되므로 기준 폭 계산에 중복으로 반영하지 않는다.
-                Scale = FMWItemPresentationData::GetEffectScale(Art.UseEffectReferenceWidth,
-                    Width / FMath::Max(NozzleScale, static_cast<double>(UE_SMALL_NUMBER)));
+                Forward *= -1.0;
             }
-            BoosterJet = UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Nozzle, NAME_None, FVector::ZeroVector,
-                FRotator::ZeroRotator, FVector(Scale), EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None);
+            // 효과가 로컬 -X로 분사되므로 기준점의 +X를 차량 전방과 같은 방향으로 맞춘다.
+            const FTransform NozzleSpace(FRotationMatrix::MakeFromXZ(Forward, Nozzle->GetUpVector()).ToQuat(),
+                Nozzle->GetComponentLocation());
+            const FBox PartBounds = GetLocalMeshBounds(*BoosterVisual, &NozzleSpace, Nozzle);
+            const FBox Bounds = PartBounds.IsValid ? PartBounds : GetLocalMeshBounds(*BoosterVisual, &NozzleSpace);
+            const float Scale = FMWItemPresentationData::GetEffectScale(Art.UseEffectReferenceWidth,
+                Bounds.IsValid ? Bounds.GetSize().Y : 0.0);
+            const FTransform Spawn = Art.UsePlacement.Resolve(NozzleSpace, Scale);
+            BoosterJet = UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Nozzle, NAME_None, Spawn.GetLocation(),
+                Spawn.Rotator(), Spawn.GetScale3D(), EAttachLocation::KeepWorldPosition, false, ENCPoolMethod::None);
         }
         if (!BoosterJet && BoosterJetMesh)
         {

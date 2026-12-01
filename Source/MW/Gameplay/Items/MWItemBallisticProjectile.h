@@ -25,10 +25,10 @@ protected:
     virtual void BeginPlay() override;
 
 private:
-    void ResolveImpact(const FVector& ImpactPoint);
+    void ResolveImpact(const FHitResult& Hit);
 
     UFUNCTION(NetMulticast, Reliable)
-    void MulticastPresentImpact(FVector_NetQuantize ImpactPoint);
+    void MulticastPresentImpact(FVector_NetQuantize10 ImpactPoint, FVector_NetQuantizeNormal ImpactNormal);
 
     UPROPERTY(VisibleAnywhere, Category = "MW|Items")
     TObjectPtr<UStaticMeshComponent> Mesh;

@@ -66,6 +66,13 @@ struct FMWMountedItemPresentationState
 
     UPROPERTY()
     uint8 UsesRemaining = 0;
+
+    // 발사 확정 순간의 포구 좌표를 사용 연출과 함께 복제해 원격 차량 보간의 영향을 피한다.
+    UPROPERTY()
+    FVector_NetQuantize10 LaunchLocation = FVector::ZeroVector;
+
+    UPROPERTY()
+    FRotator LaunchRotation = FRotator::ZeroRotator;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMWHeldItemChanged, EMWItemId, ItemId);

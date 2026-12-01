@@ -79,7 +79,7 @@ double AMWMountedItemPresentation::GetUseDuration(const UMWItemDefinitionData& D
         ? UseDuration + WindDownDuration + DetachDuration : 0.0;
 }
 
-void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
+void AMWMountedItemPresentation::PlayUse(bool bShouldDetach, const FTransform& Launch)
 {
     if (Stage == EStage::Attach)
     {
@@ -103,14 +103,29 @@ void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
     }
     if (UseEffect)
     {
-        const FVector Location = Visual->GetActorTransform().TransformPosition(UseEffectOffset);
-        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, UseEffect, Location, Visual->GetActorRotation(),
-            FVector(GetVisualEffectScale(UseEffectReferenceWidth)));
+        const FMWItemPresentationData& Art = ItemDefinition->Presentation;
+        FTransform Anchor = Visual->GetActorTransform();
+        if (ItemDefinition->ItemId == EMWItemId::MortarLauncher)
+        {
+            Anchor = Launch;
+        }
+        else
+        {
+            const FTransform WorldSpace = FTransform::Identity;
+            const FBox Mesh = UMWItemComponent::GetLocalMeshBounds(*Visual, &WorldSpace);
+            if (Mesh.IsValid)
+            {
+                Anchor.SetLocation(FVector(Mesh.GetCenter().X, Mesh.GetCenter().Y, Mesh.Max.Z));
+            }
+        }
+        const FTransform Spawn = Art.UsePlacement.Resolve(Anchor, GetVisualEffectScale(Art.UseEffectReferenceWidth));
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, UseEffect, Spawn.GetLocation(), Spawn.Rotator(), Spawn.GetScale3D());
     }
 }
 
 bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition, bool bAnimateAttach)
 {
+    ItemDefinition = &Definition;
     const FMWItemPresentationData& Art = Definition.Presentation;
     UClass* VisualClass = Art.VisualClass.LoadSynchronous();
     ULevelSequence* AttachSequence = Art.Attach.LoadSynchronous();
@@ -119,13 +134,10 @@ bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDef
     DetachSequence = Art.Detach.LoadSynchronous();
     UseSound = Art.UseSound.LoadSynchronous();
     UseEffect = Art.UseEffect.LoadSynchronous();
-    UseEffectOffset = Definition.Ballistic.MuzzleOffset;
-    UseEffectReferenceWidth = Art.UseEffectReferenceWidth;
     if (Definition.ItemId == EMWItemId::Hammer)
     {
         ImpactSound = Art.ImpactSound.LoadSynchronous();
         ImpactEffect = Art.ImpactEffect.LoadSynchronous();
-        ImpactEffectReferenceWidth = Art.ImpactEffectReferenceWidth;
         ImpactDelay = Definition.AreaHit.ImpactDelay;
     }
     const UBoxComponent* Hull = Cast<UBoxComponent>(Vehicle.GetRootComponent());
@@ -326,8 +338,24 @@ void AMWMountedItemPresentation::PlayImpactPresentation()
     }
     if (ImpactEffect)
     {
-        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ImpactEffect, Location, FRotator::ZeroRotator,
-            FVector(GetVisualEffectScale(ImpactEffectReferenceWidth, Head)));
+        const FTransform WorldSpace = FTransform::Identity;
+        const FBox HeadBounds = Head ? UMWItemComponent::GetLocalMeshBounds(*Visual, &WorldSpace, Head) : FBox(ForceInit);
+        FTransform Anchor(Location);
+        if (HeadBounds.IsValid)
+        {
+            const FVector Center = HeadBounds.GetCenter();
+            Anchor.SetLocation(FVector(Center.X, Center.Y, HeadBounds.Min.Z));
+            // 머리 메시가 노면을 스치는 경우 불꽃의 시작점과 법선을 실제 접촉면에 맞춘다.
+            FHitResult Surface;
+            if (const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
+                Vehicle && Vehicle->FindDrivingSurface(Center, HeadBounds.GetExtent().Size(), Surface))
+            {
+                Anchor = FTransform(FRotationMatrix::MakeFromZ(Surface.ImpactNormal).ToQuat(), Surface.ImpactPoint);
+            }
+        }
+        const FMWItemPresentationData& Art = ItemDefinition->Presentation;
+        const FTransform Spawn = Art.ImpactPlacement.Resolve(Anchor, GetVisualEffectScale(Art.ImpactEffectReferenceWidth, Head));
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ImpactEffect, Spawn.GetLocation(), Spawn.Rotator(), Spawn.GetScale3D());
     }
 }
 

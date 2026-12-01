@@ -23,7 +23,7 @@ public:
 
     static AMWMountedItemPresentation* Equip(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition, bool bAnimateAttach);
     static double GetUseDuration(const UMWItemDefinitionData& Definition, bool bIncludeDetach);
-    void PlayUse(bool bShouldDetach);
+    void PlayUse(bool bShouldDetach, const FTransform& Launch);
 
 private:
     enum class EStage : uint8 { Attach, Held, Use, WindDown, Detach };
@@ -46,9 +46,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<USoundBase> ImpactSound;
     UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> UseEffect;
     UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> ImpactEffect;
-    FVector UseEffectOffset = FVector::ZeroVector;
-    float UseEffectReferenceWidth = 0.f;
-    float ImpactEffectReferenceWidth = 0.f;
+    UPROPERTY(Transient) TObjectPtr<const UMWItemDefinitionData> ItemDefinition;
     EStage Stage = EStage::Attach;
     float ImpactDelay = 0.f;
     bool bImpactPresented = false;

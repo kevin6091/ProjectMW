@@ -99,7 +99,9 @@ void AMWPlacedMine::MulticastExplode_Implementation()
             const UMWItemDefinitionData* Definition = UMWItemDefinitionData::FindById(EMWItemId::MineLayer);
             const float Scale = Definition ? FMWItemPresentationData::GetEffectScale(
                 Definition->Presentation.ImpactEffectReferenceWidth, 2.0 * Definition->Mine.TriggerRadius) : 1.f;
-            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, GetActorLocation(), GetActorRotation(), FVector(Scale));
+            const FTransform Spawn = Definition ? Definition->Presentation.ImpactPlacement.Resolve(GetActorTransform(), Scale)
+                : FTransform(GetActorQuat(), GetActorLocation());
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, Spawn.GetLocation(), Spawn.Rotator(), Spawn.GetScale3D());
         }
     }
 }

@@ -20,12 +20,9 @@ static bool PredictItemProjectilePath(AMWVehiclePawn& Vehicle, const UMWItemDefi
     }
 
     const auto& Data = Definition.Ballistic;
-    const FTransform Mount = Definition.Presentation.GetMountRelativeToHull(Hull->GetUnscaledBoxExtent().Z);
-    const FVector Start = Hull->GetComponentTransform().TransformPosition(Mount.TransformPosition(Data.MuzzleOffset));
-    float SinPitch, CosPitch;
-    FMath::SinCos(&SinPitch, &CosPitch, FMath::DegreesToRadians(Data.LaunchPitch));
-    const FVector Velocity = (Forward * CosPitch + FVector::UpVector * SinPitch) * Data.LaunchSpeed;
-    FPredictProjectilePathParams Params(Data.ProjectileRadius, Start, Velocity, Data.MaxFlightTime, Data.TraceChannel.GetValue(), &Vehicle);
+    const FTransform Launch = Definition.GetBallisticLaunchTransform(Hull->GetComponentTransform(), Hull->GetUnscaledBoxExtent().Z);
+    const FVector Velocity = Launch.GetUnitAxis(EAxis::X) * Data.LaunchSpeed;
+    FPredictProjectilePathParams Params(Data.ProjectileRadius, Launch.GetLocation(), Velocity, Data.MaxFlightTime, Data.TraceChannel.GetValue(), &Vehicle);
     Params.SimFrequency = Data.SamplesPerSecond;
     Params.OverrideGravityZ = Vehicle.GetWorld()->GetGravityZ() * Data.GravityScale;
     UGameplayStatics::PredictProjectilePath(&Vehicle, Params, OutPath);
@@ -77,6 +74,8 @@ bool UMWItemComponent::LaunchBallisticProjectile(AMWVehiclePawn& Vehicle, const 
 
     Projectile->Initialize(Definition, MoveTemp(Path));
     Projectile->FinishSpawning(LaunchTransform);
+    MountedPresentation.LaunchLocation = LaunchTransform.GetLocation();
+    MountedPresentation.LaunchRotation = LaunchTransform.Rotator();
     ActiveProjectiles.RemoveAllSwap([](const auto& Entry) { return !Entry.IsValid(); });
     ActiveProjectiles.Add(Projectile);
     return true;
