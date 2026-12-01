@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Engine/DeveloperSettings.h"
+#include "Gameplay/Track/MWTrackRuntimeTypes.h"
 #include "MWTrackRuntimeSettings.generated.h"
 
 class AActor;
@@ -71,4 +72,10 @@ public:
     // 전원에게 공개한 후보 준비 실패 뒤 동시에 들어온 재시도 요청을 한 번만 처리한다.
     UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "s", ClampMin = "0.1"))
     float ReselectionRetryCooldown = 1.0f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Hazards")
+    FMWTrackHazardImpact TrafficImpact;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Hazards")
+    FMWTrackHazardImpact TrainImpact;
 };

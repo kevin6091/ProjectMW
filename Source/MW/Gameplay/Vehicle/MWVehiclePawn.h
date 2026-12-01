@@ -387,6 +387,7 @@ private:
 	bool bWasPredicting = false;
 	bool bPredictionBufferFull = false;
 	bool bContactSnapshotPending = false;
+	uint32 TrackHazardImpactId = 0;
 	float ContactPresentationWeight = 0.f;
 	float ContactPresentationTime = 0.f;
 	FVector ContactPresentationNormal = FVector::ZeroVector;

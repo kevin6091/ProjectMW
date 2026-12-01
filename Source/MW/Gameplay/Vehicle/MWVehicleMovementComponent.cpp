@@ -1311,6 +1311,20 @@ bool UMWVehicleMovementComponent::MayContactTrackDuringFall(TConstArrayView<FMWP
 	return false;
 }
 
+void UMWVehicleMovementComponent::ApplyTrackHazardImpact(const FVector& DeltaVelocity)
+{
+	AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(PawnOwner);
+	if (!Vehicle || !Vehicle->HasAuthority() || !Vehicle->CanDrive() || !bDriveConfigReady ||
+		DeltaVelocity.ContainsNaN() || DeltaVelocity.IsNearlyZero())
+	{
+		return;
+	}
+	// 기존 차량 충돌과 같은 접지 해제 및 소유자·원격 스냅샷 경로를 사용한다.
+	ApplyExternalVelocityChange(DeltaVelocity);
+	++Vehicle->TrackHazardImpactId;
+	Vehicle->bContactSnapshotPending = true;
+}
+
 void UMWVehicleMovementComponent::ApplyExternalVelocityChange(const FVector& DeltaVelocity)
 {
 	if (!bDriveConfigReady || DeltaVelocity.ContainsNaN())

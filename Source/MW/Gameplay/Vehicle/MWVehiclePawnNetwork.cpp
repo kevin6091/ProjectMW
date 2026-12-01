@@ -155,11 +155,13 @@ void AMWVehiclePawn::PublishDriveSnapshot(bool bNewStream)
 	VehicleMovement->CaptureDriveSnapshot(Snapshot);
 	Snapshot.bDriveAllowed = bDriveAllowed;
 	Snapshot.bFinishCollisionDisabled = bFinishCollisionDisabled;
+	Snapshot.TrackHazardImpactId = TrackHazardImpactId;
 	const auto* GS = GetWorld()->GetGameState<AMWGameplayGameState>();
 	Snapshot.RoundEpoch = GS ? GS->GetProgressRef().RoundEpoch : 0;
 
 	if (!bNewStream
 		&& Snapshot.LastProcessedMoveId == LastProcessedMoveId
+		&& Snapshot.TrackHazardImpactId == ServerDriveSnapshot.TrackHazardImpactId
 		&& Snapshot.bDriveAllowed == ServerDriveSnapshot.bDriveAllowed
 		&& Snapshot.bFinishCollisionDisabled == ServerDriveSnapshot.bFinishCollisionDisabled
 		&& Snapshot.RoundEpoch == ServerDriveSnapshot.RoundEpoch
@@ -988,12 +990,24 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		return ServerDriveSnapshot;
 	}
 
+	bool bNewTrackImpact = false;
 	if (IsNewerSequence(ServerDriveSnapshot.Revision, AppliedRevision))
 	{
 		AppliedRevision = ServerDriveSnapshot.Revision;
 		const double SampleTime = ServerDriveSnapshot.ServerTimeSeconds;
 		const FMWVehicleDriveSnapshot& Last = ProxySnapshots.Last();
-		if (SampleTime > Last.ServerTimeSeconds)
+		bNewTrackImpact = ServerDriveSnapshot.TrackHazardImpactId != Last.TrackHazardImpactId;
+		if (bNewTrackImpact)
+		{
+			// NPC는 현재 서버 시각으로 움직이므로 피격 상태를 수신한 프레임에 표시를 맞춘다.
+			// 끊겨 있던 정지 보간과 위치 감쇠를 함께 비우고, 일반 갱신부터 다시 완충한다.
+			ProxySnapshots.Reset();
+			ProxySnapshots.Add(ServerDriveSnapshot);
+			const double ImpactPlaybackTime = FMath::Clamp(ServerNow, SampleTime, SampleTime + MaxProxyExtrapolation);
+			ProxyPlaybackTime = FMath::Max(ProxyPlaybackTime, ImpactPlaybackTime);
+			bHasProxyPresentation = false;
+		}
+		else if (SampleTime > Last.ServerTimeSeconds)
 		{
 			// 정지 중에는 같은 스냅샷을 보내지 않는다. 새 움직임을 정지 구간 전체로 늘려 보간하지 않는다.
 			if (SampleTime - Last.ServerTimeSeconds > 0.2 && Last.Velocity.IsNearlyZero(1.0)
@@ -1019,9 +1033,12 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 	}
 
 	// 패킷 도착 시점으로 돌아가지 않고 서버 시간축을 재생한다. 시간 오차는 재생 속도로 조금씩 줄인다.
-	const double TargetTime = ServerNow - ProxyInterpolationDelay;
-	const double TimeError = TargetTime - ProxyPlaybackTime;
-	ProxyPlaybackTime += FMath::Min(static_cast<double>(DeltaTime), 0.10) * FMath::Clamp(1.0 + TimeError * 3.0, 0.85, 1.15);
+	if (!bNewTrackImpact)
+	{
+		const double TargetTime = ServerNow - ProxyInterpolationDelay;
+		const double TimeError = TargetTime - ProxyPlaybackTime;
+		ProxyPlaybackTime += FMath::Min(static_cast<double>(DeltaTime), 0.10) * FMath::Clamp(1.0 + TimeError * 3.0, 0.85, 1.15);
+	}
 	// 자료가 끊겼을 때 재생 시각까지 계속 앞서가면 새 패킷이 온 한 프레임에 먼 거리를 건너뛴다.
 	// 실제 표시 가능한 마지막 추정 시각에 머물고, 재수신 뒤에는 남은 구간을 연속 재생한다.
 	ProxyPlaybackTime = FMath::Min(ProxyPlaybackTime, ProxySnapshots.Last().ServerTimeSeconds + MaxProxyExtrapolation);
@@ -1062,7 +1079,7 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		}
 		Presentation.Rotation.Yaw += Latest.ImpactYawRate * Lead
 			+ Latest.ItemSpinYawRate * FMath::Min(Lead, static_cast<double>(Latest.ItemControlLockRemaining));
-		if (Elapsed >= MaxProxyExtrapolation - UE_SMALL_NUMBER)
+		if (!bNewTrackImpact && Elapsed >= MaxProxyExtrapolation - UE_SMALL_NUMBER)
 		{
 			// 장시간 입력 유실 동안 마지막 속도로 계속 화면 밖까지 밀어내지 않는다.
 			Presentation.Velocity = FVector::ZeroVector;

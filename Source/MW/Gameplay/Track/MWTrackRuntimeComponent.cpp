@@ -8,6 +8,7 @@
 #include "Components/ChildActorComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
@@ -108,6 +109,8 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
     {
         FMotion& Entry = Motions.AddDefaulted_GetRef();
         Entry.Data = Motion;
+        const bool bTrafficGate = Motion.Type == EMWTrackMotion::TrafficGate
+            && Data.TrafficLanes.IsValidIndex(Motion.TrafficLaneIndex);
         for (UStaticMeshComponent* Visual : Visuals)
         {
             if (Motion.RendererTags.ContainsByPredicate(
@@ -117,7 +120,36 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
                     }))
             {
                 Visual->SetMobility(EComponentMobility::Movable);
-                Entry.Parts.Add({Visual, Visual->GetRelativeTransform()});
+                const FTransform Rest = bTrafficGate
+                    ? Visual->GetComponentTransform().GetRelativeTransform(Actor.GetRootComponent()->GetComponentTransform())
+                    : Visual->GetRelativeTransform();
+                Entry.Parts.Add({Visual, Rest});
+            }
+        }
+        if (bTrafficGate && !Entry.Parts.IsEmpty())
+        {
+            const FMWTrackTrafficLaneData& Lane = Data.TrafficLanes[Motion.TrafficLaneIndex];
+            Entry.TrafficAxis = Lane.Start.GetUnitAxis(EAxis::Y);
+            const FVector Up = Lane.Start.GetUnitAxis(EAxis::Z);
+            const FVector Side = FVector::CrossProduct(Up, Entry.TrafficAxis);
+            // 바닥문 두 판의 원점은 같은 개구부의 반대쪽 힌지다. 단일 차단봉은 바깥쪽 위로 든다.
+            const bool bHatch = Entry.Parts.Num() == 2 &&
+                FVector::DotProduct(Entry.Parts[0].Rest.GetLocation() - Motion.Pivot.GetLocation(), Side) *
+                FVector::DotProduct(Entry.Parts[1].Rest.GetLocation() - Motion.Pivot.GetLocation(), Side) < 0.0;
+            for (FMovedPart& Part : Entry.Parts)
+            {
+                const auto* Mesh = CastChecked<UStaticMeshComponent>(Part.Component.Get());
+                if (const UStaticMesh* Asset = Mesh->GetStaticMesh())
+                {
+                    const FBox Bounds = Asset->GetBoundingBox().TransformBy(Part.Rest);
+                    const FVector Arm = Bounds.GetCenter() - Part.Rest.GetLocation();
+                    const double PositiveRise = FVector::DotProduct(FVector::CrossProduct(Entry.TrafficAxis, Arm), Up);
+                    Part.TrafficAngle = FMath::Sign(PositiveRise) * FMath::Abs(Motion.Amount) * (bHatch ? -1.0 : 1.0);
+                    if (bHatch)
+                    {
+                        Entry.TrafficAperture += Bounds;
+                    }
+                }
             }
         }
     }
@@ -137,7 +169,10 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
         }
     }
 
-    if (!Data.Rails.IsEmpty() && !Data.TrainParts.IsEmpty())
+    if (!Data.Rails.IsEmpty() && !Data.TrainParts.IsEmpty() &&
+        FMath::IsFinite(Data.TrainInterval) && Data.TrainInterval > 0.f &&
+        FMath::IsFinite(Data.TrainTransitSeconds) && Data.TrainTransitSeconds > 0.f &&
+        FMath::IsFinite(Data.TrainTravelHalfLength) && Data.TrainTravelHalfLength > 0.f)
     {
         FBox TrainBounds(EForceInit::ForceInit);
         for (const FMWTrackTrainPart& Part : Data.TrainParts)
@@ -161,8 +196,6 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
         Hit->SetupAttachment(Actor.GetRootComponent());
         Hit->SetMobility(EComponentMobility::Movable);
         Hit->ComponentTags.Add(TrainHitTag);
-        Hit->OnComponentBeginOverlap.AddDynamic(this, &UMWTrackRuntimeComponent::OnTrigger);
-        SetTriggerCollision(*Hit);
         Hit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Actor.AddInstanceComponent(Hit);
         GeneratedComponents.Add(Hit);
@@ -391,18 +424,6 @@ void UMWTrackRuntimeComponent::OnTrigger(UPrimitiveComponent* Overlapped, AActor
     {
         return;
     }
-    UMWTrackRuntimeSubsystem* Runtime = GetWorld()->GetSubsystem<UMWTrackRuntimeSubsystem>();
-    const bool bTrafficHit = Overlapped->ComponentHasTag(TrafficHitTag);
-    if (Overlapped == TrainHitbox.Get() || bTrafficHit)
-    {
-        if (Vehicle->HasAuthority() && !Runtime->RespawnAtTrackCheckpoint(Vehicle))
-        {
-            CastChecked<UMWVehicleMovementComponent>(Vehicle->GetMovementComponent())
-                ->ApplyTrackSurfaceVelocity(
-                    (bTrafficHit ? Overlapped->GetForwardVector() : Overlapped->GetRightVector()) * 1300.f, 0.25f);
-        }
-        return;
-    }
     const FMWTrackShapeData* const* Entry = Triggers.Find(Overlapped);
     if (!Entry)
     {
@@ -439,7 +460,7 @@ void UMWTrackRuntimeComponent::OnTrigger(UPrimitiveComponent* Overlapped, AActor
     case EMWTrackTrigger::Start:
     case EMWTrackTrigger::Checkpoint:
     case EMWTrackTrigger::Finish:
-        Runtime->ProcessRaceTrigger(*Vehicle, *GetOwner(), Shape.Trigger,
+        GetWorld()->GetSubsystem<UMWTrackRuntimeSubsystem>()->ProcessRaceTrigger(*Vehicle, *GetOwner(), Shape.Trigger,
             &Shape == &CourseFinishShape ? CourseRespawnPoints : Piece.RespawnPoints);
         break;
     default:
@@ -535,27 +556,100 @@ void UMWTrackRuntimeComponent::UpdateLift(double Time, float DeltaTime)
     }
 }
 
-// 원본 축·기준 자세·진행 시간으로 복구 트랙 부품을 움직인다.
-void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha)
+double UMWTrackRuntimeComponent::GetTrafficGateOpenAmount(const FMotion& Motion) const
 {
+    const FMWTrackMotionData& Gate = Motion.Data;
+    if (!Piece.TrafficLanes.IsValidIndex(Gate.TrafficLaneIndex) || Gate.Rate <= 0.f)
+    {
+        return 0.0;
+    }
+    const FMWTrackTrafficLaneData& Lane = Piece.TrafficLanes[Gate.TrafficLaneIndex];
+    if (Lane.Radius > 0.f || Lane.Speed <= 0.f)
+    {
+        return 0.0;
+    }
+    // 출입구마다 실제 피벗을 지나가는 시각이 다르다. 차종별 앞뒤 끝이 모두 통과할 때까지 연다.
+    const double GateDistance = FVector::DotProduct(Gate.Pivot.GetLocation() - Lane.Start.GetLocation(), Lane.Start.GetUnitAxis(EAxis::Y));
+    double OpenAmount = 0.0;
+    for (const FTrafficSlot& Slot : Traffic)
+    {
+        if (Slot.LaneIndex != Gate.TrafficLaneIndex)
+        {
+            continue;
+        }
+        double HoldStart = Slot.Entry.LiftSeconds + (GateDistance - Slot.StartDistance - Slot.FrontDistance) / Lane.Speed;
+        double HoldEnd = Slot.Entry.LiftSeconds + (GateDistance - Slot.StartDistance - Slot.RearDistance) / Lane.Speed;
+        if (Motion.TrafficAperture.IsValid && Slot.Entry.LiftSeconds > 0.0)
+        {
+            // 입구는 상승하기 전에, 출구는 뒷부분이 아래로 완전히 사라질 때까지 비워 둔다.
+            if (Gate.bAtLaneEnd)
+            {
+                HoldStart = Slot.Entry.LiftSeconds + Slot.RouteSeconds -
+                    (Slot.Exit.HalfLength + FMath::Max(0.0, Slot.FrontDistance)) / Lane.Speed;
+                HoldEnd = Slot.DriveSeconds;
+            }
+            else
+            {
+                HoldStart = 0.0;
+                HoldEnd = Slot.Entry.LiftSeconds +
+                    (Slot.Entry.HalfLength - FMath::Min(0.0, Slot.RearDistance)) / Lane.Speed;
+            }
+        }
+        const double Period = Slot.DriveSeconds + FMath::Max(0.f, Lane.SpawnDelay);
+        const double RelativePhase = FMath::Fmod(Slot.Phase - HoldStart, Period);
+        const double SinceFrontCrosses = RelativePhase < 0.0 ? RelativePhase + Period : RelativePhase;
+        const double CrossingDuration = HoldEnd - HoldStart;
+        const double Distance = SinceFrontCrosses <= CrossingDuration ? 0.0
+            : FMath::Min(SinceFrontCrosses - CrossingDuration, Period - SinceFrontCrosses);
+        OpenAmount = FMath::Max(OpenAmount, 1.0 - Distance * Gate.Rate);
+    }
+    return FMath::SmoothStep(0.0, 1.0, OpenAmount);
+}
+
+// 원본 축·기준 자세·진행 시간으로 복구 트랙 부품을 움직인다.
+void UMWTrackRuntimeComponent::ApplyMotions(double Time, double TrainPhase, double TrainTransitSeconds)
+{
+    bool bTrainWarning = TrainPhase < TrainTransitSeconds;
     for (const FMotion& Motion : Motions)
     {
         const FMWTrackMotionData& Data = Motion.Data;
+        if (Data.Type == EMWTrackMotion::TrafficGate && !Motion.TrafficAxis.IsNearlyZero())
+        {
+            const double Open = GetTrafficGateOpenAmount(Motion);
+            const FTransform& Root = GetOwner()->GetRootComponent()->GetComponentTransform();
+            for (const FMovedPart& Part : Motion.Parts)
+            {
+                if (USceneComponent* Component = Part.Component.Get())
+                {
+                    FTransform Pose = Part.Rest;
+                    Pose.SetRotation(FQuat(Motion.TrafficAxis, FMath::DegreesToRadians(Part.TrafficAngle * Open)) * Part.Rest.GetRotation());
+                    Component->SetWorldTransform(Pose * Root);
+                }
+            }
+            continue;
+        }
         double Degrees = 0;
         if (Data.Type == EMWTrackMotion::Barrier)
         {
-            Degrees = Data.Amount * (1.f - GateAlpha);
+            double GateOpen = 1.0;
+            if (TrainTransitSeconds > 0.0)
+            {
+                // 통과 사이에 두 번의 회전, 열린 대기, 진입 전 닫힌 대기를 확보한다.
+                const double StageBudget = (Piece.TrainInterval - TrainTransitSeconds) / 4.0;
+                const double Transition = Data.Rate > 0.f ? FMath::Min(1.0 / Data.Rate, StageBudget) : 0.0;
+                const double ClosedLead = Transition > 0.0 ? Transition : StageBudget;
+                const double SinceTrainCleared = TrainPhase - TrainTransitSeconds;
+                const double UntilClosed = Piece.TrainInterval - TrainPhase - ClosedLead;
+                GateOpen = Transition > 0.0
+                    ? FMath::SmoothStep(0.0, Transition, FMath::Min(SinceTrainCleared, UntilClosed))
+                    : (SinceTrainCleared >= 0.0 && UntilClosed > 0.0 ? 1.0 : 0.0);
+            }
+            Degrees = Data.Amount * GateOpen;
+            bTrainWarning |= GateOpen < 1.0;
         }
         else if (Data.Type == EMWTrackMotion::Roller)
         {
             Degrees = FMath::Fmod(Time * Data.Rate, 360.0);
-        }
-        else if (Data.Type == EMWTrackMotion::TrafficGate && TrafficLaneStates.IsValidIndex(Data.TrafficLaneIndex))
-        {
-            const FTrafficLaneState& Lane = TrafficLaneStates[Data.TrafficLaneIndex];
-            const double EdgeTime = Data.bAtLaneEnd ? Lane.DriveSeconds : 0;
-            const double Open = FMath::Clamp(1.0 - FMath::Abs(Lane.Phase - EdgeTime) * Data.Rate, 0.0, 1.0);
-            Degrees = Data.Amount * Open;
         }
         const FQuat Rotation(Data.Axis, FMath::DegreesToRadians(Degrees));
         for (const FMovedPart& Part : Motion.Parts)
@@ -578,22 +672,27 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha)
             Part.Component->SetRelativeTransform(Pose);
         }
     }
+    if (!Train.IsEmpty())
+    {
+        SetTrainBell(bTrainWarning);
+    }
 }
 
 // 원본 레일과 시간 설정에 맞춰 기차 부품·충돌·경고음을 갱신한다.
 void UMWTrackRuntimeComponent::UpdateTrain(double Time)
 {
     const double Interval = Piece.TrainInterval;
-    const int32 Cycle = FMath::FloorToInt(Time / Interval);
+    const int64 Cycle = FMath::FloorToInt64(Time / Interval);
     const double Phase = FMath::Fmod(Time, Interval);
-    constexpr double TransitSeconds = 2.5;
+    const double TransitSeconds = FMath::Min(Piece.TrainTransitSeconds, Piece.TrainInterval);
     if (Phase >= TransitSeconds)
     {
         SetTrainActive(false);
         return;
     }
     const FTransform& Rail = Piece.Rails[Cycle % Piece.Rails.Num()];
-    const double Distance = FMath::Lerp(-4400.0, 4400.0, Phase / TransitSeconds);
+    const double HalfLength = Piece.TrainTravelHalfLength;
+    const double Distance = FMath::Lerp(-HalfLength, HalfLength, Phase / TransitSeconds);
     FTransform Route = Rail;
     Route.AddToTranslation(Rail.GetUnitAxis(EAxis::Y) * Distance);
     for (int32 Index = 0; Index < Train.Num(); ++Index)
@@ -603,10 +702,13 @@ void UMWTrackRuntimeComponent::UpdateTrain(double Time)
             Visual->SetRelativeTransform(Piece.TrainParts[Index].Local * Route);
         }
     }
-    if (UPrimitiveComponent* Hit = TrainHitbox.Get())
+    if (UBoxComponent* Hit = TrainHitbox.Get())
     {
-        Hit->SetRelativeTransform(FTransform(TrainCenter) * Route);
+        const FVector LocalVelocity = Rail.GetUnitAxis(EAxis::Y) * (2.0 * HalfLength / TransitSeconds);
+        MoveHazardHitbox(*Hit, FTransform(TrainCenter) * Route, LocalVelocity,
+            GetDefault<UMWTrackRuntimeSettings>()->TrainImpact, bTrainActive && Cycle == PreviousTrainCycle, TrainContacts);
     }
+    PreviousTrainCycle = Cycle;
     SetTrainActive(true);
 }
 
@@ -623,9 +725,9 @@ void UMWTrackRuntimeComponent::SetTrainActive(bool bActive)
         if (UStaticMeshComponent* Visual = Part.Get())
             Visual->SetHiddenInGame(!bActive);
     }
-    if (UPrimitiveComponent* Hit = TrainHitbox.Get())
+    if (!bActive)
     {
-        Hit->SetCollisionEnabled(bActive ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+        TrainContacts.Vehicles.Reset();
     }
 }
 
@@ -667,7 +769,6 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
     AActor& Actor = *GetOwner();
     // 기존 교통 조합을 유지하도록 BP 참조에서 이전과 같은 짧은 클래스 이름을 읽는다.
     FRandomStream Random(FCrc::StrCrc32(*Piece.TrackClass.ToSoftObjectPath().GetAssetName()));
-    TrafficLaneStates.SetNum(Piece.TrafficLanes.Num());
     for (int32 LaneIndex = 0; LaneIndex < Piece.TrafficLanes.Num(); ++LaneIndex)
     {
         const FMWTrackTrafficLaneData& Lane = Piece.TrafficLanes[LaneIndex];
@@ -675,8 +776,41 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
         {
             continue;
         }
-        const double DriveSeconds = Lane.Length / Lane.Speed;
-        TrafficLaneStates[LaneIndex].DriveSeconds = DriveSeconds;
+        double EntryDistance = 0.0;
+        double ExitDistance = Lane.Length;
+        const FMotion* EntryHatch = nullptr;
+        const FMotion* ExitHatch = nullptr;
+        const FVector Forward = Lane.Start.GetUnitAxis(EAxis::Y);
+        const FVector Up = Lane.Start.GetUnitAxis(EAxis::Z);
+        if (Lane.Radius <= 0.f)
+        {
+            for (const FMotion& Motion : Motions)
+            {
+                const FMWTrackMotionData& Gate = Motion.Data;
+                if (Gate.Type != EMWTrackMotion::TrafficGate || Gate.TrafficLaneIndex != LaneIndex)
+                {
+                    continue;
+                }
+                const double GateDistance = FVector::DotProduct(
+                    Gate.Pivot.GetLocation() - Lane.Start.GetLocation(), Forward);
+                if (Gate.bAtLaneEnd)
+                {
+                    ExitDistance = FMath::Max(ExitDistance, GateDistance);
+                    if (Motion.TrafficAperture.IsValid)
+                    {
+                        ExitHatch = &Motion;
+                    }
+                }
+                else
+                {
+                    EntryDistance = FMath::Min(EntryDistance, GateDistance);
+                    if (Motion.TrafficAperture.IsValid)
+                    {
+                        EntryHatch = &Motion;
+                    }
+                }
+            }
+        }
         for (int32 Index = 0; Index < Lane.Slots; ++Index)
         {
             int32 Draw = Random.RandRange(1, Weight);
@@ -706,23 +840,40 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
             }
             Child->SetActorEnableCollision(false);
             Child->SetActorHiddenInGame(true);
-            const FBox Bounds = Child->CalculateComponentsBoundingBoxInLocalSpace(true);
+            FBox Bounds(ForceInit);
+            if (Choice->bUseAuthoredPose)
+            {
+                // 외형 부품만 합쳐 차종 루트와 시퀀서의 빈 기준점이 피격 박스를 늘리지 않게 한다.
+                TInlineComponentArray<UStaticMeshComponent*> Meshes(Child);
+                for (const UStaticMeshComponent* Mesh : Meshes)
+                {
+                    if (const UStaticMesh* Asset = Mesh->GetStaticMesh())
+                    {
+                        Bounds += Asset->GetBoundingBox().TransformBy(
+                            Mesh->GetComponentTransform().GetRelativeTransform(Child->GetActorTransform()));
+                    }
+                }
+            }
+            else
+            {
+                Bounds = Child->CalculateComponentsBoundingBoxInLocalSpace(true);
+            }
             if (!Bounds.IsValid)
             {
                 Visual->DestroyComponent();
                 continue;
             }
             const FVector Extent = Bounds.GetExtent();
-            const FRotator Correction(0, Extent.Y > Extent.X ? -90.0 : 0.0, 0);
-            const FBox AlignedBounds = Bounds.TransformBy(FTransform(Correction));
+            // 조립 전 카탈로그를 열어도 기존 차종 배치를 읽을 수 있다.
+            const FTransform VisualToLane = Choice->bUseAuthoredPose
+                ? Choice->VisualToLane : FTransform(FRotator(0, Extent.Y > Extent.X ? -90.0 : 0.0, 0));
+            const FBox AlignedBounds = Bounds.TransformBy(VisualToLane);
 
             UBoxComponent* Hit = NewObject<UBoxComponent>(&Actor, NAME_None, RF_Transient);
             Hit->InitBoxExtent(AlignedBounds.GetExtent());
             Hit->SetupAttachment(Actor.GetRootComponent());
             Hit->SetMobility(EComponentMobility::Movable);
             Hit->ComponentTags.Add(TrafficHitTag);
-            Hit->OnComponentBeginOverlap.AddDynamic(this, &UMWTrackRuntimeComponent::OnTrigger);
-            SetTriggerCollision(*Hit);
             Hit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Actor.AddInstanceComponent(Hit);
             GeneratedComponents.Add(Hit);
@@ -732,9 +883,58 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
             Slot.Visual = Visual;
             Slot.Hitbox = Hit;
             Slot.BoundsCenter = AlignedBounds.GetCenter();
-            Slot.VisualCorrection = Correction;
+            Slot.FrontDistance = AlignedBounds.Max.X;
+            Slot.RearDistance = AlignedBounds.Min.X;
+            Slot.VisualToLane = VisualToLane;
             Slot.LaneIndex = LaneIndex;
-            Slot.OffsetSeconds = Lane.Radius > 0 ? DriveSeconds * Index / Lane.Slots : LaneIndex * 0.75;
+            if (Lane.Radius > 0.f)
+            {
+                // 순환 차선은 한 바퀴의 호 길이를 사용해 차를 숨기거나 재배치하지 않는다.
+                Slot.DriveSeconds = UE_DOUBLE_TWO_PI * Lane.Radius / Lane.Speed;
+                Slot.OffsetSeconds = Slot.DriveSeconds * Index / Lane.Slots;
+            }
+            else
+            {
+                // 직선 차선의 입출구에서 앞뒤 차체 전체가 통과한 후 표시를 바꾼다.
+                Slot.StartDistance = EntryDistance - FMath::Max(0.0, Slot.FrontDistance);
+                const double EndDistance = ExitDistance - FMath::Min(0.0, Slot.RearDistance);
+                Slot.DriveSeconds = (EndDistance - Slot.StartDistance) / Lane.Speed;
+                Slot.OffsetSeconds = LaneIndex * 0.75;
+                if (EntryHatch && ExitHatch)
+                {
+                    const FVector Side = FVector::CrossProduct(Up, Forward);
+                    const auto ReadPortal = [&AlignedBounds, &Lane, &Forward, &Up, &Side](const FBox& Aperture)
+                    {
+                        FTrafficPortal Portal;
+                        const FVector Extent = Aperture.GetExtent();
+                        Portal.HalfLength = FVector::DotProduct(Extent, Forward.GetAbs());
+                        const double HalfWidth = FVector::DotProduct(Extent, Side.GetAbs());
+                        if (FMath::Max(-AlignedBounds.Min.X, AlignedBounds.Max.X) > Portal.HalfLength ||
+                            FMath::Max(-AlignedBounds.Min.Y, AlignedBounds.Max.Y) > HalfWidth)
+                        {
+                            return FTrafficPortal{};
+                        }
+                        const FVector ToCenter = Aperture.GetCenter() - Lane.Start.GetLocation();
+                        Portal.Distance = FVector::DotProduct(ToCenter, Forward);
+                        Portal.LateralOffset = Side * FVector::DotProduct(ToCenter, Side);
+                        // 차체 지붕이 닫힌 문 아랫면보다 낮은 곳에서 표시를 시작하고 끝낸다.
+                        Portal.Depth = FMath::Max(0.0, AlignedBounds.Max.Z - FVector::DotProduct(ToCenter, Up) +
+                            FVector::DotProduct(Extent, Up.GetAbs()));
+                        Portal.LiftSeconds = Portal.Depth / Lane.Speed;
+                        return Portal;
+                    };
+                    const FTrafficPortal Entry = ReadPortal(EntryHatch->TrafficAperture);
+                    const FTrafficPortal Exit = ReadPortal(ExitHatch->TrafficAperture);
+                    if (Entry.LiftSeconds > 0.0 && Exit.LiftSeconds > 0.0 && Exit.Distance > Entry.Distance)
+                    {
+                        Slot.Entry = Entry;
+                        Slot.Exit = Exit;
+                        Slot.StartDistance = Entry.Distance;
+                        Slot.DriveSeconds = Entry.LiftSeconds + (Exit.Distance - Entry.Distance) / Lane.Speed + Exit.LiftSeconds;
+                    }
+                }
+            }
+            Slot.RouteSeconds = Slot.DriveSeconds - Slot.Entry.LiftSeconds - Slot.Exit.LiftSeconds;
         }
     }
 }
@@ -751,9 +951,10 @@ void UMWTrackRuntimeComponent::SetTrafficActive(FTrafficSlot& Slot, bool bActive
     {
         Child->SetActorHiddenInGame(!bActive);
     }
-    if (Slot.Hitbox.IsValid())
+    if (!bActive)
     {
-        Slot.Hitbox->SetCollisionEnabled(bActive ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+        Slot.bOnRoad = false;
+        Slot.Contacts.Vehicles.Reset();
     }
 }
 
@@ -763,10 +964,12 @@ void UMWTrackRuntimeComponent::UpdateTraffic(double Time)
     for (FTrafficSlot& Slot : Traffic)
     {
         const FMWTrackTrafficLaneData& Lane = Piece.TrafficLanes[Slot.LaneIndex];
-        FTrafficLaneState& LaneState = TrafficLaneStates[Slot.LaneIndex];
-        const double Phase = FMath::Fmod(Time + Slot.OffsetSeconds, LaneState.DriveSeconds + Lane.SpawnDelay);
-        LaneState.Phase = Phase;
-        if (Phase >= LaneState.DriveSeconds)
+        const bool bCircular = Lane.Radius > 0.f;
+        const double PreviousPhase = Slot.Phase;
+        const double Period = Slot.DriveSeconds + (bCircular ? 0.0 : FMath::Max(0.f, Lane.SpawnDelay));
+        Slot.Phase = FMath::Fmod(Time + Slot.OffsetSeconds, Period);
+        const double Phase = Slot.Phase;
+        if (Phase >= Slot.DriveSeconds)
         {
             SetTrafficActive(Slot, false);
             continue;
@@ -774,6 +977,9 @@ void UMWTrackRuntimeComponent::UpdateTraffic(double Time)
 
         FVector Position = Lane.Start.GetLocation();
         FVector Heading = Lane.Start.GetUnitAxis(EAxis::Y);
+        const FVector Up = Lane.Start.GetUnitAxis(EAxis::Z);
+        const double TravelTime = Phase - Slot.Entry.LiftSeconds;
+        const bool bOnRoad = TravelTime >= 0.0 && TravelTime < Slot.RouteSeconds;
         if (Lane.Radius > 0)
         {
             const double Angle = Phase * Lane.Speed * Lane.Direction / Lane.Radius;
@@ -784,19 +990,109 @@ void UMWTrackRuntimeComponent::UpdateTraffic(double Time)
         }
         else
         {
-            Position += Heading * (Phase * Lane.Speed);
+            const double OnRoadTime = FMath::Clamp(TravelTime, 0.0, Slot.RouteSeconds);
+            Position += Heading * (Slot.StartDistance + OnRoadTime * Lane.Speed) +
+                FMath::Lerp(Slot.Entry.LateralOffset, Slot.Exit.LateralOffset, OnRoadTime / Slot.RouteSeconds);
+            if (TravelTime < 0.0)
+            {
+                Position -= Up * Slot.Entry.Depth * (1.0 - FMath::SmoothStep(0.0, Slot.Entry.LiftSeconds, Phase));
+            }
+            else if (TravelTime >= Slot.RouteSeconds && Slot.Exit.LiftSeconds > 0.0)
+            {
+                Position -= Up * Slot.Exit.Depth * FMath::SmoothStep(0.0, Slot.Exit.LiftSeconds, TravelTime - Slot.RouteSeconds);
+            }
         }
-        const FQuat Rotation = FRotationMatrix::MakeFromXZ(Heading, Lane.Start.GetUnitAxis(EAxis::Z)).ToQuat();
+        const FQuat Rotation = FRotationMatrix::MakeFromXZ(Heading, Up).ToQuat();
         if (Slot.Visual.IsValid())
         {
-            Slot.Visual->SetRelativeLocationAndRotation(Position, Rotation * Slot.VisualCorrection.Quaternion());
+            Slot.Visual->SetRelativeTransform(Slot.VisualToLane * FTransform(Rotation, Position));
         }
-        if (Slot.Hitbox.IsValid())
+        if (UBoxComponent* Hit = Slot.Hitbox.Get())
         {
-            Slot.Hitbox->SetRelativeLocationAndRotation(Position + Rotation.RotateVector(Slot.BoundsCenter), Rotation);
+            const FTransform HitPose(Rotation, Position + Rotation.RotateVector(Slot.BoundsCenter));
+            if (bOnRoad)
+            {
+                MoveHazardHitbox(*Hit, HitPose, Heading * Lane.Speed, GetDefault<UMWTrackRuntimeSettings>()->TrafficImpact,
+                    Slot.bOnRoad && (bCircular || Phase >= PreviousPhase), Slot.Contacts);
+            }
+            else
+            {
+                // 문 아래의 차량은 보이는 높이만 갱신한다. 같은 슬롯의 이전 도로 위치는 스윕하지 않는다.
+                Hit->SetRelativeTransform(HitPose);
+            }
         }
+        Slot.bOnRoad = bOnRoad;
         SetTrafficActive(Slot, true);
     }
+}
+
+void UMWTrackRuntimeComponent::MoveHazardHitbox(UBoxComponent& Box, const FTransform& Pose,
+                                                 const FVector& LocalVelocity, const FMWTrackHazardImpact& Impact,
+                                                 bool bContinuous, FHazardContacts& Contacts)
+{
+    const FVector Previous = Box.GetComponentLocation();
+    Box.SetRelativeTransform(Pose);
+    if (!GetOwner()->HasAuthority())
+    {
+        return;
+    }
+
+    if (!bContinuous)
+    {
+        Contacts.Vehicles.Reset();
+    }
+    const FVector Current = Box.GetComponentLocation();
+    const FVector WorldVelocity = GetOwner()->GetRootComponent()->GetComponentTransform().TransformVector(LocalVelocity);
+    const FVector Heading = FVector::VectorPlaneProject(WorldVelocity, FVector::UpVector).GetSafeNormal();
+    const FCollisionShape Shape = FCollisionShape::MakeBox(Box.GetScaledBoxExtent());
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(MWTrackHazard), false, GetOwner());
+    const FCollisionObjectQueryParams PawnObjects(ECC_Pawn);
+    TArray<FHitResult> Hits;
+    if (bContinuous && !Current.Equals(Previous))
+    {
+        GetWorld()->SweepMultiByObjectType(Hits, Previous, Current, Box.GetComponentQuat(), PawnObjects, Shape, Query);
+    }
+    else
+    {
+        // 생성 또는 경로 전환 시 이전 위치에서 현재 위치까지 한 번에 타격하지 않는다.
+        TArray<FOverlapResult> Overlaps;
+        GetWorld()->OverlapMultiByObjectType(Overlaps, Current, Box.GetComponentQuat(), PawnObjects, Shape, Query);
+        for (const FOverlapResult& Overlap : Overlaps)
+        {
+            if (UPrimitiveComponent* Component = Overlap.GetComponent())
+            {
+                Hits.Emplace(Overlap.GetActor(), Component, Current, FVector::ZeroVector);
+            }
+        }
+    }
+
+    TSet<TWeakObjectPtr<AMWVehiclePawn>> CurrentContacts;
+    for (const FHitResult& Hit : Hits)
+    {
+        AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(Hit.GetActor());
+        if (!Vehicle || Hit.GetComponent() != Vehicle->GetRootComponent() || CurrentContacts.Contains(Vehicle))
+        {
+            continue;
+        }
+        CurrentContacts.Add(Vehicle);
+        if (Contacts.Vehicles.Contains(Vehicle))
+        {
+            continue;
+        }
+        const FVector ContactCenter = bContinuous && !Hit.bStartPenetrating ? FVector(Hit.Location) : Current;
+        const FVector Away = FVector::VectorPlaneProject(
+            Vehicle->GetActorLocation() - ContactCenter, FVector::UpVector).GetSafeNormal();
+        const FVector Direction = (Heading + Away).GetSafeNormal(UE_SMALL_NUMBER, Heading);
+        const double ForwardSpeed = FMath::Clamp(FVector::DotProduct(WorldVelocity - Vehicle->GetVelocity(), Heading),
+            0.0, FMath::Max(0.0, static_cast<double>(Impact.MaxForwardSpeed)));
+        FVector Delta = Direction * ForwardSpeed + FVector::UpVector * FMath::Max(0.f, Impact.UpwardSpeed);
+        // 넉백 상한이 이동 장애물 속도보다 작아도 접촉 방향으로 계속 파고들지 않게 상대 속도를 맞춘다.
+        const FVector Separation = Away.IsNearlyZero() ? Heading : Away;
+        const double ClosingSpeed = FVector::DotProduct(WorldVelocity - Vehicle->GetVelocity() - Delta, Separation);
+        Delta += Separation * FMath::Max(0.0, ClosingSpeed);
+        CastChecked<UMWVehicleMovementComponent>(Vehicle->GetMovementComponent())->ApplyTrackHazardImpact(Delta);
+    }
+    Contacts.Vehicles = MoveTemp(CurrentContacts);
 }
 
 // 설정된 실제 트랙에만 원본 시간 기반 움직임·기차·롤러·교통을 갱신한다.
@@ -809,20 +1105,20 @@ void UMWTrackRuntimeComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
         return;
     }
     const double Time = FMath::Max(0.0, GetRaceTime());
-    float GateAlpha = 0.f;
+    double TrainPhase = 0.0;
+    double TrainTransitSeconds = 0.0;
     if (!Train.IsEmpty())
     {
         UpdateTrain(Time);
-        const double Phase = FMath::Fmod(Time, static_cast<double>(Piece.TrainInterval));
-        GateAlpha = static_cast<float>(FMath::Clamp(FMath::Min(4.0 - Phase, Phase + 0.25), 0.0, 1.0));
-        SetTrainBell(GateAlpha > 0.f);
+        TrainPhase = FMath::Fmod(Time, static_cast<double>(Piece.TrainInterval));
+        TrainTransitSeconds = FMath::Min(Piece.TrainTransitSeconds, Piece.TrainInterval);
     }
     if (!Traffic.IsEmpty())
     {
         UpdateTraffic(Time);
     }
     UpdateLift(Time, DeltaTime);
-    ApplyMotions(Time, GateAlpha);
+    ApplyMotions(Time, TrainPhase, TrainTransitSeconds);
     ApplyRollers();
     UpdateStartSignals();
 }

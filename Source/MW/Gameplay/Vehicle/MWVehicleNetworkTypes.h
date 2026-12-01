@@ -35,6 +35,10 @@ struct FMWVehicleDriveSnapshot
 	UPROPERTY()
 	uint32 LastProcessedMoveId = 0;
 
+	// 트랙 피격은 같은 입력 ACK라도 이전 표시 경로와 끊어야 한다.
+	UPROPERTY()
+	uint32 TrackHazardImpactId = 0;
+
 	// 서버의 주행 허용과 해당 경기 세대도 위치·스트림과 함께 전달한다.
 	UPROPERTY()
 	bool bDriveAllowed = false;
