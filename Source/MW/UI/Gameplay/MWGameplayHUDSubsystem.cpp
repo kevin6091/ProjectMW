@@ -17,6 +17,7 @@
 #include "Engine/StreamableManager.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -947,7 +948,8 @@ void UMWGameplayHUDSubsystem::PrefetchMatchResults(const AMWGameplayGameState& S
         }
     }
 
-    MatchResultsPreload = UMWAssetManager::GetStreamableManager().RequestAsyncLoad(Paths);
+    MatchResultsPreload = UMWAssetManager::GetStreamableManager().RequestAsyncLoad(Paths,
+        FStreamableDelegate::CreateUObject(this, &ThisClass::RefreshMatchResults));
 }
 
 void UMWGameplayHUDSubsystem::ReleaseMatchResultsPreload()
@@ -979,7 +981,8 @@ void UMWGameplayHUDSubsystem::RefreshMatchResults()
         RemoveMatchResults();
     }
     if (PIEPreview.IsEnabled() || !Controller || Progress.Results.IsEmpty()
-        || Progress.ResultsEpoch != Progress.RoundEpoch || AttemptedMatchResultsEpoch == Progress.ResultsEpoch)
+        || Progress.ResultsEpoch != Progress.RoundEpoch || AttemptedMatchResultsEpoch == Progress.ResultsEpoch
+        || (MatchResultsPreload && MatchResultsPreload->IsLoadingInProgress()))
     {
         return;
     }
@@ -993,6 +996,18 @@ void UMWGameplayHUDSubsystem::RefreshMatchResults()
     {
         MatchResultsWidget = Widget;
     }
+    else if (!bRetriedMatchResults && GetWorld())
+    {
+        // 로드 완료 뒤 바인딩이 준비되는 프레임만 한 번 더 기다리고, 계속 실패하면 기본 요약을 유지한다.
+        bRetriedMatchResults = true;
+        MatchResultsRetryTimer = GetWorld()->GetTimerManager().SetTimerForNextTick(
+            FTimerDelegate::CreateWeakLambda(this, [this]
+            {
+                MatchResultsRetryTimer.Invalidate();
+                AttemptedMatchResultsEpoch = INDEX_NONE;
+                RefreshMatchResults();
+            }));
+    }
     else
     {
         UE_LOG(LogMWInGameUI, Warning, TEXT("경기 결과 WBP를 표시하지 못해 기존 결과 요약을 유지합니다."));
@@ -1001,6 +1016,11 @@ void UMWGameplayHUDSubsystem::RefreshMatchResults()
 
 void UMWGameplayHUDSubsystem::RemoveMatchResults()
 {
+    if (UWorld* World = GetWorld(); World && MatchResultsRetryTimer.IsValid())
+    {
+        World->GetTimerManager().ClearTimer(MatchResultsRetryTimer);
+    }
+    bRetriedMatchResults = false;
     AttemptedMatchResultsEpoch = INDEX_NONE;
     AttemptedResultPhase.Reset();
     if (MatchResultsWidget)

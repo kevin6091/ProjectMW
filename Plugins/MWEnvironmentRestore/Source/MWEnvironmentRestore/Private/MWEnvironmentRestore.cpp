@@ -569,6 +569,7 @@ void AMWEnvironmentGenerator::BeginForegroundClearance(AActor& Camera, const FVe
         RestoreForeground();
         ForegroundCamera = &Camera;
     }
+    if (!ForegroundFocus.Equals(Focus)) LastForegroundProjection.Reset();
     ForegroundFocus = Focus;
 
     const FVector Eye = Camera.GetActorLocation();
@@ -580,18 +581,22 @@ void AMWEnvironmentGenerator::BeginForegroundClearance(AActor& Camera, const FVe
             It.RemoveCurrent();
             continue;
         }
-        if (!Mesh->IsVisible() || !Mesh->GetStaticMesh()
-            || !FMath::LineBoxIntersection(Mesh->Bounds.GetBox(), Eye, Focus, Focus - Eye)) continue;
+        const bool bWasHidden = HiddenForegroundMeshes.Contains(Mesh);
+        if ((!bWasHidden && !Mesh->IsVisible()) || !Mesh->GetStaticMesh()) continue;
         const FTransform& Transform = Mesh->GetComponentTransform();
         const FVector LocalEye = Transform.InverseTransformPosition(Eye);
         const FVector LocalFocus = Transform.InverseTransformPosition(Focus);
         const FBox Bounds = Mesh->GetStaticMesh()->GetBoundingBox();
-        if (FMath::LineBoxIntersection(Bounds, LocalEye, LocalFocus, LocalFocus - LocalEye))
+        const bool bObstructs = FMath::LineBoxIntersection(Mesh->Bounds.GetBox(), Eye, Focus, Focus - Eye)
+            && FMath::LineBoxIntersection(Bounds, LocalEye, LocalFocus, LocalFocus - LocalEye);
+        if (bObstructs == bWasHidden) continue;
+        Mesh->SetVisibility(!bObstructs);
+        if (bObstructs)
         {
             // 철골은 충돌하지 않으므로 Visibility 검사에서 빠진다. 카메라가 닿는 층만 로컬에서 가린다.
-            Mesh->SetVisibility(false);
             HiddenForegroundMeshes.Add(Mesh);
         }
+        else HiddenForegroundMeshes.Remove(Mesh);
     }
 }
 
@@ -661,30 +666,50 @@ void AMWEnvironmentGenerator::ClearForeground(const FSceneViewProjectionData& Pr
     for (const FIntPoint Key : ActiveTiles)
     {
         // 활성 타일 중 시점 앞의 표본 범위와 겹치는 장식 인스턴스만 검사한다.
-        if (FVector::DistSquared(TileCenter(Key), Eye) > FMath::Square(Range + TileBoundsRadiusCm)) continue;
+        const bool bNearView = FVector::DistSquared(TileCenter(Key), Eye) <= FMath::Square(Range + TileBoundsRadiusCm);
         for (const auto& Entry : Tiles.FindChecked(Key).Renderers)
         {
             UInstancedStaticMeshComponent* Renderer = Entry.Get();
             if (!Renderer || !Renderer->IsVisible() || !Renderer->GetStaticMesh() || Renderer->GetStaticMesh() == Plane) continue;
             const FBox LocalBounds = Renderer->GetStaticMesh()->GetBoundingBox();
             bool bChanged = false;
-            for (int32 Index : Renderer->GetInstancesOverlappingSphere(Eye, Range, true))
+            const auto Obstructs = [&](const FTransform& Transform)
             {
-                FTransform Current;
-                if (!Renderer->GetInstanceTransform(Index, Current, true) || Current.GetScale3D().IsNearlyZero()) continue;
-                const FVector Start = Current.InverseTransformPosition(Eye);
-                if (!Ends.ContainsByPredicate([&](const FVector& End)
+                if (Transform.GetScale3D().IsNearlyZero()) return false;
+                const FVector Start = Transform.InverseTransformPosition(Eye);
+                return Ends.ContainsByPredicate([&](const FVector& End)
                 {
-                    const FVector LocalEnd = Current.InverseTransformPosition(End);
+                    const FVector LocalEnd = Transform.InverseTransformPosition(End);
                     return FMath::LineBoxIntersection(LocalBounds, Start, LocalEnd, LocalEnd - Start);
-                })) continue;
-                const auto* Track = TrackInstancePoses.Find(Entry);
+                });
+            };
+            const auto* Track = TrackInstancePoses.Find(Entry);
+            auto* Hidden = HiddenForegroundInstances.Find(Entry);
+            if (Hidden)
+            {
+                // 축소된 인스턴스는 공간 질의에서 빠져도, 원래 표시 자세로 가림 해제를 판단한다.
+                for (auto It = Hidden->CreateIterator(); It; ++It)
+                {
+                    const auto* TrackPose = Track ? Track->Find(It.Key()) : nullptr;
+                    const FTransform& Display = TrackPose ? TrackPose->Display : It.Value();
+                    if (bNearView && Obstructs(Display)) continue;
+                    bChanged |= Renderer->UpdateInstanceTransform(It.Key(), Display, true, false, true);
+                    It.RemoveCurrent();
+                }
+            }
+            if (bNearView) for (int32 Index : Renderer->GetInstancesOverlappingSphere(Eye, Range, true))
+            {
+                if (Hidden && Hidden->Contains(Index)) continue;
+                FTransform Current;
+                if (!Renderer->GetInstanceTransform(Index, Current, true) || !Obstructs(Current)) continue;
                 const auto* TrackPose = Track ? Track->Find(Index) : nullptr;
-                HiddenForegroundInstances.FindOrAdd(Entry).Add(Index, TrackPose ? TrackPose->Original : Current);
+                if (!Hidden) Hidden = &HiddenForegroundInstances.FindOrAdd(Entry);
+                Hidden->Add(Index, TrackPose ? TrackPose->Original : Current);
                 Current.SetScale3D(FVector::ZeroVector);
                 Renderer->UpdateInstanceTransform(Index, Current, true, false, true);
                 bChanged = true;
             }
+            if (Hidden && Hidden->IsEmpty()) HiddenForegroundInstances.Remove(Entry);
             if (bChanged) Renderer->MarkRenderStateDirty();
         }
     }

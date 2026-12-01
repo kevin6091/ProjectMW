@@ -1,10 +1,54 @@
 #include "MWEnvironmentRestore.h"
 
 #include "Algo/AnyOf.h"
+#include "Chaos/TriangleMeshImplicitObject.h"
+#include "Collision.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "TimerManager.h"
+
+namespace
+{
+bool IntersectsTrackShape(const FMWTrackClearanceShape& Road, const FBox& WorldBounds,
+    const FBox& LocalDecoration, const FTransform& DecorationPose)
+{
+    if (!Road.Bounds.Intersect(WorldBounds)) return false;
+    UStaticMesh* Mesh = Road.Mesh.Get();
+    UBodySetup* Body = Mesh ? Mesh->GetBodySetup() : nullptr;
+    if (Body) Body->CreatePhysicsMeshes();
+    if (!Body || Body->TriMeshGeometries.IsEmpty())
+    {
+        return LocalDecoration.Intersect(Road.Bounds.InverseTransformBy(DecorationPose));
+    }
+
+    // 곡선 안쪽의 빈 영역은 바운딩 박스에 들어 있어도 실제 도로에 닿지 않는다.
+    const FBox Query = WorldBounds.ExpandBy(Road.Margin).InverseTransformBy(Road.MeshPose);
+    const FVector Center = LocalDecoration.GetCenter();
+    const FVector Scale = DecorationPose.GetScale3D().GetAbs();
+    if (Scale.GetMin() <= UE_SMALL_NUMBER) return false;
+    const FVector Extent = LocalDecoration.GetExtent() + FVector(Road.Margin) / Scale;
+    TArray<FVector> Vertices;
+    Vertices.SetNumUninitialized(3);
+    bool bHit = false;
+    for (const auto& Geometry : Body->TriMeshGeometries)
+    {
+        if (!Geometry || bHit) continue;
+        Geometry->VisitTriangles(Chaos::FAABB3(Query.Min, Query.Max), Road.MeshPose,
+            [&](const Chaos::FTriangle& Triangle, int32, int32, int32, int32)
+            {
+                if (bHit) return;
+                for (int32 Index = 0; Index < Vertices.Num(); ++Index)
+                {
+                    Vertices[Index] = DecorationPose.InverseTransformPosition(Triangle.GetVertex(Index)) - Center;
+                }
+                bHit = FSeparatingAxisPointCheck(Vertices, FVector::ZeroVector, Extent, false).bHit;
+            });
+    }
+    return bHit;
+}
+}
 
 AMWEnvironmentGenerator::FTrackSight AMWEnvironmentGenerator::MakeTrackSight(const FVector& Eye, const FBox& Target)
 {
@@ -43,14 +87,14 @@ AMWEnvironmentGenerator::FTrackSight AMWEnvironmentGenerator::MakeTrackSight(con
     return Sight;
 }
 
-void AMWEnvironmentGenerator::SetTrackCourseClearance(TArray<FBox> Bounds)
+void AMWEnvironmentGenerator::SetTrackCourseClearance(TArray<FMWTrackClearanceShape> Bounds)
 {
     if (TrackCourseBounds == Bounds) return;
     TrackCourseBounds = MoveTemp(Bounds);
     RefreshTrackClearance(TrackCourseMask);
 }
 
-void AMWEnvironmentGenerator::SetTrackPreviewClearance(TArray<FBox> Near, TArray<FBox> SightTargets, const FVector& Eye)
+void AMWEnvironmentGenerator::SetTrackPreviewClearance(TArray<FMWTrackClearanceShape> Near, TArray<FBox> SightTargets, const FVector& Eye)
 {
     if (TrackPreviewBounds == Near && TrackSightTargets == SightTargets && (SightTargets.IsEmpty() || TrackPreviewEye == Eye)) return;
     TrackPreviewBounds = MoveTemp(Near);
@@ -76,10 +120,10 @@ void AMWEnvironmentGenerator::RefreshTrackClearance(uint8 Mask)
 void AMWEnvironmentGenerator::ApplyTrackClearance(FTile& Tile, uint8 Mask)
 {
     const bool bPreview = Mask == TrackPreviewMask;
-    const TArray<FBox>& Bounds = bPreview ? TrackPreviewBounds : TrackCourseBounds;
+    const auto& Bounds = bPreview ? TrackPreviewBounds : TrackCourseBounds;
     const auto IntersectsRegion = [&](const FBox& Region)
     {
-        return Algo::AnyOf(Bounds, [&](const FBox& Box) { return Box.Intersect(Region); })
+        return Algo::AnyOf(Bounds, [&](const FMWTrackClearanceShape& Road) { return Road.Bounds.Intersect(Region); })
             || (bPreview && Algo::AnyOf(TrackSightVolumes, [&](const FTrackSight& Sight) { return Sight.Bounds.Intersect(Region); }));
     };
     const bool bInRegion = Tile.DecorationBounds.IsValid && IntersectsRegion(Tile.DecorationBounds);
@@ -94,10 +138,9 @@ void AMWEnvironmentGenerator::ApplyTrackClearance(FTile& Tile, uint8 Mask)
         const FBox& Local = Part.LocalBounds;
         if (!Local.IsValid) return false;
         const FBox WorldBounds = Local.TransformBy(Pose);
-        if (Algo::AnyOf(Bounds, [&](const FBox& Road)
+        if (Algo::AnyOf(Bounds, [&](const FMWTrackClearanceShape& Road)
         {
-            // 장식의 회전 전 경계에서도 확인해 회전으로 커진 월드 바운드 모서리의 오판을 줄인다.
-            return Road.Intersect(WorldBounds) && Local.Intersect(Road.InverseTransformBy(Pose));
+            return IntersectsTrackShape(Road, WorldBounds, Local, Pose);
         })) return true;
         if (!bPreview) return false;
 

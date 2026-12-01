@@ -323,8 +323,8 @@ void UMWEnvironmentGameplay::RefreshTrackSupports()
     bObservedOpenPlacement |= Session.bIsOpen;
     const bool bCanBuildSupports = !TrackSupportMesh.IsNull() && Generator->TryGetFloorZ(FloorZ);
     // 클라이언트에서는 설치 액터가 복제된 다음 틱에 고정 노면 충돌이 붙을 수 있다.
-    // 기존 준비 갱신에서 조회 가능한 컴포넌트가 달라졌을 때만 철골 관통을 다시 검사한다.
-    TSet<TWeakObjectPtr<UPrimitiveComponent>> ReadyRoads;
+    // 같은 충돌체에 복제 자세가 뒤늦게 적용되는 경우도 기존 준비 갱신에서 확인한다.
+    TMap<TWeakObjectPtr<UPrimitiveComponent>, FTransform> ReadyRoads;
     for (const FMWPlacedTrack& Piece : Session.PlacedTracks)
     {
         if (!IsValid(Piece.Actor))
@@ -336,12 +336,16 @@ void UMWEnvironmentGameplay::RefreshTrackSupports()
         {
             if (IsReadySupportRoad(*Road))
             {
-                ReadyRoads.Add(Road);
+                ReadyRoads.Add(Road, Road->GetComponentTransform());
             }
         }
     }
     if (SupportRoadComponents.Num() != ReadyRoads.Num() || Algo::AnyOf(ReadyRoads,
-        [this](const TWeakObjectPtr<UPrimitiveComponent>& Road) { return !SupportRoadComponents.Contains(Road); }))
+        [this](const auto& Road)
+        {
+            const FTransform* Previous = SupportRoadComponents.Find(Road.Key);
+            return !Previous || !Previous->Equals(Road.Value);
+        }))
     {
         SupportRoadComponents = MoveTemp(ReadyRoads);
         for (auto& Entry : TrackSupports) UpdateSupportBlockingPiece(Entry.Value, Session);
