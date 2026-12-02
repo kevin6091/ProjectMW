@@ -210,7 +210,7 @@ private:
     TObjectPtr<UAudioComponent> EngineAudio;
 
     float EngineAudioLoad = 0.f;
-    bool bEngineAudioStarted = false;
+    double NextEngineAudioAttempt = 0.0;
     bool bEngineAudioLoadFailed = false;
     void UpdateEngineAudio(float DeltaSeconds);
     void StopEngineAudio();

@@ -1,6 +1,7 @@
 #include "Gameplay/Vehicle/Visual/MWVehicleEngineAudioSettings.h"
 
 #include "Components/AudioComponent.h"
+#include "Engine/World.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Sound/SoundAttenuation.h"
@@ -62,29 +63,38 @@ void AMWVehiclePawn::UpdateEngineAudio(float DeltaSeconds)
         EngineAudio->RegisterComponent();
     }
 
-    const float NextLoad = bEngineAudioStarted
+    // Play()는 장치가 없으면 조용히 반환하며, 이미 시작한 보이스도 나중에 종료될 수 있다.
+    const bool bPlaying = EngineAudio->IsPlaying();
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!bPlaying && Now < NextEngineAudioAttempt)
+    {
+        return;
+    }
+    const float NextLoad = bPlaying
         ? FMath::FInterpTo(EngineAudioLoad, Load, DeltaSeconds, Settings.ResponseSpeed)
         : Load;
-    if (!bEngineAudioStarted || !FMath::IsNearlyEqual(EngineAudioLoad, NextLoad))
+    if (!bPlaying || !FMath::IsNearlyEqual(EngineAudioLoad, NextLoad))
     {
         EngineAudioLoad = NextLoad;
         EngineAudio->SetPitchMultiplier(FMath::Lerp(Settings.PitchRange.X, Settings.PitchRange.Y, EngineAudioLoad));
         EngineAudio->SetVolumeMultiplier(FMath::Lerp(Settings.VolumeRange.X, Settings.VolumeRange.Y, EngineAudioLoad));
     }
-    if (!bEngineAudioStarted)
+    if (!bPlaying)
     {
-        // 가청 범위를 벗어났을 때 프레임마다 루프를 다시 시작하지 않는다.
-        bEngineAudioStarted = true;
+        // PlayWhenSilent로 가상화된 보이스는 계속 활성 상태이므로 여기서 다시 시작되지 않는다.
+        const float RetrySeconds = FMath::IsFinite(Settings.RetrySeconds) && Settings.RetrySeconds > 0.f
+            ? Settings.RetrySeconds : UMWVehicleEngineAudioSettings::DefaultRetrySeconds;
+        NextEngineAudioAttempt = Now + RetrySeconds;
         EngineAudio->Play();
     }
 }
 
 void AMWVehiclePawn::StopEngineAudio()
 {
-    if (EngineAudio && bEngineAudioStarted)
+    if (EngineAudio && EngineAudio->IsPlaying())
     {
         EngineAudio->Stop();
-        bEngineAudioStarted = false;
-        EngineAudioLoad = 0.f;
     }
+    NextEngineAudioAttempt = 0.0;
+    EngineAudioLoad = 0.f;
 }

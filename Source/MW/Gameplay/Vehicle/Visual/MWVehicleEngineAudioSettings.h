@@ -25,6 +25,11 @@ public:
     UPROPERTY(Config)
     float ResponseSpeed = 6.0f;
 
+    // 출력 장치 재연결·보이스 할당 실패 때 차량마다 프레임 단위로 재생을 요청하지 않게 한다.
+    static constexpr float DefaultRetrySeconds = 1.f;
+    UPROPERTY(Config, meta = (ClampMin = "0.01", Units = "s"))
+    float RetrySeconds = DefaultRetrySeconds;
+
     UPROPERTY(Config)
     float InnerRadius = 950.0f;
 
