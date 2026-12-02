@@ -28,7 +28,7 @@ public:
 private:
     UPROPERTY(Config) TSoftClassPtr<class UUserWidget> LoadingWidgetClass;
 
-    // 설치된 추가 밉을 잠시 기다린다. 기본 리소스와 실제 첫 프레임 확인은 별도로 유지한다.
+    // 설치된 추가 밉과 선택 화면의 색 수렴에 각각 허용할 시간. 기본 리소스와 GPU 프레임은 항상 확인한다.
     UPROPERTY(Config, meta = (ClampMin = "0", Units = "s"))
     float FirstViewQualityWaitSeconds = 2.f;
 

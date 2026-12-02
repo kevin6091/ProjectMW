@@ -157,7 +157,9 @@ EMWRoomPhase AMWGameplayPlayerController::GetConstructionPresentationPhase() con
 
 void AMWGameplayPlayerController::ApplyGameplayInputMode(bool bRestoreConstructionFocus)
 {
-	if (!IsLocalController() || !HasActorBegunPlay())
+	// 로컬 플레이어 제거 중 UnPossess가 다시 호출되어도 종료 중인 월드에 위젯을 붙이지 않는다.
+	const UWorld* World = GetWorld();
+	if (!IsLocalController() || !HasActorBegunPlay() || IsActorBeingDestroyed() || !World || World->bIsTearingDown)
 	{
 		return;
 	}
