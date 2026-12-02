@@ -81,12 +81,13 @@ private:
 
     void SampleSpeed(const AMWVehiclePawn* Vehicle, double CurrentTime);
     void SampleLiveRank(const AMWGameplayGameState& State);
-    void AddLiveRankLabel();
+    void AddLiveRankSign();
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> DialMaterial;
-    UPROPERTY(Transient)
-    TObjectPtr<UTextBlock> RankLabel;
+    // Designer가 LiveRankSign을 제공하면 그 외형과 배치를 그대로 사용한다.
+    UPROPERTY(Transient, meta = (BindWidgetOptional))
+    TObjectPtr<UMWGameplaySignWidget> LiveRankSign;
 
     TWeakObjectPtr<const AMWVehiclePawn> ObservedVehicle;
 

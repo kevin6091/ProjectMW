@@ -144,6 +144,12 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "Race HUD", meta = (ClampMin = "0.04", ClampMax = "0.24"))
     float RivalIndicatorSize = .16f;
 
+    UPROPERTY(Config, EditAnywhere, Category = "Race HUD", meta = (ClampMin = "0", ClampMax = "1"))
+    float RivalIndicatorOccludedOpacity = .28f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Race HUD", meta = (ClampMin = "1"))
+    float RivalIndicatorFadeRate = 15.f;
+
     UPROPERTY(Config, EditAnywhere, Category = "MW|UI|Layout")
     FMWWaitingBoardLayout WaitingBoardLayout;
 

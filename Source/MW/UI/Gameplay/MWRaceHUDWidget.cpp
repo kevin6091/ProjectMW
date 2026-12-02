@@ -14,7 +14,6 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "System/GameState/MWGameplayGameState.h"
 #include "System/MWPlayerState.h"
-#include "UI/Common/MWParticipantPalette.h"
 #include "UI/Gameplay/MWGameplayHUDSubsystem.h"
 #include "UI/Gameplay/MWGameplaySignWidget.h"
 
@@ -67,7 +66,7 @@ void UMWRaceHUDWidget::NativeConstruct()
         StartWaitSign->SetVisibility(ESlateVisibility::Collapsed);
     }
     DialMaterial = Image_Dial ? Image_Dial->GetDynamicMaterial() : nullptr;
-    AddLiveRankLabel();
+    AddLiveRankSign();
 }
 
 void UMWRaceHUDWidget::NativeTick(const FGeometry& Geometry, float DeltaTime)
@@ -87,17 +86,25 @@ void UMWRaceHUDWidget::NativeTick(const FGeometry& Geometry, float DeltaTime)
     // 개발 맵에서는 아이템 슬롯만 미리 보는 경우에도 실제 경기 단계 배지를 숨긴다.
     UpdatePhase(Preview.IsEnabled() ? TOptional<EMWRoomPhase>() : Phase);
     SampleSpeed(bShowSpeed ? Vehicle : nullptr, World ? World->GetTimeSeconds() : 0.0);
-    if (RankLabel)
+    if (LiveRankSign)
     {
-        RankLabel->SetVisibility(bShowSpeed && LiveRank > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        LiveRankSign->SetVisibility(bShowSpeed && LiveRank > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
         if (LiveRank > 0 && LiveRank != DisplayedRank)
         {
             DisplayedRank = LiveRank;
-            RankLabel->SetText(FText::Format(NSLOCTEXT("MWGameplayUI", "LiveRank", "{0}위"), FText::AsNumber(LiveRank)));
-            if (const AMWPlayerState* Player = PC->GetPlayerState<AMWPlayerState>())
+            // 경기 표지는 언어 설정에 관계없이 영문 서수를 사용한다. 11~13은 끝자리와 무관하게 th다.
+            const TCHAR* Suffix = TEXT("th");
+            if (LiveRank % 100 < 11 || LiveRank % 100 > 13)
             {
-                RankLabel->SetColorAndOpacity(FSlateColor(GetDefault<UMWParticipantPalette>()->GetColorForMember(Player->GetLobbyMemberId())));
+                switch (LiveRank % 10)
+                {
+                case 1: Suffix = TEXT("st"); break;
+                case 2: Suffix = TEXT("nd"); break;
+                case 3: Suffix = TEXT("rd"); break;
+                default: break;
+                }
             }
+            LiveRankSign->SetLabel(FText::AsCultureInvariant(FString::Printf(TEXT("%d%s"), LiveRank, Suffix)));
         }
     }
 
@@ -161,26 +168,25 @@ void UMWRaceHUDWidget::SampleSpeed(const AMWVehiclePawn* Vehicle, double Current
     }
 }
 
-void UMWRaceHUDWidget::AddLiveRankLabel()
+void UMWRaceHUDWidget::AddLiveRankSign()
 {
     auto* Canvas = Cast<UCanvasPanel>(Panel_Speed->GetParent());
     const auto* SpeedSlot = Cast<UCanvasPanelSlot>(Panel_Speed->Slot);
-    if (RankLabel || !Canvas || !SpeedSlot) return;
+    if (LiveRankSign || !Canvas || !SpeedSlot) return;
 
-    RankLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LiveRankLabel"));
-    FSlateFontInfo Font = Text_Speed->GetFont();
-    Font.Size *= .7f;
-    RankLabel->SetFont(Font);
-    RankLabel->SetVisibility(ESlateVisibility::Collapsed);
-    UCanvasPanelSlot* RankSlot = Canvas->AddChildToCanvas(RankLabel);
+    LiveRankSign = WidgetTree->ConstructWidget<UMWGameplaySignWidget>(UMWGameplaySignWidget::StaticClass(), TEXT("LiveRankSign"));
+    LiveRankSign->FontSize = Text_Speed->GetFont().Size;
+    LiveRankSign->SetVisibility(ESlateVisibility::Collapsed);
+    UCanvasPanelSlot* RankSlot = Canvas->AddChildToCanvas(LiveRankSign);
     RankSlot->SetAnchors(SpeedSlot->GetAnchors());
     RankSlot->SetAlignment(FVector2D(.5, 1.0));
-    RankSlot->SetAutoSize(true);
+    const double SignSize = SpeedSlot->GetSize().GetMin() / 3.0;
+    RankSlot->SetSize(FVector2D(SignSize));
     RankSlot->SetZOrder(SpeedSlot->GetZOrder() + 1);
     // 계기판 WBP 슬롯의 기준점과 크기를 사용한다. PIE에서 자식 캐시 기하가 비어도 같은 위치에 붙는다.
     const FVector2D Top = SpeedSlot->GetPosition()
         + (FVector2D(.5, 0.0) - SpeedSlot->GetAlignment()) * SpeedSlot->GetSize();
-    RankSlot->SetPosition(Top - FVector2D(0.0, Font.Size * .25));
+    RankSlot->SetPosition(Top - FVector2D(0.0, LiveRankSign->FontSize * .25));
 }
 
 void UMWRaceHUDWidget::SampleLiveRank(const AMWGameplayGameState& State)

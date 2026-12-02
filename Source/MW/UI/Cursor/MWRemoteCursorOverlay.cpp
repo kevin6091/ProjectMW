@@ -38,13 +38,13 @@ UUserWidget* UMWRemoteCursorOverlay::FindCursorVisual(int32 PlayerId) const
 	return DesignBox ? Cast<UUserWidget>(DesignBox->GetContent()) : nullptr;
 }
 
-void UMWRemoteCursorOverlay::PresentCursor(int32 PlayerId, int32 StreamId, FVector2D Target,
+TOptional<FVector2D> UMWRemoteCursorOverlay::PresentCursor(int32 PlayerId, int32 StreamId, FVector2D Target,
 	UUserWidget* Visual, const FMWCursorVisualLayout& Layout, float DeltaTime)
 {
 	if (!CursorCanvas || !IsValid(Visual) || Target.ContainsNaN() || Layout.DesignSize.ContainsNaN()
 		|| Layout.DisplaySize.ContainsNaN() || Layout.Hotspot.ContainsNaN()
 		|| Layout.DesignSize.X <= 0 || Layout.DesignSize.Y <= 0
-		|| Layout.DisplaySize.X <= 0 || Layout.DisplaySize.Y <= 0) return;
+		|| Layout.DisplaySize.X <= 0 || Layout.DisplaySize.Y <= 0) return {};
 	UScaleBox* Host = CursorHosts.FindRef(PlayerId);
 	if (!Host)
 	{
@@ -78,6 +78,7 @@ void UMWRemoteCursorOverlay::PresentCursor(int32 PlayerId, int32 StreamId, FVect
 	const FVector2D PointerOffset = (Layout.DisplaySize - FittedSize) * 0.5 + Layout.Hotspot * FittedSize;
 	HostSlot->SetAlignment(PointerOffset / Layout.DisplaySize);
 	HostSlot->SetPosition(Next.Position);
+	return Next.Position;
 }
 
 void UMWRemoteCursorOverlay::EndCursorFrame()

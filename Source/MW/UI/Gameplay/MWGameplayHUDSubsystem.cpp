@@ -356,6 +356,27 @@ public:
     }
 
 private:
+    static FBox2D ProjectDrivenVehicle(const APlayerController& PC, FVector2D PixelToOverlay)
+    {
+        FBox2D ScreenBounds(ForceInit);
+        const AMWVehiclePawn* Vehicle = PC.GetPawn<AMWVehiclePawn>();
+        if (!Vehicle || PC.GetViewTarget() != Vehicle) return ScreenBounds;
+
+        FVector Origin, Extent;
+        Vehicle->GetActorBounds(false, Origin, Extent);
+        for (const double X : {-Extent.X, Extent.X})
+        for (const double Y : {-Extent.Y, Extent.Y})
+        for (const double Z : {-Extent.Z, Extent.Z})
+        {
+            FVector2D Pixels;
+            if (PC.ProjectWorldLocationToScreen(Origin + FVector(X, Y, Z), Pixels))
+            {
+                ScreenBounds += Pixels * PixelToOverlay;
+            }
+        }
+        return ScreenBounds;
+    }
+
     void UpdateRivalIndicators(const FGeometry& Geometry, APlayerController* PC,
         const AMWGameplayGameState* GS, float DeltaTime)
     {
@@ -374,6 +395,8 @@ private:
         }
 
         const auto* Settings = GetDefault<UMWGameplayHUDSubsystem>();
+        const FVector2D PixelToOverlay = Size / FVector2D(Width, Height);
+        const FBox2D DrivenVehicleBounds = ProjectDrivenVehicle(*PC, PixelToOverlay);
         const double MarkerSize = Size.GetMin() * FMath::Clamp(Settings->RivalIndicatorSize, .04f, .24f);
         const FVector2D Center = Size * .5;
         const FVector2D HalfSafe = Center * (1.0 - FMath::Clamp(Settings->RivalIndicatorInset, .01f, .25f) * 2.0)
@@ -403,7 +426,7 @@ private:
             }
 
             const FVector ViewSpace = EyeRotation.UnrotateVector(Location - Eye);
-            FVector2D Direction = bProjected ? Pixels * Size / FVector2D(Width, Height) - Center
+            FVector2D Direction = bProjected ? Pixels * PixelToOverlay - Center
                                              : FVector2D(ViewSpace.Y, -ViewSpace.Z);
             Direction = Direction.GetSafeNormal();
             if (Direction.IsNearlyZero()) Direction = FVector2D(0, 1);
@@ -438,7 +461,16 @@ private:
             }
             Marker->SetRacePresentation(GetPlayerTint(Player), Portrait->Get(), Direction);
             const FMWCursorVisualLayout Layout{FVector2D(MWPointerDesignSize), FVector2D(MarkerSize), Marker->GetRacePivot()};
-            Indicators->PresentCursor(Member, Epoch, Position, Marker, Layout, DeltaTime);
+            // 실제 보간 위치로 겹침을 확인해 표식이 도착하기 전에 흐려지거나 먼저 되돌아오지 않게 한다.
+            if (const auto Presented = Indicators->PresentCursor(Member, Epoch, Position, Marker, Layout, DeltaTime))
+            {
+                const FVector2D HalfMarker(MarkerSize * .5);
+                const FBox2D MarkerBounds(*Presented - HalfMarker, *Presented + HalfMarker);
+                const bool bCoversVehicle = DrivenVehicleBounds.bIsValid && DrivenVehicleBounds.Intersect(MarkerBounds);
+                const float Opacity = bCoversVehicle ? FMath::Clamp(Settings->RivalIndicatorOccludedOpacity, 0.f, 1.f) : 1.f;
+                Marker->SetRenderOpacity(FMath::FInterpTo(Marker->GetRenderOpacity(), Opacity, DeltaTime,
+                    FMath::Max(1.f, Settings->RivalIndicatorFadeRate)));
+            }
         }
         Indicators->EndCursorFrame();
     }
