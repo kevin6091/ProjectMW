@@ -172,7 +172,17 @@ TSoftObjectPtr<USoundWave> UMWUCMWorldMusic::GetDesiredTrack() const
     if (const auto* Gameplay = Cast<AMWGameplayGameState>(BoundState.Get()))
     {
         const auto Phase = Gameplay->GetRoomPhase();
-        if (Phase == EMWRoomPhase::PreparingRace || Phase == EMWRoomPhase::Countdown || Phase == EMWRoomPhase::Racing)
+        // 첫 트랙 선택부터 같은 테마를 유지해 배경과 음악이 함께 전환되게 한다.
+        switch (Phase)
+        {
+        case EMWRoomPhase::PreparingConstruction:
+        case EMWRoomPhase::TrackPlacement:
+        case EMWRoomPhase::ElementPlacement:
+        case EMWRoomPhase::PreparingRace:
+        case EMWRoomPhase::Countdown:
+        case EMWRoomPhase::Racing:
+        case EMWRoomPhase::RoundResults:
+        case EMWRoomPhase::MatchResults:
         {
             const FName ThemeId = Gameplay->GetRoomSettings().MapThemeId.GetTagName();
             const auto* Theme = ThemeTracks.FindByPredicate(
@@ -180,10 +190,10 @@ TSoftObjectPtr<USoundWave> UMWUCMWorldMusic::GetDesiredTrack() const
                 {
                     return Entry.MapThemeId == ThemeId;
                 });
-            if (Theme)
-            {
-                return Theme->Track;
-            }
+            return Theme ? Theme->Track : TSoftObjectPtr<USoundWave>{};
+        }
+        default:
+            break;
         }
     }
 
@@ -203,10 +213,9 @@ void UMWUCMWorldMusic::RefreshMusic()
     auto& Timers = World->GetTimerManager();
     const auto* GameInstance = World->GetGameInstance();
     const auto* LocalPlayer = GameInstance ? GameInstance->GetFirstLocalPlayerController(World) : nullptr;
-    const bool bNeedsPawn = BoundState.IsValid() && BoundState->IsA<AMWGameplayGameState>();
-    if (!Track.IsNull() && (!LocalPlayer || (bNeedsPawn && !LocalPlayer->GetPawn())))
+    if (!Track.IsNull() && !LocalPlayer)
     {
-        // 경기 상태가 먼저 복제될 수 있으므로 로컬 컨트롤러와 차량 소유가 준비된 뒤 곡을 요청한다.
+        // 첫 트랙 선택에는 Pawn이 없다. 로컬 컨트롤러가 준비되면 곡을 요청한다.
         if (!Timers.IsTimerActive(PlayerReadinessTimer))
         {
             Timers.SetTimer(PlayerReadinessTimer, this, &ThisClass::RefreshMusic, PlayerReadinessInterval, true);
