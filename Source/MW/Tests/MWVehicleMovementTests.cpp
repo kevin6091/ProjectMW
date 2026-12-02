@@ -971,6 +971,21 @@ bool FMWRaceDriveNetworkTest::RunTest(const FString& Parameters)
 	Scene.Input(1);
 	Pawn->TickPredictedDrive(1.f / 120.f);
 	TestEqual(TEXT("Fully ready owner predicts immediately"), Pawn->PredictedMoves.Num(), 1);
+	// 같은 ACK의 정면 피격이 차주가 마지막으로 본 위치보다 뒤에 도착하는 경우다.
+	const FVector BeforeTrafficHit = Pawn->DrivePresentation->GetComponentLocation();
+	const FVector AwayFromTraffic = -Pawn->GetActorForwardVector();
+	const double CarLength = 2.0 * Pawn->CollisionRoot->GetScaledBoxExtent().X;
+	++Pawn->ServerDriveSnapshot.Revision;
+	++Pawn->ServerDriveSnapshot.TrackHazardImpactId;
+	Pawn->ServerDriveSnapshot.Location = BeforeTrafficHit + AwayFromTraffic * CarLength;
+	Pawn->ServerDriveSnapshot.Velocity = AwayFromTraffic * 6500.0;
+	const float PresentationFrame = 1.f / 60.f;
+	Pawn->TickPredictedDrive(PresentationFrame);
+	Pawn->SmoothDrivePresentation(PresentationFrame);
+	const double FirstVisibleStep = FVector::DotProduct(Pawn->DrivePresentation->GetComponentLocation() - BeforeTrafficHit, AwayFromTraffic);
+	TestTrue(TEXT("Head-on traffic immediately displays the owner's rebound within one frame of physical travel"),
+		FirstVisibleStep > 0.0 && FirstVisibleStep <= Scene.Movement->Velocity.Size() * PresentationFrame + 0.1
+		&& FVector::DotProduct(Pawn->GetActorLocation() - BeforeTrafficHit, AwayFromTraffic) >= CarLength - 1.0);
 	Round.RaceStatus = EMWRaceStatus::Waiting;
 	Player->ApplyRoundStateFromServer(Round);
 	TestTrue(TEXT("Personal lock discards unacknowledged prediction"), Pawn->PredictedMoves.IsEmpty());
