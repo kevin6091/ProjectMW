@@ -39,6 +39,14 @@ enum class EMWTrackMotion : uint8
     Shuttle
 };
 
+UENUM(BlueprintType)
+enum class EMWPlatformRotation : uint8
+{
+    Continuous,
+    Outbound,
+    Inbound
+};
+
 // 트랙 루트 기준 충돌·트리거 형상과 연결할 움직임 정보를 보관한다.
 USTRUCT(BlueprintType)
 struct FMWTrackShapeData
@@ -107,6 +115,10 @@ struct FMWTrackMotionData
     // 회전하는 프로펠러처럼 발판 이동과 자체 회전을 함께 적용하는 부품이다.
     UPROPERTY(EditAnywhere, Category = "Track")
     bool bFollowsPlatform = false;
+
+    // 측면 추진기는 발판이 해당 방향으로 이동한 시간만큼만 회전한다.
+    UPROPERTY(EditAnywhere, Category = "Track", meta = (EditCondition = "bFollowsPlatform"))
+    EMWPlatformRotation PlatformRotation = EMWPlatformRotation::Continuous;
 };
 
 // 원본 기차 부품의 메시와 트랙 기준 상대 변환을 보관한다.

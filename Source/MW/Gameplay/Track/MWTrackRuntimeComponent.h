@@ -224,6 +224,8 @@ private:
     float LiftButtonDepth = 0.f;
 
     FVector PlatformOffset = FVector::ZeroVector;
+    double OutboundTravelSeconds = 0.0;
+    double InboundTravelSeconds = 0.0;
 
     bool bPreview = false;
 };

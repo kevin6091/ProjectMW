@@ -516,9 +516,12 @@ void UMWTrackRuntimeComponent::UpdateLift(double Time)
         const double HoldSeconds = FMath::Max(0.f, Lift->Data.EndpointHoldSeconds);
         const double HalfCycle = TravelSeconds + HoldSeconds;
         const double Clock = FMath::Fmod(Time, 2.0 * HalfCycle);
+        const double Completed = FMath::FloorToDouble(Time / (2.0 * HalfCycle)) * TravelSeconds;
+        OutboundTravelSeconds = Completed + FMath::Clamp(Clock - HoldSeconds, 0.0, TravelSeconds);
+        InboundTravelSeconds = Completed + FMath::Clamp(Clock - HalfCycle - HoldSeconds, 0.0, TravelSeconds);
         const double Alpha = FMath::Clamp((FMath::Fmod(Clock, HalfCycle) - HoldSeconds) / TravelSeconds, 0.0, 1.0);
         const double TravelFraction = Clock < HalfCycle ? Alpha : 1.0 - Alpha;
-        const double Offset = Lift->Data.Amount * (2.0 * FMath::SmoothStep(0.0, 1.0, TravelFraction) - 1.0);
+        const double Offset = Lift->Data.Amount * (2.0 * TravelFraction - 1.0);
         MovePlatformRiders(*RiderTrigger, Lift->Data.Axis.GetSafeNormal() * Offset);
         return;
     }
@@ -628,7 +631,10 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha, float 
         }
         else if (Data.Type == EMWTrackMotion::Roller)
         {
-            Degrees = FMath::Fmod(Time * Data.Rate, 360.0);
+            double RotationTime = Time;
+            if (Data.PlatformRotation == EMWPlatformRotation::Outbound) RotationTime = OutboundTravelSeconds;
+            if (Data.PlatformRotation == EMWPlatformRotation::Inbound) RotationTime = InboundTravelSeconds;
+            Degrees = FMath::Fmod(RotationTime * Data.Rate, 360.0);
         }
         else if (Data.Type == EMWTrackMotion::TrafficGate && TrafficLaneStates.IsValidIndex(Data.TrafficLaneIndex))
         {
