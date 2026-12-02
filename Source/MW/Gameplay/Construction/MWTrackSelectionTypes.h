@@ -64,15 +64,6 @@ struct MW_API FMWTrackSelectionSession
 };
 
 // 플레이어 한 명의 선택 상태
-USTRUCT()
-struct FMWCourseHazardChoice
-{
-	GENERATED_BODY()
-	UPROPERTY() FName Id;
-	UPROPERTY() int32 Slot = INDEX_NONE;
-	bool operator==(const FMWCourseHazardChoice&) const = default;
-};
-
 USTRUCT(BlueprintType)
 struct MW_API FMWPlayerTrackSelection
 {
@@ -92,8 +83,6 @@ struct MW_API FMWPlayerTrackSelection
 
 	UPROPERTY(BlueprintReadOnly)
 	bool bConfirmed = false;
-
-	UPROPERTY() FMWCourseHazardChoice OptionalHazard;
 };
 
 // 월드 커서 표시는 Hover/확정 상태와 별도로 복제한다.
@@ -143,8 +132,6 @@ struct MW_API FMWTrackSelectionReply
 
 	UPROPERTY(BlueprintReadOnly)
 	bool bAccepted = false;
-
-	UPROPERTY() FMWCourseHazardChoice RequestedHazard;
 
 	UPROPERTY(BlueprintReadOnly)
 	EMWTrackSelectionRejectReason Reason = EMWTrackSelectionRejectReason::None;

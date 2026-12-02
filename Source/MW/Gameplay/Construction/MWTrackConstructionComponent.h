@@ -56,8 +56,7 @@ public:
 	void UpdateHover(APlayerController* Requester, int32 SessionId, int32 Revision, int32 OfferId);
 	void UpdateCursor(APlayerController* Requester, int32 SessionId, int32 Revision,
 		int32 Sequence, bool bVisible, const FVector& WorldPosition);
-	FMWTrackSelectionReply ConfirmSelection(APlayerController* Requester, int32 SessionId, int32 Revision, int32 OfferId, int32 RequestId,
-		const FMWCourseHazardChoice& Hazard = {});
+	FMWTrackSelectionReply ConfirmSelection(APlayerController* Requester, int32 SessionId, int32 Revision, int32 OfferId, int32 RequestId);
 
 	UFUNCTION(BlueprintPure, Category = "MW|Construction")
 	const FMWTrackPlacementSession& GetPlacementSession() const { return PlacementSession; }

@@ -1,5 +1,4 @@
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
-#include "Gameplay/Construction/MWCourseHazard.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -490,13 +489,6 @@ EMWTrackPlacementResult UMWTrackConstructionComponent::PlaceTrack(APlayerControl
 	auto* Component = PS->GetPlayerConstructionComponent();
 	auto Player = Component->GetPlacement();
 	PublishTrack(*Prepared, Transform, Intent.Target, Intent.SourcePort);
-	const auto Choice = Component->GetSelection().OptionalHazard;
-	if (!Choice.Id.IsNone())
-	{
-		const bool bPlacedHazard = AMWCourseHazard::Place(*Prepared->Actor.Get(), Choice.Id, Choice.Slot);
-		UE_LOG(LogMWServer, Log, TEXT("[MWCourseHazard] member=%d road=%d hazard=%s slot=%d installed=%d"),
-			PS->GetLobbyMemberId(), PieceId, *Choice.Id.ToString(), Choice.Slot, bPlacedHazard);
-	}
 	PlacementSession.OpenEnds[0] = NextEnd;
 	PendingTracks.Remove(TWeakObjectPtr<AMWPlayerState>(PS));
 	// 설치가 끝난 참가자의 포인터는 남은 참가자의 배치 화면에서 제거한다.

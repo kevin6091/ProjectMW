@@ -7,8 +7,6 @@
 #include "Gameplay/Track/MWTrackRuntimeComponent.h"
 #include "Gameplay/Track/MWTrackRuntimeSettings.h"
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
-#include "Gameplay/Construction/MWCourseHazard.h"
-#include "Kismet/GameplayStatics.h"
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "Data/MWVehicleDriveData.h"
@@ -149,60 +147,6 @@ struct FScene
 		return State;
 	}
 };
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWCourseHazardInstallTest, "MW.Construction.OptionalCourseHazard",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FMWCourseHazardInstallTest::RunTest(const FString& Parameters)
-{
-	const auto& Settings = *GetDefault<UMWCourseHazardSettings>();
-	if (!TestTrue(TEXT("At least one independently placeable hazard is authored"), !Settings.Hazards.IsEmpty())) return false;
-	const FName Id = Settings.Hazards[0].Id;
-	const auto VerifyRoadLifetime = [this, &Settings, Id](bool bBegunPlay)
-	{
-		// OnDestroyed는 네이티브 UFUNCTION도 ProcessEvent를 거친다. 실제 경기처럼 월드의 액터 초기화부터 마친다.
-		MWVehicleTests::FScene Scene(FMWVehicleDriveConfig(), true);
-		Scene.World->GetSubsystem<UMWTrackRuntimeSubsystem>()->OnWorldBeginPlay(*Scene.World);
-		Scene.World->SetBegunPlay(bBegunPlay);
-		if (!TestTrue(TEXT("World actor callbacks can execute"), Scene.World->AreActorsInitialized())) return false;
-		for (const auto& Road : Settings.Roads)
-		{
-			UClass* Class = Road.Road.LoadSynchronous();
-			if (!Class) continue;
-			auto* Piece = Scene.World->SpawnActor<AActor>(Class, FVector(0, 0, 10000), FRotator::ZeroRotator);
-			if (!Piece) continue;
-			TestFalse(TEXT("An unknown slot cannot install a hazard"), AMWCourseHazard::Place(*Piece, Id, INDEX_NONE));
-			TestFalse(TEXT("An unregistered asset cannot be installed"), AMWCourseHazard::Place(*Piece, TEXT("Missing"), 0));
-			for (int32 Slot = 0; Slot < Road.Slots.Num(); ++Slot)
-			{
-				if (!AMWCourseHazard::Place(*Piece, Id, Slot)) continue;
-				TestFalse(TEXT("The same socket cannot be occupied twice"), AMWCourseHazard::Place(*Piece, Id, Slot));
-				TArray<AActor*> Spawned;
-				UGameplayStatics::GetAllActorsOfClass(Scene.World, AMWCourseHazard::StaticClass(), Spawned);
-				if (!TestEqual(TEXT("The socket creates exactly one independent actor"), Spawned.Num(), 1)) return false;
-				TestTrue(TEXT("The hazard has its source road as owner"), Spawned[0]->GetOwner() == Piece);
-				TestTrue(TEXT("The installed hazard replicates"), Spawned[0]->GetIsReplicated());
-				const TWeakObjectPtr<AActor> Installed = Spawned[0];
-				TestTrue(TEXT("The road is in the expected BeginPlay state"), Piece->HasActorBegunPlay() == bBegunPlay);
-				TestTrue(TEXT("The server accepted road destruction"), Piece->Destroy());
-				TestFalse(TEXT("The removed road is no longer valid"), IsValid(Piece));
-				if (!TestFalse(TEXT("Rolling the road back removes its hazard"), Installed.IsValid())) return false;
-				// 같은 월드와 같은 위치에서 새 소유 도로를 놓아 이전 설치물이 소켓을 점유하지 않는지도 본다.
-				AActor* Replacement = Scene.World->SpawnActor<AActor>(Class, FVector(0, 0, 10000), FRotator::ZeroRotator);
-				if (!TestNotNull(TEXT("The replacement road spawns"), Replacement)) return false;
-				const bool bRestored = TestTrue(TEXT("The replacement road can reuse the original socket"),
-					AMWCourseHazard::Place(*Replacement, Id, Slot));
-				Replacement->Destroy();
-				return bRestored;
-			}
-			Piece->Destroy();
-		}
-		AddError(TEXT("No eligible production socket accepted the configured hazard"));
-		return false;
-	};
-	const bool bPreBeginPlay = VerifyRoadLifetime(false);
-	const bool bPlaying = VerifyRoadLifetime(true);
-	return bPreBeginPlay && bPlaying;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWDriveConfigTest, "MW.Vehicle.ConfigValidation",
@@ -1376,6 +1320,12 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 			OfferedClasses.Add(Offer.TrackClass.ToSoftObjectPath());
 		}
 		TestEqual(TEXT("Production offers are distinct"), OfferedClasses.Num(), MWTrackSelection::OfferCount);
+		// 이전 설치물 행의 번호를 보내도 여섯 도로 이외에는 선점·설치할 수 없다.
+		const auto OutsideBoard = State->GetConstructionComponent()->ConfirmSelection(Controllers[0],
+			Selection.SelectionSessionId, Selection.OffersRevision, MWTrackSelection::OfferCount + 1, 1);
+		TestTrue(TEXT("The server rejects an offer outside the road selection board"),
+			!OutsideBoard.bAccepted && OutsideBoard.Reason == EMWTrackSelectionRejectReason::InvalidOffer);
+		TestFalse(TEXT("A rejected offer does not claim a road"), Players[0]->GetPlayerConstructionComponent()->GetSelection().bConfirmed);
 		return true;
 	}
 
