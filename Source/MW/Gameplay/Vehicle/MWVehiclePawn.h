@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "MWVehicleNetworkTypes.h"
 #include "Engine/EngineTypes.h"
+#include "Gameplay/Items/MWItemTypes.h"
 #include "MWVehiclePawn.generated.h"
 
 class UMWInputData;
@@ -91,7 +92,8 @@ public:
 
     // 서버가 고른 체크포인트 후보로 안전 이동한다. 성공한 후보에서만 속도를 초기화한다.
     bool RespawnAtCheckpoint(const FVector& Location, const FRotator& Rotation);
-    void ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees = 0.f);
+    void ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees = 0.f,
+        EMWItemId SourceItem = EMWItemId::None);
 	void ApplyTrackLiftDelta(const FVector& Delta);
     bool SetBodyMultipliers(float Size, float Mass, float TransitionDuration = 0.f);
     float GetBodySizeMultiplier() const { return BodySizeMultiplier; }

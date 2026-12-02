@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/NetSerialization.h"
 #include "GameFramework/Actor.h"
 #include "Gameplay/Items/MWItemTypes.h"
 #include "Kismet/GameplayStaticsTypes.h"
@@ -19,21 +20,23 @@ public:
     AMWItemBallisticProjectile();
     void Initialize(const UMWItemDefinitionData& Item, FPredictProjectilePathResult&& InFlightPath);
     virtual void Tick(float DeltaSeconds) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
     virtual void BeginPlay() override;
 
 private:
-    void ResolveImpact(const FVector& ImpactPoint);
+    void ResolveImpact(const FHitResult& Hit);
 
     UFUNCTION(NetMulticast, Reliable)
-    void MulticastPlayImpactSound(FVector_NetQuantize10 ImpactPoint, EMWItemId ItemId);
+    void MulticastPresentImpact(FVector_NetQuantize10 ImpactPoint, FVector_NetQuantizeNormal ImpactNormal, EMWItemId ItemId);
 
     UPROPERTY(VisibleAnywhere, Category = "MW|Items")
     TObjectPtr<UStaticMeshComponent> Mesh;
 
     FPredictProjectilePathResult FlightPath;
-    EMWItemId ImpactSoundItem = EMWItemId::None;
+    UPROPERTY(Replicated)
+    EMWItemId PresentationItem = EMWItemId::None;
     float ImpactRadius = 0.f;
     float KnockbackSpeed = 0.f;
     float ControlLockDuration = 0.f;

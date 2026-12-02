@@ -97,7 +97,7 @@ void AMWPlacedMine::HandleOverlap(UPrimitiveComponent*, AActor* OtherActor, UPri
     const FVector Direction = (Vehicle->GetActorLocation() - GetActorLocation()).GetSafeNormal();
     // 바깥쪽 넉백의 수평 성분을 두고 월드 Z로만 추가 속도를 준다.
     const FVector Knockback = (Direction.IsNearlyZero() ? GetActorUpVector() : Direction) * KnockbackSpeed;
-    Vehicle->ApplyItemHit(Knockback + FVector::UpVector * UpwardKnockbackSpeed, ControlLockDuration);
+    Vehicle->ApplyItemHit(Knockback + FVector::UpVector * UpwardKnockbackSpeed, ControlLockDuration, 0.f, EMWItemId::MineLayer);
     MulticastExplode();
     Destroy();
 }
@@ -109,7 +109,12 @@ void AMWPlacedMine::MulticastExplode_Implementation()
         UGameplayStatics::PlaySoundAtLocation(this, ExplosionSound.LoadSynchronous(), GetActorLocation());
         if (UNiagaraSystem* Effect = ExplosionEffect.LoadSynchronous())
         {
-            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, GetActorLocation(), GetActorRotation());
+            const UMWItemDefinitionData* Definition = UMWItemDefinitionData::FindById(EMWItemId::MineLayer);
+            const float Scale = Definition ? FMWItemPresentationData::GetEffectScale(
+                Definition->Presentation.ImpactEffectReferenceWidth, 2.0 * Definition->Mine.TriggerRadius) : 1.f;
+            const FTransform Spawn = Definition ? Definition->Presentation.ImpactPlacement.Resolve(GetActorTransform(), Scale)
+                : FTransform(GetActorQuat(), GetActorLocation());
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, Spawn.GetLocation(), Spawn.Rotator(), Spawn.GetScale3D());
         }
     }
 }

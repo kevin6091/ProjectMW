@@ -4,13 +4,18 @@
 #include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "Data/MWItemDefinitionData.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
+#include "Gameplay/Vehicle/MWVehicleSpringArmComponent.h"
 
+#include "Camera/CameraShakeBase.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
 #include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "LogChannel.h"
 #include "Kismet/GameplayStatics.h"
 #include "LevelSequence.h"
 #include "LevelSequenceActor.h"
@@ -20,11 +25,42 @@
 #include "MovieSceneBindingOverrides.h"
 #include "MovieSceneObjectBindingID.h"
 #include "Sound/SoundBase.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "TimerManager.h"
 
 const FName UMWItemComponent::BoosterBaseTag(TEXT("MWItemNode=sharedassets0.assets:1715"));
 const FName UMWItemComponent::BoosterBodyTag(TEXT("MWItemNode=sharedassets0.assets:1487"));
 const FName UMWItemComponent::BoosterNozzleTag(TEXT("MWItemNode=sharedassets0.assets:1645"));
+
+void UMWItemComponent::ClientPresentItemFeedback_Implementation(EMWItemId ItemId, bool bHit)
+{
+    const auto* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
+    const auto* Controller = Vehicle ? Cast<APlayerController>(Vehicle->GetController()) : nullptr;
+    if (!Controller || !Controller->IsLocalController() || Controller->GetViewTarget() != Vehicle)
+    {
+        return;
+    }
+    const UMWItemDefinitionData* Definition = ItemId == EMWItemId::Booster
+        ? BoosterDefinition.Get() : GetMountedItemDefinition(ItemId);
+    if (!Definition) return;
+
+    const FMWItemCameraFeedback& Feedback = bHit ? Definition->Presentation.HitFeedback : Definition->Presentation.UseFeedback;
+    if (auto* Boom = Cast<UMWVehicleSpringArmComponent>(Vehicle->CameraBoom))
+    {
+        Boom->HoldItemFeedback(Feedback.HoldTime);
+    }
+    if (Controller->PlayerCameraManager && Feedback.ShakeScale > 0.f)
+    {
+        if (UClass* Shake = Feedback.Shake.LoadSynchronous())
+        {
+            const UCameraShakeBase* ActiveShake = Controller->PlayerCameraManager->StartCameraShake(Shake, Feedback.ShakeScale);
+            UE_LOG(LogMWServer, Verbose, TEXT("[MWItems] Camera feedback pawn=%s item=%d hit=%d shake=%s hold=%.4f"),
+                *Vehicle->GetPathName(), static_cast<int32>(ItemId), bHit, *GetNameSafe(ActiveShake), Feedback.HoldTime);
+        }
+    }
+}
 
 USceneComponent* UMWItemComponent::FindVisualNode(const AActor& Visual, FName NodeTag)
 {
@@ -38,13 +74,14 @@ USceneComponent* UMWItemComponent::FindVisualNode(const AActor& Visual, FName No
     return nullptr;
 }
 
-FBox UMWItemComponent::GetLocalMeshBounds(const AActor& Actor)
+FBox UMWItemComponent::GetLocalMeshBounds(const AActor& Actor, const FTransform* Reference, const USceneComponent* Subtree)
 {
     FBox Bounds(ForceInit);
-    const FTransform ActorTransform = Actor.GetActorTransform();
+    const FTransform ActorTransform = Reference ? *Reference : Actor.GetActorTransform();
     for (const UStaticMeshComponent* Component : TInlineComponentArray<UStaticMeshComponent*>(&Actor))
     {
-        if (Component->IsVisible() && !Component->bHiddenInGame && Component->GetStaticMesh())
+        if (Component->IsVisible() && !Component->bHiddenInGame && Component->GetStaticMesh()
+            && (!Subtree || Component == Subtree || Component->IsAttachedTo(Subtree)))
         {
             Bounds += Component->GetStaticMesh()->GetBoundingBox().TransformBy(
                 Component->GetComponentTransform().GetRelativeTransform(ActorTransform));
@@ -280,20 +317,43 @@ void UMWItemComponent::StartBoosterJet()
 {
     if (USceneComponent* Nozzle = FindVisualNode(*BoosterVisual, BoosterNozzleTag))
     {
-        if (BoosterJetMesh)
+        if (UNiagaraSystem* Effect = BoosterDefinition ? BoosterDefinition->Presentation.UseEffect.LoadSynchronous() : nullptr)
+        {
+            const FMWItemPresentationData& Art = BoosterDefinition->Presentation;
+            FVector Forward = Nozzle->GetForwardVector();
+            if (FVector::DotProduct(Forward, GetOwner()->GetActorForwardVector()) < 0.0)
+            {
+                Forward *= -1.0;
+            }
+            // 효과가 로컬 -X로 분사되므로 기준점의 +X를 차량 전방과 같은 방향으로 맞춘다.
+            const FTransform NozzleSpace(FRotationMatrix::MakeFromXZ(Forward, Nozzle->GetUpVector()).ToQuat(),
+                Nozzle->GetComponentLocation());
+            const FBox PartBounds = GetLocalMeshBounds(*BoosterVisual, &NozzleSpace, Nozzle);
+            const FBox Bounds = PartBounds.IsValid ? PartBounds : GetLocalMeshBounds(*BoosterVisual, &NozzleSpace);
+            const float Scale = FMWItemPresentationData::GetEffectScale(Art.UseEffectReferenceWidth,
+                Bounds.IsValid ? Bounds.GetSize().Y : 0.0);
+            const FTransform Spawn = Art.UsePlacement.Resolve(NozzleSpace, Scale);
+            BoosterJet = UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Nozzle, NAME_None, Spawn.GetLocation(),
+                Spawn.Rotator(), Spawn.GetScale3D(), EAttachLocation::KeepWorldPosition, false, ENCPoolMethod::None);
+        }
+        if (!BoosterJet && BoosterJetMesh)
+        {
+            auto* MeshJet = NewObject<UStaticMeshComponent>(BoosterVisual, NAME_None, RF_Transient);
+            MeshJet->SetStaticMesh(BoosterJetMesh);
+            MeshJet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            MeshJet->SetCastShadow(false);
+            MeshJet->SetupAttachment(Nozzle);
+            MeshJet->RegisterComponent();
+            BoosterJet = MeshJet;
+        }
+        if (BoosterJet)
         {
             // 복제 콜백이 차량 틱보다 늦어도 일반 배기 입자가 불꽃과 같은 프레임에 남지 않게 한다.
             if (auto* Vehicle = Cast<AMWVehiclePawn>(GetOwner()))
             {
                 Vehicle->StopExhaustEffect();
             }
-            BoosterJet = NewObject<UStaticMeshComponent>(BoosterVisual, NAME_None, RF_Transient);
             BoosterJet->ComponentTags.Add(TEXT("BoosterExhaust"));
-            BoosterJet->SetStaticMesh(BoosterJetMesh);
-            BoosterJet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            BoosterJet->SetCastShadow(false);
-            BoosterJet->SetupAttachment(Nozzle);
-            BoosterJet->RegisterComponent();
         }
         if (BoosterFireSound)
         {

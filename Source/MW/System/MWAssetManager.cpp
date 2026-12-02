@@ -29,6 +29,7 @@ void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetP
         if (!Name.IsNone()) PackagesToCook.AddUnique(Name);
     };
     AddPackage(Pickups.CollectSound.ToSoftObjectPath());
+    AddPackage(Pickups.CollectEffect.ToSoftObjectPath());
     const auto* Mine = GetDefault<AMWPlacedMine>();
     AddPackage(Mine->MineVisualClass.ToSoftObjectPath());
     AddPackage(Mine->ExplosionEffect.ToSoftObjectPath());
@@ -51,7 +52,9 @@ void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetP
                     for (const FSoftObjectPath& Path : {Item->Icon.ToSoftObjectPath(), Art.VisualClass.ToSoftObjectPath(),
                         Art.Attach.ToSoftObjectPath(), Art.Use.ToSoftObjectPath(), Art.Loop.ToSoftObjectPath(),
                         Art.Detach.ToSoftObjectPath(), Art.UseSound.ToSoftObjectPath(), Art.ImpactSound.ToSoftObjectPath(),
-                        Art.LoopSound.ToSoftObjectPath(), Art.ExhaustMesh.ToSoftObjectPath()})
+                        Art.LoopSound.ToSoftObjectPath(), Art.ExhaustMesh.ToSoftObjectPath(),
+                        Art.UseEffect.ToSoftObjectPath(), Art.FlightEffect.ToSoftObjectPath(), Art.ImpactEffect.ToSoftObjectPath(),
+                        Art.UseFeedback.Shake.ToSoftObjectPath(), Art.HitFeedback.Shake.ToSoftObjectPath()})
                     {
                         AddPackage(Path);
                     }

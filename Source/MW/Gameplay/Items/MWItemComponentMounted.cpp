@@ -83,7 +83,8 @@ void UMWItemComponent::OnRep_MountedPresentation()
         LastPresentedUseEnd = UseEnd;
         if (AMWMountedItemPresentation* Visual = MountedVisual.Get())
         {
-            Visual->PlayUse(!bHasUsesRemaining);
+            const FTransform Launch(MountedPresentation.LaunchRotation, MountedPresentation.LaunchLocation);
+            Visual->PlayUse(!bHasUsesRemaining, Launch);
         }
     }
 }

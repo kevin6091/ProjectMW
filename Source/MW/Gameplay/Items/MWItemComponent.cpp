@@ -289,6 +289,7 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
         GetWorld()->GetTimerManager().SetTimer(MountUseTimer, this, &ThisClass::FinishMountUse,
             FMath::Max(static_cast<float>(MountUseEndsAt - Now), UE_KINDA_SMALL_NUMBER), false);
     }
+    ClientPresentItemFeedback(CurrentItemId, false);
     SetCurrentItem(bKeepHeldItem ? CurrentItemId : EMWItemId::None);
 }
 

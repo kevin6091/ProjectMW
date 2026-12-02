@@ -7,6 +7,8 @@
 #include "MWItemDefinitionData.generated.h"
 
 class AActor;
+class UCameraShakeBase;
+class UNiagaraSystem;
 class ULevelSequence;
 class USoundBase;
 class UStaticMesh;
@@ -174,6 +176,39 @@ struct FMWItemBallisticData
 };
 
 USTRUCT(BlueprintType)
+struct FMWItemCameraFeedback
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftClassPtr<UCameraShakeBase> Shake;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0"))
+	float ShakeScale = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "s"))
+	float HoldTime = 0.f;
+};
+
+USTRUCT(BlueprintType)
+struct FMWItemEffectPlacement
+{
+	GENERATED_BODY()
+
+	// 장착 메시의 임포트 배율과 독립된 기준점 좌표계다. 이동값은 cm, Scale은 연출 배율이다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FTransform Relative = FTransform::Identity;
+
+	FTransform Resolve(FTransform Anchor, float SizeScale) const
+	{
+		Anchor.SetScale3D(FVector::OneVector);
+		FTransform Result = Relative * Anchor;
+		Result.SetScale3D(Result.GetScale3D() * SizeScale);
+		return Result;
+	}
+};
+
+USTRUCT(BlueprintType)
 struct FMWItemPresentationData
 {
 	GENERATED_BODY()
@@ -212,6 +247,46 @@ struct FMWItemPresentationData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TSoftObjectPtr<UStaticMesh> ExhaustMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UNiagaraSystem> UseEffect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UNiagaraSystem> FlightEffect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UNiagaraSystem> ImpactEffect;
+
+	// 기준 폭은 제작된 Niagara가 단위 스케일에서 차지하는 실제 폭이다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "cm"))
+	float UseEffectReferenceWidth = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "cm"))
+	float FlightEffectReferenceWidth = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", Units = "cm"))
+	float ImpactEffectReferenceWidth = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemEffectPlacement UsePlacement;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemEffectPlacement FlightPlacement;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemEffectPlacement ImpactPlacement;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemCameraFeedback UseFeedback;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FMWItemCameraFeedback HitFeedback;
+
+	static float GetEffectScale(float ReferenceWidth, double SourceWidth)
+	{
+		return ReferenceWidth > UE_SMALL_NUMBER && SourceWidth > UE_SMALL_NUMBER
+			? static_cast<float>(SourceWidth / ReferenceWidth) : 1.f;
+	}
 
 	// 연출과 발사 위치 계산이 같은 차량 상단 기준을 사용한다.
 	FTransform GetMountRelativeToHull(double HullHalfHeight) const

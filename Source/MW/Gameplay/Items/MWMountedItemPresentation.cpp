@@ -4,6 +4,9 @@
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Data/MWItemDefinitionData.h"
+#include "Gameplay/Items/MWItemComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Engine/World.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -80,7 +83,7 @@ double AMWMountedItemPresentation::GetUseDuration(const UMWItemDefinitionData& D
         ? UseDuration + WindDownDuration + DetachDuration : 0.0;
 }
 
-void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
+void AMWMountedItemPresentation::PlayUse(bool bShouldDetach, const FTransform& Launch)
 {
     if (Stage == EStage::Attach)
     {
@@ -91,7 +94,7 @@ void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
         ReleaseSequence();
     }
     bDetachAfterUse = bShouldDetach;
-    bImpactSoundPlayed = false;
+    bImpactPresented = false;
     Stage = EStage::Use;
     if (!PlaySequence(*UseSequence))
     {
@@ -102,10 +105,31 @@ void AMWMountedItemPresentation::PlayUse(bool bShouldDetach)
     {
         UGameplayStatics::SpawnSoundAttached(UseSound, Visual->GetRootComponent());
     }
+    if (UseEffect)
+    {
+        const FMWItemPresentationData& Art = ItemDefinition->Presentation;
+        FTransform Anchor = Visual->GetActorTransform();
+        if (ItemDefinition->ItemId == EMWItemId::MortarLauncher)
+        {
+            Anchor = Launch;
+        }
+        else
+        {
+            const FTransform WorldSpace = FTransform::Identity;
+            const FBox Mesh = UMWItemComponent::GetLocalMeshBounds(*Visual, &WorldSpace);
+            if (Mesh.IsValid)
+            {
+                Anchor.SetLocation(FVector(Mesh.GetCenter().X, Mesh.GetCenter().Y, Mesh.Max.Z));
+            }
+        }
+        const FTransform Spawn = Art.UsePlacement.Resolve(Anchor, GetVisualEffectScale(Art.UseEffectReferenceWidth));
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, UseEffect, Spawn.GetLocation(), Spawn.Rotator(), Spawn.GetScale3D());
+    }
 }
 
 bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition, bool bAnimateAttach)
 {
+    ItemDefinition = &Definition;
     const FMWItemPresentationData& Art = Definition.Presentation;
     UClass* VisualClass = Art.VisualClass.LoadSynchronous();
     ULevelSequence* AttachSequence = Art.Attach.LoadSynchronous();
@@ -113,9 +137,11 @@ bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDef
     WindDownSequence = Art.WindDown.LoadSynchronous();
     DetachSequence = Art.Detach.LoadSynchronous();
     UseSound = Art.UseSound.LoadSynchronous();
+    UseEffect = Art.UseEffect.LoadSynchronous();
     if (Definition.ItemId == EMWItemId::Hammer)
     {
         ImpactSound = Art.ImpactSound.LoadSynchronous();
+        ImpactEffect = Art.ImpactEffect.LoadSynchronous();
         ImpactDelay = Definition.AreaHit.ImpactDelay;
     }
     const UBoxComponent* Hull = Cast<UBoxComponent>(Vehicle.GetRootComponent());
@@ -209,7 +235,7 @@ void AMWMountedItemPresentation::Tick(float DeltaSeconds)
     }
 
     const bool bPlaying = Player->IsPlaying();
-    if (Stage == EStage::Use && ImpactSound && !bImpactSoundPlayed
+    if (Stage == EStage::Use && (ImpactSound || ImpactEffect) && !bImpactPresented
         && (!bPlaying || (Player->GetCurrentTime().AsSeconds() - Player->GetStartTime().AsSeconds()) >= ImpactDelay))
     {
         if (!bPlaying)
@@ -219,7 +245,7 @@ void AMWMountedItemPresentation::Tick(float DeltaSeconds)
             Player->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(
                 Start.Time + Start.Rate.AsFrameTime(ImpactDelay), EUpdatePositionMethod::Jump));
         }
-        PlayImpactSound();
+        PlayImpactPresentation();
     }
     if (bPlaying)
     {
@@ -267,22 +293,62 @@ void AMWMountedItemPresentation::PlayMountSound(AActor& MountedVisual, bool bAtt
     UGameplayStatics::SpawnSoundAttached(Reference.LoadSynchronous(), MountedVisual.GetRootComponent());
 }
 
-void AMWMountedItemPresentation::PlayImpactSound()
+float AMWMountedItemPresentation::GetVisualEffectScale(float ReferenceWidth, const USceneComponent* Subtree) const
 {
-    bImpactSoundPlayed = true;
+    if (ReferenceWidth <= UE_SMALL_NUMBER)
+    {
+        return 1.f;
+    }
+    // 메시의 실제 장착 방향을 적용해 차량의 횡축에서 보이는 무기 폭을 읽는다.
+    const FTransform VehicleSpace(GetOwner()->GetActorQuat(), GetOwner()->GetActorLocation());
+    const FBox PartBounds = UMWItemComponent::GetLocalMeshBounds(*Visual, &VehicleSpace, Subtree);
+    const FBox Bounds = PartBounds.IsValid ? PartBounds : UMWItemComponent::GetLocalMeshBounds(*Visual, &VehicleSpace);
+    const double Width = Bounds.IsValid ? Bounds.GetSize().Y : 0.0;
+    return FMWItemPresentationData::GetEffectScale(ReferenceWidth, Width);
+}
+
+void AMWMountedItemPresentation::PlayImpactPresentation()
+{
+    bImpactPresented = true;
     const FName HeadTag(TEXT("MWItemNode=sharedassets0.assets:1580"));
+    const USceneComponent* Head = nullptr;
     FVector Location = Visual->GetActorLocation();
     for (const USceneComponent* Node : TInlineComponentArray<USceneComponent*>(Visual.Get()))
     {
         if (Node->ComponentHasTag(HeadTag))
         {
+            Head = Node;
             Location = Node->GetComponentLocation();
             break;
         }
     }
 
-    const UAudioComponent* Audio = UGameplayStatics::SpawnSoundAtLocation(this, ImpactSound, Location);
-    UE_LOG(LogTemp, Log, TEXT("[MWMountedItem] Impact audio spawned: %s"), Audio ? TEXT("yes") : TEXT("no"));
+    if (ImpactSound)
+    {
+        const UAudioComponent* Audio = UGameplayStatics::SpawnSoundAtLocation(this, ImpactSound, Location);
+        UE_LOG(LogTemp, Log, TEXT("[MWMountedItem] Impact audio spawned: %s"), Audio ? TEXT("yes") : TEXT("no"));
+    }
+    if (ImpactEffect)
+    {
+        const FTransform WorldSpace = FTransform::Identity;
+        const FBox HeadBounds = Head ? UMWItemComponent::GetLocalMeshBounds(*Visual, &WorldSpace, Head) : FBox(ForceInit);
+        FTransform Anchor(Location);
+        if (HeadBounds.IsValid)
+        {
+            const FVector Center = HeadBounds.GetCenter();
+            Anchor.SetLocation(FVector(Center.X, Center.Y, HeadBounds.Min.Z));
+            // 머리 메시가 노면을 스치는 경우 불꽃의 시작점과 법선을 실제 접촉면에 맞춘다.
+            FHitResult Surface;
+            if (const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
+                Vehicle && Vehicle->FindDrivingSurface(Center, HeadBounds.GetExtent().Size(), Surface))
+            {
+                Anchor = FTransform(FRotationMatrix::MakeFromZ(Surface.ImpactNormal).ToQuat(), Surface.ImpactPoint);
+            }
+        }
+        const FMWItemPresentationData& Art = ItemDefinition->Presentation;
+        const FTransform Spawn = Art.ImpactPlacement.Resolve(Anchor, GetVisualEffectScale(Art.ImpactEffectReferenceWidth, Head));
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ImpactEffect, Spawn.GetLocation(), Spawn.Rotator(), Spawn.GetScale3D());
+    }
 }
 
 void AMWMountedItemPresentation::ReleaseSequence()

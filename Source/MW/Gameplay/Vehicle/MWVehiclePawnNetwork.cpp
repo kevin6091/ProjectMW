@@ -1,4 +1,5 @@
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
+#include "Gameplay/Items/MWItemComponent.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "Gameplay/Vehicle/MWVehicleSpringArmComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePresentationComponent.h"
@@ -137,7 +138,8 @@ bool AMWVehiclePawn::IsItemControlLocked() const
 	return VehicleMovement && VehicleMovement->IsItemControlLocked();
 }
 
-void AMWVehiclePawn::ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees)
+void AMWVehiclePawn::ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees,
+	EMWItemId SourceItem)
 {
 	if (!HasAuthority() || !CanDrive() || KnockbackVelocity.ContainsNaN() || KnockbackVelocity.IsNearlyZero())
 	{
@@ -168,6 +170,10 @@ void AMWVehiclePawn::ApplyItemHit(const FVector& KnockbackVelocity, float Contro
 	}
 	PublishDriveSnapshot(false);
 	ForceNetUpdate();
+	if (SourceItem != EMWItemId::None && ItemComponent)
+	{
+		ItemComponent->ClientPresentItemFeedback(SourceItem, true);
+	}
 }
 
 void AMWVehiclePawn::PublishDriveSnapshot(bool bNewStream)

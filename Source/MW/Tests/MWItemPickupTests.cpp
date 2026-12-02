@@ -3,6 +3,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Camera/CameraShakeBase.h"
+#include "NiagaraSystem.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/LineBatchComponent.h"
@@ -84,6 +86,30 @@ bool FMWCoursePickupSupportedFloor::RunTest(const FString& Parameters)
 
 bool FMWMountedItemCatalog::RunTest(const FString& Parameters)
 {
+    // 복구된 정의에서 누락된 효과가 있어도 사운드만 재생되는 회귀를 잡는다.
+    for (EMWItemId Id : {EMWItemId::Booster, EMWItemId::GrowPotion, EMWItemId::Hammer,
+                        EMWItemId::MineLayer, EMWItemId::MortarLauncher})
+    {
+        const UMWItemDefinitionData* Item = UMWItemDefinitionData::FindById(Id);
+        if (!TestNotNull(TEXT("Effect-bearing item is registered"), Item)) continue;
+        const FMWItemPresentationData& Art = Item->Presentation;
+        const auto CheckFeedback = [this, Item](const FMWItemCameraFeedback& Feedback)
+        {
+            TestNotNull(Item->GetName() + TEXT(" resolves its camera shake"), Feedback.Shake.LoadSynchronous());
+            TestTrue(Item->GetName() + TEXT(" has active camera feedback"), Feedback.ShakeScale > 0.f && Feedback.HoldTime > 0.f);
+        };
+        CheckFeedback(Art.UseFeedback);
+        if (Id == EMWItemId::Hammer || Id == EMWItemId::MineLayer || Id == EMWItemId::MortarLauncher)
+            CheckFeedback(Art.HitFeedback);
+        if (Id != EMWItemId::Hammer && Id != EMWItemId::MineLayer)
+            TestNotNull(Item->GetName() + TEXT(" resolves its use effect"), Art.UseEffect.LoadSynchronous());
+        if (Id == EMWItemId::Hammer || Id == EMWItemId::MortarLauncher)
+            TestNotNull(Item->GetName() + TEXT(" resolves its impact effect"), Art.ImpactEffect.LoadSynchronous());
+        if (Id == EMWItemId::MortarLauncher)
+            TestNotNull(TEXT("Mortar resolves its flight effect"), Art.FlightEffect.LoadSynchronous());
+    }
+    TestNotNull(TEXT("Mine resolves its impact effect"), GetDefault<AMWPlacedMine>()->ExplosionEffect.LoadSynchronous());
+    TestNotNull(TEXT("Pickup resolves its collect effect"), GetDefault<UMWCoursePickupSettings>()->CollectEffect.LoadSynchronous());
     const UEnum* ItemEnum = StaticEnum<EMWItemId>();
     for (int32 Index = 0; Index < ItemEnum->NumEnums() - 1; ++Index)
     {

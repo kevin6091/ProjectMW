@@ -6,6 +6,7 @@
 #include "MWCoursePickupSettings.generated.h"
 
 class UStaticMesh;
+class UNiagaraSystem;
 class USoundBase;
 
 USTRUCT()
@@ -85,4 +86,7 @@ public:
 
     UPROPERTY(Config, EditAnywhere, Category = "Presentation")
     FMWPickupVisualPart Handle;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Presentation")
+    TSoftObjectPtr<UNiagaraSystem> CollectEffect;
 };

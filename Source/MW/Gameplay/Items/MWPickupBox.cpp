@@ -11,6 +11,8 @@
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "LogChannel.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
@@ -218,6 +220,18 @@ void AMWPickupBox::UpdateAvailability()
     if (USoundBase* Sound = GetDefault<UMWCoursePickupSettings>()->CollectSound.LoadSynchronous())
     {
         UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+    }
+
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        if (UNiagaraSystem* Effect = GetDefault<UMWCoursePickupSettings>()->CollectEffect.LoadSynchronous())
+        {
+            const UStaticMeshComponent* Top = LidVisual->GetStaticMesh() ? LidVisual : Visual;
+            FVector Location = Top->Bounds.Origin;
+            Location.Z += Top->Bounds.BoxExtent.Z;
+            // 초기 복제로 이미 소모된 상자는 표시 초기화 전에 걸러져 과거 획득 효과가 재생되지 않는다.
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, Location);
+        }
     }
 
     // 메시 하나로 구성된 테스트 상자는 열림 자세 없이 기존처럼 즉시 숨긴다.

@@ -53,7 +53,7 @@ void UMWItemComponent::ResolveHammerHit()
         HitVehicles.Add(Target);
         const FVector Away = (TargetHull->GetComponentLocation() - Attacker->GetActorLocation()).GetSafeNormal2D();
         const FVector Knockback = (Away.IsNearlyZero() ? Forward : Away) * Hit.KnockbackSpeed;
-        Target->ApplyItemHit(Knockback, Hit.ControlLockDuration, Hit.SpinDegrees);
+        Target->ApplyItemHit(Knockback, Hit.ControlLockDuration, Hit.SpinDegrees, HammerDefinition->ItemId);
     }
 }
 
