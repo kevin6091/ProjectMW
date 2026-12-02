@@ -367,8 +367,8 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     };
     const double Radius = Hammer->AreaHit.Radius;
     const FVector HullExtent = CastChecked<UBoxComponent>(Vehicle->GetRootComponent())->GetScaledBoxExtent();
-    const double CenterX = HullExtent.X + Radius;
-    AMWVehiclePawn* Edge = SpawnTarget(FVector(CenterX, HullExtent.Y + 175, 0));
+    const double CenterX = HullExtent.X + Hammer->AreaHit.GetCenterOffsetFromFront();
+    AMWVehiclePawn* Edge = SpawnTarget(FVector(CenterX, HullExtent.Y + Radius - 1.0, 0));
     AMWVehiclePawn* OutsideCircle = SpawnTarget(FVector(CenterX + HullExtent.X + Radius * .8, -HullExtent.Y - Radius * .8, 0));
     AMWVehiclePawn* Above = SpawnTarget(FVector(CenterX, 0, Hammer->AreaHit.HalfHeight + HullExtent.Z + 100));
     TestTrue(TEXT("The nearby target can drive before the strike"), Edge->CanDrive());

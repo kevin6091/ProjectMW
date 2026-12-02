@@ -21,7 +21,7 @@ void UMWItemComponent::ResolveHammerHit()
         return;
     }
     const FMWItemAreaHitData& Hit = HammerDefinition->AreaHit;
-    const FVector Center = Hull->GetComponentLocation() + Forward * (Hull->GetScaledBoxExtent().X + Hit.Radius);
+    const FVector Center = Hull->GetComponentLocation() + Forward * (Hull->GetScaledBoxExtent().X + Hit.GetCenterOffsetFromFront());
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(MWHammerHit), false, Attacker);
     TArray<FOverlapResult> Candidates;
     GetWorld()->OverlapMultiByObjectType(Candidates, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),

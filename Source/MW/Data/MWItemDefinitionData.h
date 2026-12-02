@@ -46,6 +46,12 @@ struct FMWItemAreaHitData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm"))
 	float Radius = 220.f;
 
+	// 차체 앞면에서 타격 중심까지의 수평 거리다. 미지정(-1)인 기존 정의는 반경을 사용한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "-1", Units = "cm"))
+	float CenterOffsetFromFront = -1.f;
+
+	float GetCenterOffsetFromFront() const { return CenterOffsetFromFront < 0.f ? Radius : CenterOffsetFromFront; }
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm"))
 	float HalfHeight = 70.f;
 
