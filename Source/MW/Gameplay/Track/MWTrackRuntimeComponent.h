@@ -139,6 +139,8 @@ private:
     // 복제된 시작 시각으로 발판 높이를 구하고 안전한 탑승자 사본에 이동량을 적용한다.
     void UpdateLift(double Time);
 
+    void MovePlatformRiders(FRiderTrigger& Trigger, const FVector& NewOffset);
+
     // 원본 축·기준 자세·진행 시간으로 복구 트랙 부품을 움직인다.
     void ApplyMotions(double Time, float GateAlpha, float DeltaTime);
 
@@ -221,7 +223,7 @@ private:
 
     float LiftButtonDepth = 0.f;
 
-    float LiftHeight = 0;
+    FVector PlatformOffset = FVector::ZeroVector;
 
     bool bPreview = false;
 };

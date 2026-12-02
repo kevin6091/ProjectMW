@@ -156,7 +156,7 @@ void UMWTrackRuntimeSubsystem::AttachTrack(AActor* Actor, bool bInitialWorldActo
     const bool bLift = (*Data)->Motions.ContainsByPredicate(
         [](const FMWTrackMotionData& Motion)
         {
-            return Motion.Type == EMWTrackMotion::Lift;
+            return Motion.Type == EMWTrackMotion::Lift || Motion.Type == EMWTrackMotion::Shuttle;
         });
     if (GetWorld()->GetNetMode() == NM_Client && bLift)
     {

@@ -488,11 +488,11 @@ void UMWTrackRuntimeComponent::ClearRiders()
     }
 }
 
-// 로컬 이동축과 현재 높이로 발판의 월드 이동량을 조회한다.
+// 발판의 로컬 이동량을 차량 보간에서 사용하는 월드 좌표로 변환한다.
 FVector UMWTrackRuntimeComponent::GetLiftWorldOffset() const
 {
     const AActor* Owner = GetOwner();
-    return IsValid(Owner) ? Owner->GetActorTransform().TransformVector(FVector(0, 0, LiftHeight)) : FVector::ZeroVector;
+    return IsValid(Owner) ? Owner->GetActorTransform().TransformVector(PlatformOffset) : FVector::ZeroVector;
 }
 
 // 복제된 시작 시각으로 발판 높이를 구하고 안전한 탑승자 사본에 이동량을 적용한다.
@@ -503,10 +503,23 @@ void UMWTrackRuntimeComponent::UpdateLift(double Time)
     const FMotion* Lift = Motions.FindByPredicate(
         [](const FMotion& Motion)
         {
-            return Motion.Data.Type == EMWTrackMotion::Lift;
+            return Motion.Data.Type == EMWTrackMotion::Lift || Motion.Data.Type == EMWTrackMotion::Shuttle;
         });
     if (!Lift || !RiderTrigger || Lift->Data.Rate <= 0.f || Lift->Data.Amount <= 0.f)
     {
+        return;
+    }
+    if (Lift->Data.Type == EMWTrackMotion::Shuttle)
+    {
+        // 양 끝에서 정차하고 서버 시간으로 왕복 위상을 계산해 늦게 합류해도 같은 위치를 표시한다.
+        const double TravelSeconds = 2.0 * Lift->Data.Amount / Lift->Data.Rate;
+        const double HoldSeconds = FMath::Max(0.f, Lift->Data.EndpointHoldSeconds);
+        const double HalfCycle = TravelSeconds + HoldSeconds;
+        const double Clock = FMath::Fmod(Time, 2.0 * HalfCycle);
+        const double Alpha = FMath::Clamp((FMath::Fmod(Clock, HalfCycle) - HoldSeconds) / TravelSeconds, 0.0, 1.0);
+        const double TravelFraction = Clock < HalfCycle ? Alpha : 1.0 - Alpha;
+        const double Offset = Lift->Data.Amount * (2.0 * FMath::SmoothStep(0.0, 1.0, TravelFraction) - 1.0);
+        MovePlatformRiders(*RiderTrigger, Lift->Data.Axis.GetSafeNormal() * Offset);
         return;
     }
     const double RiseSeconds = Lift->Data.Amount / Lift->Data.Rate;
@@ -554,27 +567,32 @@ void UMWTrackRuntimeComponent::UpdateLift(double Time)
         return;
     }
     const double Elapsed = Time - LiftActiveAt;
-    const float PreviousHeight = LiftHeight;
     // 서버 기준 시작 시각에서 높이를 다시 계산하면 늦은 복제나 프레임 정지 뒤에도 같은 높이를 복원한다.
     // 각 기기에서 프레임 간격을 따로 누적하면 승강기 위치가 서로 어긋난다.
     const double Height =
         Elapsed <= ReturnAt ? Elapsed * Lift->Data.Rate : Lift->Data.Amount - (Elapsed - ReturnAt) * Lift->Data.Rate;
-    LiftHeight = static_cast<float>(FMath::Clamp(Height, 0.0, static_cast<double>(Lift->Data.Amount)));
-    if (FMath::IsNearlyEqual(LiftHeight, PreviousHeight))
+    MovePlatformRiders(*RiderTrigger, FVector(0, 0, FMath::Clamp(Height, 0.0, static_cast<double>(Lift->Data.Amount))));
+}
+
+void UMWTrackRuntimeComponent::MovePlatformRiders(FRiderTrigger& Trigger, const FVector& NewOffset)
+{
+    const FVector LocalDelta = NewOffset - PlatformOffset;
+    if (LocalDelta.IsNearlyZero())
     {
         return;
     }
+    PlatformOffset = NewOffset;
 
     // Pawn 이동이 중첩 이벤트를 일으켜 갱신 중 탑승자 집합을 바꿀 수 있다.
     TArray<TWeakObjectPtr<AMWVehiclePawn>, TInlineAllocator<4>> Riders;
-    for (auto It = RiderTrigger->Riders.CreateIterator(); It; ++It)
+    for (auto It = Trigger.Riders.CreateIterator(); It; ++It)
     {
         if (It->IsValid())
             Riders.Add(*It);
         else
             It.RemoveCurrent();
     }
-    const FVector Delta = GetOwner()->GetActorTransform().TransformVector(FVector(0, 0, LiftHeight - PreviousHeight));
+    const FVector Delta = GetOwner()->GetActorTransform().TransformVector(LocalDelta);
     for (const TWeakObjectPtr<AMWVehiclePawn>& Rider : Riders)
     {
         if (AMWVehiclePawn* Vehicle = Rider.Get())
@@ -627,9 +645,9 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha, float 
                 continue;
             }
             FTransform Pose = Part.Rest;
-            if (Data.Type == EMWTrackMotion::Lift)
+            if (Data.Type == EMWTrackMotion::Lift || Data.Type == EMWTrackMotion::Shuttle)
             {
-                Pose.AddToTranslation(FVector(0, 0, LiftHeight));
+                Pose.AddToTranslation(PlatformOffset);
             }
             else if (Data.Type == EMWTrackMotion::LiftButton)
             {
@@ -640,6 +658,10 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha, float 
                 Pose.SetLocation(Data.Pivot.GetLocation() +
                                  Rotation.RotateVector(Part.Rest.GetLocation() - Data.Pivot.GetLocation()));
                 Pose.SetRotation(Rotation * Part.Rest.GetRotation());
+                if (Data.bFollowsPlatform)
+                {
+                    Pose.AddToTranslation(PlatformOffset);
+                }
             }
             Part.Component->SetRelativeTransform(Pose);
         }

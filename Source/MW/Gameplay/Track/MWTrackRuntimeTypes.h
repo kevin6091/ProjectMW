@@ -35,7 +35,8 @@ enum class EMWTrackMotion : uint8
     Roller,
     Barrier,
     TrafficGate,
-    LiftButton
+    LiftButton,
+    Shuttle
 };
 
 // 트랙 루트 기준 충돌·트리거 형상과 연결할 움직임 정보를 보관한다.
@@ -98,6 +99,14 @@ struct FMWTrackMotionData
 
     UPROPERTY(EditAnywhere, Category = "Track")
     bool bAtLaneEnd = false;
+
+    // 왕복 발판의 각 접합부에서 차가 안전하게 오르내릴 시간이다.
+    UPROPERTY(EditAnywhere, Category = "Track", meta = (ClampMin = "0", Units = "s"))
+    float EndpointHoldSeconds = 0.f;
+
+    // 회전하는 프로펠러처럼 발판 이동과 자체 회전을 함께 적용하는 부품이다.
+    UPROPERTY(EditAnywhere, Category = "Track")
+    bool bFollowsPlatform = false;
 };
 
 // 원본 기차 부품의 메시와 트랙 기준 상대 변환을 보관한다.
