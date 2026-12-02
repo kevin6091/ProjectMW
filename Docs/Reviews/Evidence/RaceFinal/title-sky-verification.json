@@ -1,0 +1,184 @@
+{
+  "sample_centers_norm": [
+    [
+      0.055,
+      0.16
+    ],
+    [
+      0.24,
+      0.19
+    ],
+    [
+      0.54,
+      0.17
+    ],
+    [
+      0.94,
+      0.29
+    ],
+    [
+      0.55,
+      0.455
+    ],
+    [
+      0.55,
+      0.49
+    ]
+  ],
+  "sample_window": "9 by 9 pixel median per channel in captured, uncompressed PNGs",
+  "images": [
+    {
+      "capture": "title-original-2s.png",
+      "render_size": [
+        1920,
+        1080
+      ],
+      "sha256": "b684e128902c89d22da25eaaf5c927c3f8274b072df9289018a35498097b4840",
+      "samples": [
+        [
+          125,
+          205,
+          225
+        ],
+        [
+          125,
+          205,
+          223
+        ],
+        [
+          125,
+          205,
+          223
+        ],
+        [
+          127,
+          204,
+          223
+        ],
+        [
+          125,
+          205,
+          223
+        ],
+        [
+          125,
+          205,
+          223
+        ]
+      ]
+    },
+    {
+      "capture": "sky-before-live.png",
+      "render_size": [
+        960,
+        540
+      ],
+      "sha256": "b471f5b0c27c8d465d941dc1d513e9110b0c7a8f21c38864673cb3ff652afdcf",
+      "samples": [
+        [
+          155,
+          186,
+          192
+        ],
+        [
+          172,
+          199,
+          204
+        ],
+        [
+          180,
+          204,
+          209
+        ],
+        [
+          159,
+          189,
+          195
+        ],
+        [
+          181,
+          205,
+          210
+        ],
+        [
+          212,
+          236,
+          240
+        ]
+      ]
+    },
+    {
+      "capture": "title-menu-clean.png",
+      "render_size": [
+        960,
+        540
+      ],
+      "sha256": "a8b3c551fa59a3e30cf6b9b6a146d6ece53e6a36db4cb92f0c7fb66f09e6eed7",
+      "samples": [
+        [
+          124,
+          205,
+          223
+        ],
+        [
+          124,
+          205,
+          223
+        ],
+        [
+          125,
+          205,
+          223
+        ],
+        [
+          125,
+          205,
+          223
+        ],
+        [
+          125,
+          205,
+          223
+        ],
+        [
+          125,
+          205,
+          223
+        ]
+      ]
+    }
+  ],
+  "before": {
+    "max_channel_error": 87,
+    "mean_absolute_channel_error": 27.944
+  },
+  "after": {
+    "max_channel_error": 2,
+    "mean_absolute_channel_error": 0.389
+  },
+  "original_camera": {
+    "id": "level0:3929",
+    "floor": "level0:1557",
+    "floor_layer": 16,
+    "camera_mask": 1000220471,
+    "floor_visible_to_camera": false
+  },
+  "assets": [
+    {
+      "path": "Content/Levels/L_Title_UCM_Integration_Dev.umap",
+      "base_cs": 44,
+      "sha256": "f6935e1f07188f46a8cc9364f575b3e98ce253a8fa635e409faee31177a049f3"
+    },
+    {
+      "path": "Content/UI/Common/M_UCM_TitleFlow_SourceClearColor.uasset",
+      "base_cs": 32,
+      "sha256": "11332ae6ab31d8e593904500c15e871bff3805eb66fae231ed563375012f9ce7"
+    }
+  ],
+  "clean_game": {
+    "map": "/Game/Levels/L_Title",
+    "connection": "MWConnectionLocal",
+    "command_line": "/Game/Levels/L_Title -game -MWConnectionLocal -windowed -ResX=960 -ResY=540 -NoSplash -NoLiveCoding -nosound -DDC=InstalledNoZenLocalFallback -DisablePlugins=PlasticSourceControl -AbsLog=C:/workspace/UE/ProjectMW/Saved/RaceFinalFollowup/title-sky-final-clean.log",
+    "has_runtime_probe": false
+  }
+}
