@@ -1,10 +1,12 @@
 // 같은 ItemComponent의 표시 구현이다. 부스터 외형·시퀀스·음향의 시작과 정리를 담당한다.
 
 #include "Gameplay/Items/MWItemComponent.h"
+#include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "Data/MWItemDefinitionData.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 
 #include "CollisionQueryParams.h"
+#include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -229,6 +231,10 @@ void UMWItemComponent::PlayBoosterAnimation(const TSoftObjectPtr<ULevelSequence>
     else
     {
         Player->Play();
+        if (bMovesBase)
+        {
+            AMWMountedItemPresentation::PlayMountSound(*BoosterVisual, SequenceAsset == BoosterAttach);
+        }
     }
 }
 
@@ -305,14 +311,27 @@ void UMWItemComponent::StopBoosterJet()
         BoosterJet->DestroyComponent();
     }
     BoosterJet = nullptr;
+    if (IsValid(BoosterLoopAudio))
+    {
+        BoosterLoopAudio->Stop();
+    }
+    BoosterLoopAudio = nullptr;
 }
 
-// 기존 부스터 사용 음원을 이어 재생한다. 이번 주석 정리에서 음량·재생 정책은 바꾸지 않는다.
+// 발사 시작 시퀀스 다음에 루프를 연결하고 같은 배기 수명에서 정리한다.
 void UMWItemComponent::PlayBoosterFireLoop()
 {
-    if (DisplayedFiringEnd > GetServerTime())
+    if (DisplayedFiringEnd > GetServerTime() && IsValid(BoosterVisual))
     {
         PlayBoosterAnimation(BoosterFireLoop, true);
+        if (USceneComponent* Nozzle = FindVisualNode(*BoosterVisual, BoosterNozzleTag); Nozzle && BoosterDefinition)
+        {
+            if (USoundBase* Loop = BoosterDefinition->Presentation.LoopSound.LoadSynchronous())
+            {
+                BoosterLoopAudio = UGameplayStatics::SpawnSoundAttached(Loop, Nozzle, NAME_None, FVector::ZeroVector,
+                    FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true);
+            }
+        }
     }
 }
 
@@ -357,6 +376,7 @@ void UMWItemComponent::OnRep_BoosterPresentation()
         DisplayedFiringEnd = BoosterPresentation.FiringEndsAt;
         Timers.ClearTimer(BoosterAnimationTimer);
         StopBoosterAnimation();
+        StopBoosterJet();
         RestoreBoosterPose();
         StartBoosterJet();
         PlayBoosterAnimation(BoosterFireStart);

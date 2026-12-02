@@ -58,6 +58,7 @@ public:
 	// 기존 트랙 효과의 요청만 보관한다. main의 Snapshot과 접지 판정은 유지한다.
 	void ApplyTrackBoost(float MinimumThrottle, float Duration);
 	void ApplyTrackSurfaceVelocity(const FVector& VelocityCmPerSecond, float Duration);
+	void ApplyTrackHazardImpact(const FVector& DeltaVelocity);
 
 	// 발판을 먼저 갱신하도록 약한 참조와 틱 선행 관계를 함께 관리한다.
 	void SetTrackLiftBase(AActor* Base);

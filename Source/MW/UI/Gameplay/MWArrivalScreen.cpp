@@ -84,9 +84,10 @@ class FMWArrivalFrame : public FSceneViewExtensionBase
 {
 public:
     FMWArrivalFrame(const FAutoRegister& Register, FViewport* InViewport, AActor& Camera, EMWRoomPhase InPhase,
-                    int32 InSession, int32 InRevision)
+                    int32 InSession, int32 InRevision, const FGuid& InAttempt, float InQualityWaitSeconds)
         : FSceneViewExtensionBase(Register), Viewport(InViewport), Scene(Camera.GetWorld()->Scene),
           ViewOwner(&Camera), Phase(InPhase), Session(InSession), Revision(InRevision),
+          Attempt(InAttempt), QualityWaitSeconds(FMath::Max(0.f, InQualityWaitSeconds)),
           Fence(RHICreateGPUFence(TEXT("MWArrivalScene"))) {}
 
     bool Matches(FViewport* InViewport, const AActor& Camera, EMWRoomPhase InPhase, int32 InSession, int32 InRevision) const
@@ -135,14 +136,21 @@ private:
         if (Sample)
         {
             if (!Sample->IsReady()) return false;
-            int32 Pitch = 0;
-            auto* Pixels = static_cast<const FColor*>(Sample->Lock(Pitch));
-            if (!Pixels) return false;
+            int32 Pitch = 0, BufferHeight = 0;
+            auto* Pixels = static_cast<const FColor*>(Sample->Lock(Pitch, &BufferHeight));
+            if (!Pixels || Pitch < Width || BufferHeight < Height)
+            {
+                if (Pixels) Sample->Unlock();
+                Sample.Reset();
+                return false;
+            }
             TArray<FColor> Current;
             for (int32 Y = 0; Y < Height; ++Y) Current.Append(Pixels + Y * Pitch, Width);
             Sample->Unlock();
             Sample.Reset();
 
+            const double Now = FPlatformTime::Seconds();
+            if (++ValidSamples == 1) FirstSampleTime = Now;
             int32 Difference = 0;
             if (Reference.Num() == Current.Num())
             {
@@ -156,11 +164,20 @@ private:
             if (Reference.IsEmpty() || Difference > 3 * Width * Height * 3)
             {
                 Reference = MoveTemp(Current);
-                StableSince = FPlatformTime::Seconds();
+                StableSince = Now;
                 StableSamples = 0;
             }
-            else if (++StableSamples >= 4 && FPlatformTime::Seconds() - StableSince >= .45)
+            else if (++StableSamples >= 4 && Now - StableSince >= .45)
                 return true;
+
+            // 회전하는 후보도 정상 첫 화면이다. 같은 목적지 뷰의 유효 표본을 두 번 읽은 뒤에만 색 수렴 대기를 끝낸다.
+            if (ValidSamples >= 2 && Now - FirstSampleTime >= QualityWaitSeconds)
+            {
+                UE_LOG(LogTemp, Display,
+                    TEXT("MWArrival scene quality fallback attempt=%s wait=%.3fs samples=%d meanRgbDelta=%.3f"),
+                    *Attempt.ToString(), Now - FirstSampleTime, ValidSamples, double(Difference) / (Width * Height * 3));
+                return true;
+            }
         }
 
         FRDGTextureRef SceneColor = Family.RenderTarget->GetRenderTargetTexture(Graph);
@@ -180,6 +197,8 @@ private:
     TSharedPtr<FRHIGPUTextureReadback, ESPMode::ThreadSafe> Sample;
     TArray<FColor> Reference;
     double StableSince = 0;
+    double FirstSampleTime = 0;
+    int32 ValidSamples = 0;
     int32 StableSamples = 0;
     int32 RenderedViews = 0;
     const FViewport* Viewport;
@@ -188,6 +207,8 @@ private:
     EMWRoomPhase Phase;
     int32 Session;
     int32 Revision;
+    FGuid Attempt;
+    float QualityWaitSeconds;
     FGPUFenceRHIRef Fence;
     TSharedRef<TAtomic<bool>, ESPMode::ThreadSafe> Submitted = MakeShared<TAtomic<bool>, ESPMode::ThreadSafe>(false);
     TAtomic<bool> Issued{false};
@@ -434,7 +455,8 @@ bool UMWArrivalScreen::Tick(float Delta)
     if (!Pending.IsEmpty()) Frame.Reset();
     else if (!Frame || !Frame->Matches(Client->Viewport, *Camera, Phase, Session, Revision))
     {
-        Frame = FSceneViewExtensions::NewExtension<FMWArrivalFrame>(Client->Viewport, *Camera, Phase, Session, Revision);
+        Frame = FSceneViewExtensions::NewExtension<FMWArrivalFrame>(Client->Viewport, *Camera, Phase, Session, Revision,
+            Attempt, FirstViewQualityWaitSeconds);
         UE_LOG(LogTemp, Display, TEXT("MWArrival ready attempt=%s world=%s camera=%s phase=%d session=%d revision=%d materials=%d t=%.6f"),
             *Attempt.ToString(), *World->GetName(), *Camera->GetName(), int32(Phase), Session, Revision, Materials.Num(), FPlatformTime::Seconds());
     }

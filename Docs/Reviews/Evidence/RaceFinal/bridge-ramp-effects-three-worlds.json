@@ -1,0 +1,100 @@
+{
+  "map": "L_Dev_Drive",
+  "actors": "서버 검증용 복제 트랙 4개",
+  "seconds": 8.021013300865889,
+  "views": {
+    "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive": {
+      "samples": 83,
+      "ring_traveled_deg": 477.56,
+      "pad_active_all_frames": 4,
+      "see_saws": {
+        "WoodBridge_SeeSaw": {
+          "deck_range": [
+            -0.765,
+            1.5
+          ],
+          "gear_range": [
+            -0.765,
+            1.5
+          ],
+          "max_abs_magnitude_error_deg": 0.0,
+          "max_gear_to_beam_deg": 0.0
+        },
+        "WoodBridge_SidewaysSeeSaw": {
+          "deck_range": [
+            -14.998,
+            14.976
+          ],
+          "gear_range": [
+            -14.976,
+            14.998
+          ],
+          "max_abs_magnitude_error_deg": 0.0,
+          "max_gear_to_beam_deg": 0.0
+        }
+      }
+    },
+    "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive": {
+      "samples": 83,
+      "ring_traveled_deg": 477.628,
+      "pad_active_all_frames": 4,
+      "see_saws": {
+        "WoodBridge_SeeSaw": {
+          "deck_range": [
+            -0.772,
+            1.5
+          ],
+          "gear_range": [
+            -0.772,
+            1.5
+          ],
+          "max_abs_magnitude_error_deg": 0.0,
+          "max_gear_to_beam_deg": 0.0
+        },
+        "WoodBridge_SidewaysSeeSaw": {
+          "deck_range": [
+            -15.0,
+            14.991
+          ],
+          "gear_range": [
+            -14.991,
+            15.0
+          ],
+          "max_abs_magnitude_error_deg": 0.0,
+          "max_gear_to_beam_deg": 0.0
+        }
+      }
+    },
+    "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive": {
+      "samples": 83,
+      "ring_traveled_deg": 477.628,
+      "pad_active_all_frames": 4,
+      "see_saws": {
+        "WoodBridge_SeeSaw": {
+          "deck_range": [
+            -0.772,
+            1.5
+          ],
+          "gear_range": [
+            -0.772,
+            1.5
+          ],
+          "max_abs_magnitude_error_deg": 0.0,
+          "max_gear_to_beam_deg": 0.0
+        },
+        "WoodBridge_SidewaysSeeSaw": {
+          "deck_range": [
+            -15.0,
+            14.991
+          ],
+          "gear_range": [
+            -14.991,
+            15.0
+          ],
+          "max_abs_magnitude_error_deg": 0.0,
+          "max_gear_to_beam_deg": 0.0
+        }
+      }
+    }
+  }
+}

@@ -13,6 +13,30 @@ class UBoxComponent;
 class UChildActorComponent;
 class UMaterialInstanceDynamic;
 
+// 서버가 하중에 따른 회전 구간을 보낸다. 빈 발판이 정지 진폭에 들어오면 모든 창이 같은 시계를 읽는다.
+USTRUCT()
+struct FMWSeeSawTurn
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    double StartedAt = 0.0;
+
+    UPROPERTY()
+    float StartAngle = 0.f;
+
+    UPROPERTY()
+    float TargetAngle = 0.f;
+
+    UPROPERTY()
+    float Rate = 0.f;
+
+    UPROPERTY()
+    bool bFreeSwing = true;
+
+    float AngleAt(double ServerTime, const FMWTrackMotionData& Data) const;
+};
+
 // 트랙과 수명을 같이하는 복구 기믹이다. 미리보기와 실제 경기 동작을 구분한다.
 UCLASS()
 class UMWTrackRuntimeComponent : public UActorComponent
@@ -65,6 +89,7 @@ private:
         TWeakObjectPtr<USceneComponent> Component;
 
         FTransform Rest;
+        double TrafficAngle = 0.0;
     };
 
     struct FMotion
@@ -72,6 +97,11 @@ private:
         FMWTrackMotionData Data;
 
         TArray<FMovedPart> Parts;
+        TArray<FMovedPart> Counterweights;
+        TWeakObjectPtr<UStaticMeshComponent> LitDoor;
+        TWeakObjectPtr<UPrimitiveComponent> DoorFloor;
+        FBox TrafficAperture = FBox(ForceInit);
+        FVector TrafficAxis = FVector::ZeroVector;
     };
 
     struct FRiderTrigger
@@ -81,6 +111,20 @@ private:
         TSet<TWeakObjectPtr<AMWVehiclePawn>> Riders;
     };
 
+    struct FHazardContacts
+    {
+        TSet<TWeakObjectPtr<AMWVehiclePawn>> Vehicles;
+    };
+
+    struct FTrafficPortal
+    {
+        FVector LateralOffset = FVector::ZeroVector;
+        double Distance = 0.0;
+        double HalfLength = 0.0;
+        double Depth = 0.0;
+        double LiftSeconds = 0.0;
+    };
+
     struct FTrafficSlot
     {
         TWeakObjectPtr<UChildActorComponent> Visual;
@@ -88,21 +132,27 @@ private:
         TWeakObjectPtr<UBoxComponent> Hitbox;
 
         FVector BoundsCenter;
+        double FrontDistance = 0;
+        double RearDistance = 0;
+        double StartDistance = 0;
+        double DriveSeconds = 0;
+        double RouteSeconds = 0;
+        double PeriodSeconds = 0;
+        double RoadScale = 1.0;
+        FTrafficPortal Entry;
+        FTrafficPortal Exit;
 
-        FRotator VisualCorrection;
+        FTransform VisualToLane;
 
         int32 LaneIndex = 0;
 
         double OffsetSeconds = 0;
 
-        bool bActive = false;
-    };
-
-    struct FTrafficLaneState
-    {
         double Phase = 0;
+        FHazardContacts Contacts;
 
-        double DriveSeconds = 0;
+        bool bActive = false;
+        bool bOnRoad = false;
     };
 
     // 유효한 차량과 현재 단계·권한을 검사해 원래 트랙 효과를 실행한다.
@@ -133,14 +183,24 @@ private:
     // 현재 슬롯의 교통 외형과 충돌 표시를 함께 바꾼다.
     void SetTrafficActive(FTrafficSlot& Slot, bool bActive);
 
+    // 연속 이동한 피격 박스의 경로를 서버에서 검사하고 접촉 시작만 전달한다.
+    void MoveHazardHitbox(UBoxComponent& Box, const FTransform& Pose, const FVector& LocalVelocity,
+                          const FMWTrackHazardImpact& Impact, bool bContinuous, FHazardContacts& Contacts);
+
     // 기존 경고음의 활성 상태를 전환하고 정지 시 재생 참조를 정리한다.
     void SetTrainBell(bool bActive);
 
     // 복제된 시작 시각으로 발판 높이를 구하고 안전한 탑승자 사본에 이동량을 적용한다.
     void UpdateLift(double Time);
 
+    void MovePlatformRiders(FRiderTrigger& Trigger, const FVector& NewOffset);
+
     // 원본 축·기준 자세·진행 시간으로 복구 트랙 부품을 움직인다.
-    void ApplyMotions(double Time, float GateAlpha, float DeltaTime);
+    void ApplyMotions(double Time, float DeltaTime, double TrainPhase, double TrainTransitSeconds);
+
+    void UpdateSeeSaw(const FMWTrackMotionData& Data, double Time, float DeltaTime);
+    void UpdateTimedDoors(double Time);
+    double GetTrafficGateOpenAmount(const FMotion& Gate) const;
 
     // 실제 롤러에 닿은 차량에 기존 표면 속도 API로 이동 효과를 전달한다.
     void ApplyRollers();
@@ -196,13 +256,15 @@ private:
 
     TWeakObjectPtr<UPrimitiveComponent> LiftButtonSurface;
 
-    TWeakObjectPtr<UPrimitiveComponent> TrainHitbox;
+    TWeakObjectPtr<UBoxComponent> TrainHitbox;
+    FHazardContacts TrainContacts;
+    int64 PreviousTrainCycle = INDEX_NONE;
 
     TWeakObjectPtr<UAudioComponent> Bell;
 
     TArray<FTrafficSlot> Traffic;
 
-    TArray<FTrafficLaneState> TrafficLaneStates;
+    double TrafficCycleRate = 1.0;
 
     bool bTrainActive = false;
 
@@ -221,7 +283,15 @@ private:
 
     float LiftButtonDepth = 0.f;
 
-    float LiftHeight = 0;
+    FVector PlatformOffset = FVector::ZeroVector;
+    double OutboundTravelSeconds = 0.0;
+    double InboundTravelSeconds = 0.0;
+
+    UPROPERTY(Replicated)
+    FMWSeeSawTurn SeeSawTurn;
+
+    TWeakObjectPtr<UPrimitiveComponent> SeeSawRide;
+    int64 LastDoorEvent = INDEX_NONE;
 
     bool bPreview = false;
 };

@@ -1,0 +1,29 @@
+{
+  "MortarLauncher": [
+    "S_MW_Mortar_Launch_771c9846",
+    "S_MW_Mortar_Explosion_ae18ad1f"
+  ],
+  "MineLayer": [
+    "S_MW_Lay_Mine_f45de1b1",
+    null
+  ],
+  "GrowPotion": [
+    "S_MW_Mushroom_Grow_b68b80c9",
+    null
+  ],
+  "dial_face": {
+    "before": [
+      0.3199999928474426,
+      0.46000000834465027
+    ],
+    "after": [
+      0.34499999284744265,
+      0.4850000083446503
+    ]
+  },
+  "pickup_final": {
+    "cycles_per_second": 0.75,
+    "emissive_mask": "T_PowerBlockMask_bd73de77.R",
+    "emissive_multiplier": 1.0
+  }
+}

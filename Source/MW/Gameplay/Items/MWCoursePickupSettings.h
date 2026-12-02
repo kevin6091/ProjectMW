@@ -6,6 +6,7 @@
 #include "MWCoursePickupSettings.generated.h"
 
 class UStaticMesh;
+class USoundBase;
 
 USTRUCT()
 struct FMWPickupVisualPart
@@ -72,6 +73,9 @@ public:
     // 필요하면 복잡한 조각을 클래스 단위로 제외할 수 있다.
     UPROPERTY(Config, EditAnywhere, Category = "Placement")
     TArray<TSoftClassPtr<AActor>> ExcludedTracks;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Presentation")
+    TSoftObjectPtr<USoundBase> CollectSound;
 
     UPROPERTY(Config, EditAnywhere, Category = "Presentation")
     FMWPickupVisualPart Body;

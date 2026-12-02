@@ -27,6 +27,9 @@ struct FMWTrackDefinition
 	UPROPERTY(EditAnywhere, Category = "Track")
 	TArray<FMWTrackMotionData> Motions;
 
+	UPROPERTY(EditAnywhere, Category = "Track|Door")
+	FMWTrackDoorTiming DoorTiming;
+
 	UPROPERTY(EditAnywhere, Category = "Track")
 	TArray<FTransform> RespawnPoints;
 
@@ -38,6 +41,13 @@ struct FMWTrackDefinition
 
 	UPROPERTY(EditAnywhere, Category = "Track")
 	float TrainInterval = 0;
+
+	// 레일 중앙에서 편성의 시작·종료 지점까지의 이동 거리다.
+	UPROPERTY(EditAnywhere, Category = "Track", meta = (Units = "cm", ClampMin = "1"))
+	float TrainTravelHalfLength = 4400.f;
+
+	UPROPERTY(EditAnywhere, Category = "Track", meta = (Units = "s", ClampMin = "0.01"))
+	float TrainTransitSeconds = 2.5f;
 
 	UPROPERTY(EditAnywhere, Category = "Track")
 	TObjectPtr<USoundBase> TrainBell;

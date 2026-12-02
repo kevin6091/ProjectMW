@@ -11,7 +11,7 @@ class UMWItemDefinitionData;
 class USoundBase;
 
 // 각 창에서 복제된 아이템의 외형을 장착하고 시퀀스만 재생한다.
-UCLASS(NotBlueprintable, Transient)
+UCLASS(Config = Game, NotBlueprintable, Transient)
 class AMWMountedItemPresentation : public AActor
 {
     GENERATED_BODY()
@@ -22,6 +22,14 @@ public:
     static AMWMountedItemPresentation* Equip(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition, bool bAnimateAttach);
     static double GetUseDuration(const UMWItemDefinitionData& Definition, bool bIncludeDetach);
     void PlayUse(bool bShouldDetach);
+
+    static void PlayMountSound(AActor& MountedVisual, bool bAttaching);
+
+    UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Item Audio")
+    TSoftObjectPtr<USoundBase> AttachSound;
+
+    UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Item Audio")
+    TSoftObjectPtr<USoundBase> DetachSound;
 
 private:
     enum class EStage : uint8 { Attach, Held, Use, WindDown, Detach };

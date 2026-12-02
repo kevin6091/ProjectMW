@@ -2,6 +2,7 @@
 
 #include "Components/ArrowComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
@@ -37,16 +38,32 @@ bool AMWPlayerStartManager::PreparePlayerStarts(int32 PlayerCount, const AActor*
 	}
 
 	FTransform StartFrame;
-	const TArray<FName>& Markers = GetDefault<UMWTrackRuntimeSettings>()->StartSlotMarkers;
+	FVector LineCenter = FVector::ZeroVector;
+	double LineHalfWidth = 0.0;
 	if (CourseStart)
 	{
-		FTransform LocalGrid;
-		if (Markers.Num() < PlayerCount || !MWTrackSnap::ReadStartGrid(*CourseStart, LocalGrid))
+		const FName LineName = GetDefault<UMWTrackRuntimeSettings>()->StartLineMeshComponent;
+		TInlineComponentArray<UStaticMeshComponent*> Meshes(CourseStart);
+		const UStaticMeshComponent* const* Line = Meshes.FindByPredicate([LineName](const UStaticMeshComponent* Mesh)
 		{
-			UE_LOG(LogMWServer, Error, TEXT("[MWRace] 시작 트랙의 그리드 또는 출발 표식 설정이 없습니다."));
+			return Mesh->GetFName() == LineName && Mesh->GetStaticMesh();
+		});
+		FTransform LocalGrid;
+		if (!Line || !MWTrackSnap::ReadStartGrid(*CourseStart, LocalGrid))
+		{
+			UE_LOG(LogMWServer, Error, TEXT("[MWRace] 시작 트랙의 그리드 또는 출발선 메시 %s를 찾지 못했습니다."), *LineName.ToString());
 			return false;
 		}
 		StartFrame = LocalGrid * CourseStart->GetActorTransform();
+		// 월드 회전과 관계없이 그리드 좌표에서 실제 체크무늬 출발선의 중심과 폭을 읽는다.
+		const FBoxSphereBounds Bounds = (*Line)->CalcBounds((*Line)->GetComponentTransform().GetRelativeTransform(StartFrame));
+		if (Bounds.ContainsNaN() || Bounds.BoxExtent.Y <= UE_KINDA_SMALL_NUMBER)
+		{
+			UE_LOG(LogMWServer, Error, TEXT("[MWRace] 출발선 메시 %s의 주행 폭이 유효하지 않습니다."), *LineName.ToString());
+			return false;
+		}
+		LineCenter = Bounds.Origin;
+		LineHalfWidth = Bounds.BoxExtent.Y;
 	}
 
 	TArray<FTransform, TInlineAllocator<4>> StartTransforms;
@@ -58,15 +75,10 @@ bool AMWPlayerStartManager::PreparePlayerStarts(int32 PlayerCount, const AActor*
 			StartTransforms.Add(Slot->GetComponentTransform());
 			continue;
 		}
-		FVector Position;
-		if (!MWTrackSnap::ReadStartSlot(*CourseStart, Markers[Index], Position))
-		{
-			UE_LOG(LogMWServer, Error, TEXT("[MWRace] 시작 트랙에 출발 표식 %s가 없습니다."), *Markers[Index].ToString());
-			return false;
-		}
-		// 바닥 표식에 테마에서 편집한 차량 시작 높이만 더한다.
-		Position += StartFrame.GetUnitAxis(EAxis::Z) * Slot->GetRelativeLocation().Z;
-		StartTransforms.Emplace(StartFrame.GetRotation(), Position);
+		// 출발선 폭을 실제 참가 인원으로 나눈 각 칸 중앙에 같은 전후 좌표로 세운다.
+		const double LaneCenter = (Index + 0.5) / PlayerCount;
+		const FVector Offset(0.0, FMath::Lerp(-LineHalfWidth, LineHalfWidth, LaneCenter), Slot->GetRelativeLocation().Z);
+		StartTransforms.Emplace(StartFrame.GetRotation(), StartFrame.TransformPosition(LineCenter + Offset));
 	}
 
 	SpawnedStarts.SetNum(SlotCount);

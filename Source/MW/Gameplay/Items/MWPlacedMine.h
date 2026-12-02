@@ -6,6 +6,7 @@
 
 struct FMWItemMineData;
 class UNiagaraSystem;
+class USoundBase;
 class UChildActorComponent;
 class USphereComponent;
 
@@ -24,11 +25,20 @@ public:
     UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Mine")
     TSoftObjectPtr<UNiagaraSystem> ExplosionEffect;
 
+    UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Mine")
+    TSoftObjectPtr<USoundBase> ArmedSound;
+
+    UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Mine")
+    TSoftObjectPtr<USoundBase> ExplosionSound;
+
 protected:
     virtual void BeginPlay() override;
 
 private:
     void Arm();
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastPlayArmedSound();
 
     UFUNCTION()
     void HandleOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent,

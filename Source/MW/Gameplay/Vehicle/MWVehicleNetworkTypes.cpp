@@ -6,6 +6,7 @@ bool FMWVehicleDriveSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bool&
 	Ar << StreamId;
 	Ar << Revision;
 	Ar << LastProcessedMoveId;
+	Ar.SerializeIntPacked(TrackHazardImpactId);
 	uint8 Allowed = bDriveAllowed ? 1 : 0;
 	Ar.SerializeBits(&Allowed, 1);
 	if (Ar.IsLoading())

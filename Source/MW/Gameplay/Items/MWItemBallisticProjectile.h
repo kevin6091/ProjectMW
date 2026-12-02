@@ -2,11 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Gameplay/Items/MWItemTypes.h"
 #include "Kismet/GameplayStaticsTypes.h"
 #include "MWItemBallisticProjectile.generated.h"
 
 class UStaticMeshComponent;
-struct FMWItemBallisticData;
+class UMWItemDefinitionData;
 
 // 발사 시 서버가 산출한 경로를 따라가고, 착탄 시점에 실제 차량을 판정한다.
 UCLASS()
@@ -16,7 +17,7 @@ class MW_API AMWItemBallisticProjectile : public AActor
 
 public:
     AMWItemBallisticProjectile();
-    void Initialize(const FMWItemBallisticData& Data, FPredictProjectilePathResult&& InFlightPath);
+    void Initialize(const UMWItemDefinitionData& Item, FPredictProjectilePathResult&& InFlightPath);
     virtual void Tick(float DeltaSeconds) override;
 
 protected:
@@ -25,10 +26,14 @@ protected:
 private:
     void ResolveImpact(const FVector& ImpactPoint);
 
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastPlayImpactSound(FVector_NetQuantize10 ImpactPoint, EMWItemId ItemId);
+
     UPROPERTY(VisibleAnywhere, Category = "MW|Items")
     TObjectPtr<UStaticMeshComponent> Mesh;
 
     FPredictProjectilePathResult FlightPath;
+    EMWItemId ImpactSoundItem = EMWItemId::None;
     float ImpactRadius = 0.f;
     float KnockbackSpeed = 0.f;
     float ControlLockDuration = 0.f;

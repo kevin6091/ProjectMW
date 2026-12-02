@@ -153,12 +153,13 @@ void UMWTrackRuntimeSubsystem::AttachTrack(AActor* Actor, bool bInitialWorldActo
         return;
     }
 
-    const bool bLift = (*Data)->Motions.ContainsByPredicate(
+    const bool bReplicatesMotion = (*Data)->Motions.ContainsByPredicate(
         [](const FMWTrackMotionData& Motion)
         {
-            return Motion.Type == EMWTrackMotion::Lift;
+            return Motion.Type == EMWTrackMotion::Lift || Motion.Type == EMWTrackMotion::Shuttle ||
+                   Motion.Type == EMWTrackMotion::SeeSaw;
         });
-    if (GetWorld()->GetNetMode() == NM_Client && bLift)
+    if (GetWorld()->GetNetMode() == NM_Client && bReplicatesMotion)
     {
         // 서버가 같은 컴포넌트를 복제하므로 클라이언트에서 별도 생성해 이중 이동시키지 않는다.
         return;
@@ -166,10 +167,10 @@ void UMWTrackRuntimeSubsystem::AttachTrack(AActor* Actor, bool bInitialWorldActo
     UMWTrackRuntimeComponent* Runtime = NewObject<UMWTrackRuntimeComponent>(Actor);
     Actor->AddInstanceComponent(Runtime);
     Runtime->Configure(**Data);
-    Runtime->SetIsReplicated(bLift);
+    Runtime->SetIsReplicated(bReplicatesMotion);
     Runtime->RegisterComponent();
     // 레벨에 저장된 승강기도 액터 채널이 있어야 작동 시각이 복제된다.
-    if (bLift && bInitialWorldActor && GetWorld()->GetNetMode() != NM_Client)
+    if (bReplicatesMotion && bInitialWorldActor && GetWorld()->GetNetMode() != NM_Client)
     {
         // 탑승자가 트랙 원점에서 멀어도 발판의 복제가 끊기지 않도록 기존 확정 트랙과 같은 가시성 규칙을 쓴다.
         Actor->bAlwaysRelevant = true;

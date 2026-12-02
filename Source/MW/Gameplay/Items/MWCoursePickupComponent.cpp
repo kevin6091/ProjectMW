@@ -17,7 +17,12 @@ bool UMWCoursePickupComponent::HasStationaryRoad(const FMWPlacedTrack& Track, co
     }
 
     const FMWTrackDefinition* Data = Runtime.FindTrackDefinition(Track.TrackClass);
-    return Data && Data->Motions.IsEmpty() && Data->TrafficLanes.IsEmpty() && Data->TrainParts.IsEmpty();
+    return Data && Data->TrafficLanes.IsEmpty() && Data->TrainParts.IsEmpty() &&
+        !Data->Motions.ContainsByPredicate([](const FMWTrackMotionData& Motion)
+        {
+            // 불고리처럼 도로와 충돌이 없는 장식 회전은 아이템을 놓을 수 있는 노면을 바꾸지 않는다.
+            return Motion.Type != EMWTrackMotion::LoopingRotation;
+        });
 }
 
 bool UMWCoursePickupComponent::FindRoadSurface(const AActor& Track, const FVector& Candidate,

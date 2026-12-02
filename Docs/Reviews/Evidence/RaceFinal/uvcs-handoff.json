@@ -1,0 +1,379 @@
+{
+  "git_base": "077a2e9",
+  "uvcs_input": 108,
+  "local_snapshot": 107,
+  "assets": [
+    {
+      "path": "Content/Gameplay/Items/Art/Audio/S_MW_Booster_Loop_c0e57cd0.uasset",
+      "group": "아이템 효과음",
+      "source_revision": 51,
+      "source_sha256": "72F85FFC4C5885DF469F181D19920CD00E4CC1CE9DF88E798C3EB4382549D3B7",
+      "reviewed_sha256": "D9C4477590A19E794B05EB73164D9FA15D07F3DE1BB46F1380FF8961DADFD442",
+      "published_changeset": 109,
+      "server_sha256": "D9C4477590A19E794B05EB73164D9FA15D07F3DE1BB46F1380FF8961DADFD442"
+    },
+    {
+      "path": "Content/Gameplay/Items/Data/DA_Item_Booster.uasset",
+      "group": "아이템 효과음",
+      "source_revision": 106,
+      "source_sha256": "37EFBF249F70DB29EC10E923287FF2505DCB49733F495DB274B93832A380FC06",
+      "reviewed_sha256": "E896F22BE5ACE5B6EF15D96EE36995222E90CE7BE1B37055F0E33519FB7BB3DB",
+      "published_changeset": 109,
+      "server_sha256": "E896F22BE5ACE5B6EF15D96EE36995222E90CE7BE1B37055F0E33519FB7BB3DB"
+    },
+    {
+      "path": "Content/Gameplay/Items/Data/DA_Item_GrowPotion.uasset",
+      "group": "아이템 효과음",
+      "source_revision": 106,
+      "source_sha256": "03599769103174D212269F2F1B588C23E7B836971E297BC67232F3E71FF7D22C",
+      "reviewed_sha256": "34B4533DB5AC356CC6E14916686EB0FCC990CCD7CDD49C86C120D3A402B97B22",
+      "published_changeset": 109,
+      "server_sha256": "34B4533DB5AC356CC6E14916686EB0FCC990CCD7CDD49C86C120D3A402B97B22"
+    },
+    {
+      "path": "Content/Gameplay/Items/Data/DA_Item_MineLayer.uasset",
+      "group": "아이템 효과음",
+      "source_revision": 106,
+      "source_sha256": "0874FCA7005F93159226E3F02EF81B292310711C4D926B3F4D9835AA95B0D4EF",
+      "reviewed_sha256": "0AB4C968AC35C0A0C5DDA4EB29E5AE0D08CECB42C40D4756B410E5CE72CA86A9",
+      "published_changeset": 109,
+      "server_sha256": "0AB4C968AC35C0A0C5DDA4EB29E5AE0D08CECB42C40D4756B410E5CE72CA86A9"
+    },
+    {
+      "path": "Content/Gameplay/Items/Data/DA_Item_MortarLauncher.uasset",
+      "group": "아이템 효과음",
+      "source_revision": 100,
+      "source_sha256": "17EFD518D584D6B326328E27642881E2955C8A495776CC64E312807FBFFC8C53",
+      "reviewed_sha256": "3D3E686D8CF30601BD0E8E880DF9A9CF43CB6B9A7A78CE0D8F24CF986390038A",
+      "published_changeset": 109,
+      "server_sha256": "3D3E686D8CF30601BD0E8E880DF9A9CF43CB6B9A7A78CE0D8F24CF986390038A"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/Data/DA_TrackRuntime.uasset",
+      "group": "이동 다리·시소·경고 발판",
+      "source_revision": 107,
+      "source_sha256": "4439C0AAECDB2B54E066E75CA9E9D559A93717410D5BB5E5855B412F1D4027D5",
+      "reviewed_sha256": "F59C017C3EE476745F03C445A65A09C9E1C919D1ADB2EE9E967DE254908E7958",
+      "published_changeset": 111,
+      "server_sha256": "F59C017C3EE476745F03C445A65A09C9E1C919D1ADB2EE9E967DE254908E7958"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/Art/WoodenBeepBlockBridge/Audio/ATT_BeepBridge.uasset",
+      "group": "이동 다리·시소·경고 발판",
+      "source_revision": null,
+      "source_sha256": null,
+      "reviewed_sha256": "5A9F9320EE5773B0AE48659A8F908007AA1F8CA297E3C184EE5F02B19510FAC2",
+      "published_changeset": 111,
+      "server_sha256": "5A9F9320EE5773B0AE48659A8F908007AA1F8CA297E3C184EE5F02B19510FAC2"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/Art/WoodenBeepBlockBridge/Audio/S_BeepBlockDoor.uasset",
+      "group": "이동 다리·시소·경고 발판",
+      "source_revision": null,
+      "source_sha256": null,
+      "reviewed_sha256": "CED1C84F82374AAE96001FD04C5B63B91DB361A53C2CBAC2D9A61689B2F23926",
+      "published_changeset": 111,
+      "server_sha256": "CED1C84F82374AAE96001FD04C5B63B91DB361A53C2CBAC2D9A61689B2F23926"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/Art/WoodenBeepBlockBridge/Audio/S_BeepBlockSwitch.uasset",
+      "group": "이동 다리·시소·경고 발판",
+      "source_revision": null,
+      "source_sha256": null,
+      "reviewed_sha256": "5660343B6977EAB757CB0AB85526D5C6014DED4965232C71A71ACA9228B2C59C",
+      "published_changeset": 111,
+      "server_sha256": "5660343B6977EAB757CB0AB85526D5C6014DED4965232C71A71ACA9228B2C59C"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/Art/WoodenBeepBlockBridge/Audio/S_BeepBlockWarning.uasset",
+      "group": "이동 다리·시소·경고 발판",
+      "source_revision": null,
+      "source_sha256": null,
+      "reviewed_sha256": "82F2C9D5FCE7521409E1CC714C3FD2B2AC1FD7456097437C1AC3C4515AFE9527",
+      "published_changeset": 111,
+      "server_sha256": "82F2C9D5FCE7521409E1CC714C3FD2B2AC1FD7456097437C1AC3C4515AFE9527"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/BP_Track_WoodRamp_FlamingHoop.uasset",
+      "group": "가속판·불고리",
+      "source_revision": 55,
+      "source_sha256": "9F66DF42C7C0638C922A1A55725F7A385E66370EDCB6212504F54A331FE04658",
+      "reviewed_sha256": "34CBE02AD42454D77D3925803B106B81137DEDF60A05DB2D3C8BD36380CB2915",
+      "published_changeset": 110,
+      "server_sha256": "34CBE02AD42454D77D3925803B106B81137DEDF60A05DB2D3C8BD36380CB2915"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/BP_Track_WoodRamp_SchoolBus.uasset",
+      "group": "가속판·불고리",
+      "source_revision": 55,
+      "source_sha256": "BA8D05324346C5A54F57F6AAAB134420FD107FA2D119DF727656329BB5F4D338",
+      "reviewed_sha256": "66E082D48F35784224393323C7A793E72B5195B25ACADEBC60B9D3FDF6B97F68",
+      "published_changeset": 110,
+      "server_sha256": "66E082D48F35784224393323C7A793E72B5195B25ACADEBC60B9D3FDF6B97F68"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/Art/WoodenFlamingHoopRamp/FXS_RotatingHoopFire.uasset",
+      "group": "가속판·불고리",
+      "source_revision": null,
+      "source_sha256": null,
+      "reviewed_sha256": "7D2E9E768ADD0F00C188D99FCC58109C97019B1731A6050DF29064EEE9926FE3",
+      "published_changeset": 110,
+      "server_sha256": "7D2E9E768ADD0F00C188D99FCC58109C97019B1731A6050DF29064EEE9926FE3"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/Art/WoodenFlamingHoopRamp/M_HoopFire.uasset",
+      "group": "가속판·불고리",
+      "source_revision": null,
+      "source_sha256": null,
+      "reviewed_sha256": "E4DE2587560CEA34D891C29C7357784BE30BAD7E51669F76581F3455C63F8442",
+      "published_changeset": 110,
+      "server_sha256": "E4DE2587560CEA34D891C29C7357784BE30BAD7E51669F76581F3455C63F8442"
+    },
+    {
+      "path": "Content/Gameplay/Tracks/Art/WoodenFlamingHoopRamp/M_HoopGlow.uasset",
+      "group": "가속판·불고리",
+      "source_revision": null,
+      "source_sha256": null,
+      "reviewed_sha256": "1D29F02A2FAFC15F85F37CAC048A0313F46443FF575671219A65504EF4D6A4F1",
+      "published_changeset": 110,
+      "server_sha256": "1D29F02A2FAFC15F85F37CAC048A0313F46443FF575671219A65504EF4D6A4F1"
+    },
+    {
+      "path": "Content/Shared/Materials/M_PowerBlock_84e35e05.uasset",
+      "group": "출발등·상자 발광",
+      "source_revision": 49,
+      "source_sha256": "4609DE98CAB582080937A81C79C96627C89719A76C2F2F1EEAA336705C949F25",
+      "reviewed_sha256": "58B14A63C4B2AC19ADCBFC5332B1A635570244B3E7DCA1B997FE3DAC3929425E",
+      "published_changeset": 112,
+      "server_sha256": "58B14A63C4B2AC19ADCBFC5332B1A635570244B3E7DCA1B997FE3DAC3929425E"
+    },
+    {
+      "path": "Content/Shared/Materials/Instances/MI_mstartLineRedLightsd826ded28ff2_a0b36c3a.uasset",
+      "group": "출발등·상자 발광",
+      "source_revision": 32,
+      "source_sha256": "709E511198FFAD2652545EF67E2BC11220A5981588F2165A9F0702D9EEE2B9B2",
+      "reviewed_sha256": "5EBE8A92682FCBED3AC9CBEE69C94C89E653B34242E490E4974CC823850450D6",
+      "published_changeset": 112,
+      "server_sha256": "5EBE8A92682FCBED3AC9CBEE69C94C89E653B34242E490E4974CC823850450D6"
+    },
+    {
+      "path": "Content/Shared/Materials/Instances/MI_mstartLineGreenLights76f7e73f4673_e9f4f5d1.uasset",
+      "group": "출발등·상자 발광",
+      "source_revision": 32,
+      "source_sha256": "48FEB2A62920EBE5690FC20235986B12B548588FEDABD5F9DA94D942B342F19B",
+      "reviewed_sha256": "226783CE2D8FAB65107A711D5910335F381A7A97E7B4CFFDFADD6C3730D4DB60",
+      "published_changeset": 112,
+      "server_sha256": "226783CE2D8FAB65107A711D5910335F381A7A97E7B4CFFDFADD6C3730D4DB60"
+    },
+    {
+      "path": "Content/UI/Race/Materials/M_RaceDial.uasset",
+      "group": "계기판",
+      "source_revision": 57,
+      "source_sha256": "B2B0CC5A903F9706551FA746F0E0145742070655872D546775FE69524680869D",
+      "reviewed_sha256": "BF6983CDE8C65F9DF7ABC3DA79EF4B82317FE2CCF1DA3FC72681AFBF15FEAFDD",
+      "published_changeset": 113,
+      "server_sha256": "BF6983CDE8C65F9DF7ABC3DA79EF4B82317FE2CCF1DA3FC72681AFBF15FEAFDD"
+    },
+    {
+      "path": "Content/Levels/L_Title_UCM_Integration_Dev.umap",
+      "group": "타이틀 하늘",
+      "source_revision": 44,
+      "source_sha256": "925D99FFDE676C6943A1267632296CEEC8FD97DEC65601DD29BC1E529C1F9D30",
+      "reviewed_sha256": "F6935E1F07188F46A8CC9364F575B3E98CE253A8FA635E409FAEE31177A049F3",
+      "published_changeset": 114,
+      "server_sha256": "F6935E1F07188F46A8CC9364F575B3E98CE253A8FA635E409FAEE31177A049F3"
+    },
+    {
+      "path": "Content/UI/Common/M_UCM_TitleFlow_SourceClearColor.uasset",
+      "group": "타이틀 하늘",
+      "source_revision": 32,
+      "source_sha256": "FA8EE92F8F865C042E756AFD7C0315FE8775304D39CC7C2BC2AA897FA2042BB7",
+      "reviewed_sha256": "11332AE6AB31D8E593904500C15E871BFF3805EB66FAE231ED563375012F9CE7",
+      "published_changeset": 114,
+      "server_sha256": "11332AE6AB31D8E593904500C15E871BFF3805EB66FAE231ED563375012F9CE7"
+    }
+  ],
+  "verified_local_cs": 108,
+  "received_from_team": {
+    "Content/UI/Lobby/WBP_CreateRoom.uasset": "3DB55377647B12EE5494CEAEF176576AA6239F9E56476ADE8C697F74F426992E",
+    "Content/UI/Lobby/WBP_Login_WorldDev.uasset": "F63B4220F20B3CC1D7A8AD1AEB7D31A2CC9F466416F6A34692F0E3DC93451551"
+  },
+  "final_workspace_cs": 114,
+  "verified_server_downloads": 21,
+  "excluded_pending": [
+    {
+      "path": "Content/Gameplay/Vehicles/Art/SM_MW_InvisiblePilot_DrivingCollision.uasset",
+      "preserved_sha256": "93F02B1E794652576FE8A6D34AA3EA837DC2B9C2D33C1DE78A79C5BEDF2EB561",
+      "reason": "기존 차량 충돌 작업"
+    },
+    {
+      "path": "Content/UI/Common/T_Road_Sign_Scores_5b1bec523c37.uasset",
+      "preserved_sha256": "8988596D12B367D27FAAC7393F4EFF297FF149CDE793B5027C2E27CA0730992A",
+      "reason": "기존 점수·배지 UI 작업"
+    },
+    {
+      "path": "Content/UI/Common/T_Vehicle_Badge_Background_7d063220e79b.uasset",
+      "preserved_sha256": "A21C85B98B871AFFFC912EE9624B8683B88411CD50233E10DBAABA97947ADB2C",
+      "reason": "기존 점수·배지 UI 작업"
+    },
+    {
+      "path": "Content/UI/Common/T_t_matchAwardEntry_1afbe52f7a6a.uasset",
+      "preserved_sha256": "C66F6D3F794208A24D62798B18EE8D60C38309D0BCB31DD73613D8F44865277A",
+      "reason": "기존 점수·배지 UI 작업"
+    },
+    {
+      "path": "Content/UI/Common/T_t_matchLevelSign_1a2cd3f593ae.uasset",
+      "preserved_sha256": "73EFFDAFA3A1B671645543C3CAA2995899BAB6D6D85FC2646831274DDB543C15",
+      "reason": "기존 점수·배지 UI 작업"
+    },
+    {
+      "path": "Content/UI/Common/T_t_matchXPMeterBackground_114274e9844f.uasset",
+      "preserved_sha256": "215C8BBBCDC70AE3B7AD6B623FF465E4E2C6EE4D2C05FEC1E082508A69D66B7F",
+      "reason": "기존 점수·배지 UI 작업"
+    },
+    {
+      "path": "Content/UI/Common/T_t_matchXPMeter_c7eb02838996.uasset",
+      "preserved_sha256": "459800154DA0EC022348E04F4679724C58CF50B1DA289771574434F81A110B76",
+      "reason": "기존 점수·배지 UI 작업"
+    }
+  ],
+  "excluded_directories": [
+    "Content/MWLocalFullMatchLayoutTemporary",
+    "Content/MWLocalTallyLayoutTemporary",
+    "Content/MWLocalTallyStrokeTemporary"
+  ],
+  "new_asset_dependencies": {
+    "기존 원본 텍스처": {
+      "Content/Gameplay/Items/Art/T_MW_T_fireSS_de788287.uasset": 51,
+      "Content/Gameplay/Items/Art/T_MW_glow1_369c5dff.uasset": 51
+    },
+    "cs:110": "FXS_RotatingHoopFire가 참조하는 M_HoopFire·M_HoopGlow를 램프 BP와 같은 세트로 전달",
+    "cs:111": "발판 음원 세 개와 공통 ATT_BeepBridge를 DA_TrackRuntime과 같은 세트로 전달"
+  },
+  "traffic_followup": {
+    "path": "Content/Gameplay/Tracks/Data/DA_TrackRuntime.uasset",
+    "source_workspace_cs": 114,
+    "source_revision": 111,
+    "source_sha256": "F59C017C3EE476745F03C445A65A09C9E1C919D1ADB2EE9E967DE254908E7958",
+    "three_way_base_revision": 82,
+    "three_way_base_at": 95,
+    "three_way_base_sha256": "723DB3491471ACD284E33ED451ACB9932F196759DA3D87D2D4DD7B5D1A00ACF4",
+    "historical_traffic_test_sha256": "D6541E68B65DEE7BFBE2A6ADE9EB40BC7EA38112C94DCF1FCE1921886BEABEAD",
+    "reviewed_sha256": "EA44FE2382B30000F0995D1C9D467471EAC8A98F6D7B35F2AB3165FD8130D2DA",
+    "published_changeset": 115,
+    "server_sha256": "EA44FE2382B30000F0995D1C9D467471EAC8A98F6D7B35F2AB3165FD8130D2DA",
+    "production_reload_verified_rows": 114,
+    "untouched_nontraffic_rows": 100,
+    "preserved_all_construction_selection_flags": true,
+    "preserved_newer_disabled_flags_in_traffic_rows": 8,
+    "asset_bytes_same_as_cs96": {
+      "traffic_npc_bps": 4,
+      "road_and_rail_track_bps": 14,
+      "menu_bps": 5
+    },
+    "fields_changed": [
+      {
+        "class": "BP_Track_WoodRoundabout_Right_Small_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodRoundabout_Left_Small_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodRoundabout_Right_Large_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodRoundabout_Left_Large_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodDualCarriageway_Right_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodDualCarriageway_Left_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodMotorway_RightToLeft_Hole_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodMotorway_LeftToRight_Hole_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodMotorway_RightToLeft_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodMotorway_LeftToRight_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodCrossing_Train_Dual_C",
+        "fields": [
+          "rails",
+          "train_parts",
+          "train_travel_half_length"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodCrossing_Train_Quad_C",
+        "fields": [
+          "rails",
+          "train_parts",
+          "train_travel_half_length"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodCrossing_Traffic_Dual_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodCrossing_Traffic_Quad_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      }
+    ]
+  }
+}

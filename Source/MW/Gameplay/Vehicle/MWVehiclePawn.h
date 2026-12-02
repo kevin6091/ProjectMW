@@ -250,13 +250,12 @@ private:
 	static constexpr float PresentationHalfLife = 0.055f;
 	static constexpr double MaxVisualCorrectionDistance = 150.0;
 	static constexpr double MaxVisualCorrectionAngle = 45.0;
-	static constexpr double MinProxyCorrectionSpeed = 120.0;
-	static constexpr double ProxyCorrectionSpeedFraction = 0.15;
 	static constexpr float ProxyCorrectionHalfLife = 0.08f;
 
 	bool IsNewerSequence(uint32 Candidate, uint32 Previous);
 	bool NeedsDriveCorrection(const FMWVehicleDriveSnapshot& Prediction, const FMWVehicleDriveSnapshot& Server);
 	bool IsValidDriveInput(const FMWVehicleDriveInput& Input);
+	void FollowTrackImpactWithCamera();
 
     bool bRespawningAtCheckpoint = false;
 	double NextRaceFailureCheck = 0.0;
@@ -368,6 +367,7 @@ private:
 	// 충돌체는 고정 스텝 결과에 둔다. 직전 회전은 남은 짧은 표시 시간의 Yaw 추정에만 쓴다.
 	FTransform PreviousDriveTransform = FTransform::Identity;
 	FVector PresentationCorrectionOffset = FVector::ZeroVector;
+	bool bLimitTrackImpactCorrection = false;
 	FQuat PresentationCorrectionRotation = FQuat::Identity;
 	bool bHasPreviousDriveTransform = false;
 	uint32 LastProcessedMoveId = 0;
@@ -388,6 +388,7 @@ private:
 	bool bWasPredicting = false;
 	bool bPredictionBufferFull = false;
 	bool bContactSnapshotPending = false;
+	uint32 TrackHazardImpactId = 0;
 	float ContactPresentationWeight = 0.f;
 	float ContactPresentationTime = 0.f;
 	FVector ContactPresentationNormal = FVector::ZeroVector;
@@ -426,7 +427,7 @@ private:
 	};
 	FBodyTransition BodyTransition;
 	void PublishDriveSnapshot(bool bNewStream = false);
-	void ReconcilePredictedDrive();
+	void ReconcilePredictedDrive(TOptional<FVector>& PreviousTrackImpactPresentation);
 	void SimulatePredictedMove(FPredictedMove& Move, bool bReplaying = false);
 	void SmoothDrivePresentation(float DeltaTime);
 	FTransform GetLocalDrivePresentation() const;

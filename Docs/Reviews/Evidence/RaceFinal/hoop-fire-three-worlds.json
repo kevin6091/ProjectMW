@@ -1,0 +1,1496 @@
+{
+  "actors": "검증용 전시/코스 액터. source가 existing_course_track일 때만 기존 설치 코스.",
+  "views": {
+    "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive": {
+      "source": "spawned_replicated_track",
+      "display": {
+        "tagged_fixture": {
+          "count": 12,
+          "active": 0
+        }
+      },
+      "source_radius_cm": 2429.71,
+      "samples": [
+        {
+          "socket": "HoopFlame01",
+          "t": 1.062,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                245.73,
+                484.28
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 42,
+              "width_cm": [
+                1.0,
+                77.87
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 17,
+              "width_cm": [
+                608.17,
+                848.5
+              ],
+              "max_alpha": 0.386
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame02",
+          "t": 1.719,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                163.1,
+                341.54
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 43,
+              "width_cm": [
+                1.4,
+                58.41
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 17,
+              "width_cm": [
+                457.27,
+                628.11
+              ],
+              "max_alpha": 0.388
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame03",
+          "t": 2.375,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                202.91,
+                506.11
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 43,
+              "width_cm": [
+                0.08,
+                77.97
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                600.56,
+                848.64
+              ],
+              "max_alpha": 0.388
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame04",
+          "t": 3.141,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                160.56,
+                381.4
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 44,
+              "width_cm": [
+                0.03,
+                58.48
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                434.8,
+                635.65
+              ],
+              "max_alpha": 0.398
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame05",
+          "t": 3.797,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                203.9,
+                495.56
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 44,
+              "width_cm": [
+                1.93,
+                77.99
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                576.72,
+                821.37
+              ],
+              "max_alpha": 0.4
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame06",
+          "t": 4.562,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                194.65,
+                374.17
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 50,
+              "width_cm": [
+                2.04,
+                58.42
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                452.62,
+                632.57
+              ],
+              "max_alpha": 0.398
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame07",
+          "t": 5.328,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                203.35,
+                518.09
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 45,
+              "width_cm": [
+                0.25,
+                77.99
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                578.98,
+                843.61
+              ],
+              "max_alpha": 0.388
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame08",
+          "t": 6.078,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                137.28,
+                377.43
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 45,
+              "width_cm": [
+                0.14,
+                58.47
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                426.21,
+                629.16
+              ],
+              "max_alpha": 0.39
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame09",
+          "t": 6.734,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 14,
+              "width_cm": [
+                235.33,
+                505.56
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 41,
+              "width_cm": [
+                0.19,
+                77.72
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 17,
+              "width_cm": [
+                598.22,
+                845.29
+              ],
+              "max_alpha": 0.382
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame10",
+          "t": 7.391,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                153.87,
+                342.54
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 48,
+              "width_cm": [
+                0.34,
+                58.43
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                419.41,
+                629.06
+              ],
+              "max_alpha": 0.394
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame11",
+          "t": 8.141,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 14,
+              "width_cm": [
+                238.9,
+                496.67
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 38,
+              "width_cm": [
+                3.27,
+                77.05
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                597.51,
+                826.04
+              ],
+              "max_alpha": 0.397
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame12",
+          "t": 8.797,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                160.3,
+                375.72
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 43,
+              "width_cm": [
+                0.07,
+                58.43
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                860.01,
+                1248.7
+              ],
+              "max_alpha": 0.388
+            }
+          }
+        }
+      ],
+      "representative_lifetime_colors": {
+        "Fire": {
+          "live": 15,
+          "width_cm": [
+            245.73,
+            484.28
+          ],
+          "max_alpha": 1.0,
+          "age_color": [
+            {
+              "age": 0.028,
+              "rgba": [
+                1.0,
+                0.992,
+                0.944,
+                1.0
+              ]
+            },
+            {
+              "age": 0.501,
+              "rgba": [
+                1.0,
+                0.851,
+                0.007,
+                0.733
+              ]
+            },
+            {
+              "age": 0.954,
+              "rgba": [
+                1.0,
+                0.282,
+                0.0,
+                0.068
+              ]
+            }
+          ]
+        },
+        "SparkTrail": {
+          "live": 42,
+          "width_cm": [
+            1.0,
+            77.87
+          ],
+          "max_alpha": 1.0,
+          "age_color": [
+            {
+              "age": 0.018,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                0.13
+              ]
+            },
+            {
+              "age": 0.446,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                1.0
+              ]
+            },
+            {
+              "age": 0.975,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                0.172
+              ]
+            }
+          ]
+        },
+        "GlowTrail": {
+          "live": 17,
+          "width_cm": [
+            608.17,
+            848.5
+          ],
+          "max_alpha": 0.386,
+          "age_color": [
+            {
+              "age": 0.04,
+              "rgba": [
+                1.0,
+                0.734,
+                0.226,
+                0.055
+              ]
+            },
+            {
+              "age": 0.497,
+              "rgba": [
+                1.0,
+                0.471,
+                0.118,
+                0.288
+              ]
+            },
+            {
+              "age": 0.955,
+              "rgba": [
+                1.0,
+                0.209,
+                0.01,
+                0.026
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive": {
+      "source": "spawned_replicated_track",
+      "display": {
+        "tagged_fixture": {
+          "count": 12,
+          "active": 0
+        }
+      },
+      "source_radius_cm": 2429.71,
+      "samples": [
+        {
+          "socket": "HoopFlame01",
+          "t": 1.062,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 14,
+              "width_cm": [
+                202.7,
+                485.94
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 43,
+              "width_cm": [
+                1.74,
+                77.96
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 17,
+              "width_cm": [
+                584.76,
+                837.71
+              ],
+              "max_alpha": 0.385
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame02",
+          "t": 1.719,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 14,
+              "width_cm": [
+                183.69,
+                389.09
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 45,
+              "width_cm": [
+                0.04,
+                58.02
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                430.54,
+                636.43
+              ],
+              "max_alpha": 0.389
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame03",
+          "t": 2.375,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                193.0,
+                493.84
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 40,
+              "width_cm": [
+                0.14,
+                77.51
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                595.24,
+                835.75
+              ],
+              "max_alpha": 0.387
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame04",
+          "t": 3.141,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 17,
+              "width_cm": [
+                163.92,
+                385.29
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 42,
+              "width_cm": [
+                3.03,
+                58.5
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                441.93,
+                626.45
+              ],
+              "max_alpha": 0.393
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame05",
+          "t": 3.797,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                208.3,
+                500.07
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 45,
+              "width_cm": [
+                0.3,
+                77.95
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                574.39,
+                842.12
+              ],
+              "max_alpha": 0.392
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame06",
+          "t": 4.562,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                154.39,
+                377.72
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 47,
+              "width_cm": [
+                2.03,
+                58.49
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                437.54,
+                627.03
+              ],
+              "max_alpha": 0.401
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame07",
+          "t": 5.328,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                248.01,
+                464.56
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 46,
+              "width_cm": [
+                0.18,
+                77.99
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                561.73,
+                835.87
+              ],
+              "max_alpha": 0.382
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame08",
+          "t": 6.078,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 14,
+              "width_cm": [
+                174.22,
+                390.89
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 45,
+              "width_cm": [
+                0.09,
+                58.46
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                435.46,
+                632.26
+              ],
+              "max_alpha": 0.392
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame09",
+          "t": 6.734,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                214.52,
+                493.36
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 47,
+              "width_cm": [
+                2.67,
+                77.96
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 17,
+              "width_cm": [
+                580.79,
+                839.08
+              ],
+              "max_alpha": 0.383
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame10",
+          "t": 7.391,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                158.69,
+                364.05
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 41,
+              "width_cm": [
+                1.24,
+                58.31
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                438.67,
+                626.26
+              ],
+              "max_alpha": 0.395
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame11",
+          "t": 8.141,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                246.65,
+                482.98
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 45,
+              "width_cm": [
+                0.44,
+                77.98
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                580.18,
+                845.69
+              ],
+              "max_alpha": 0.399
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame12",
+          "t": 8.797,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 14,
+              "width_cm": [
+                217.13,
+                373.82
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 44,
+              "width_cm": [
+                0.0,
+                58.38
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                845.12,
+                1266.18
+              ],
+              "max_alpha": 0.39
+            }
+          }
+        }
+      ],
+      "representative_lifetime_colors": {
+        "Fire": {
+          "live": 14,
+          "width_cm": [
+            202.7,
+            485.94
+          ],
+          "max_alpha": 1.0,
+          "age_color": [
+            {
+              "age": 0.03,
+              "rgba": [
+                1.0,
+                0.991,
+                0.941,
+                1.0
+              ]
+            },
+            {
+              "age": 0.499,
+              "rgba": [
+                1.0,
+                0.853,
+                0.011,
+                0.737
+              ]
+            },
+            {
+              "age": 0.99,
+              "rgba": [
+                1.0,
+                0.237,
+                0.0,
+                0.015
+              ]
+            }
+          ]
+        },
+        "SparkTrail": {
+          "live": 43,
+          "width_cm": [
+            1.74,
+            77.96
+          ],
+          "max_alpha": 1.0,
+          "age_color": [
+            {
+              "age": 0.036,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                0.269
+              ]
+            },
+            {
+              "age": 0.485,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                1.0
+              ]
+            },
+            {
+              "age": 0.966,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                0.233
+              ]
+            }
+          ]
+        },
+        "GlowTrail": {
+          "live": 17,
+          "width_cm": [
+            584.76,
+            837.71
+          ],
+          "max_alpha": 0.385,
+          "age_color": [
+            {
+              "age": 0.04,
+              "rgba": [
+                1.0,
+                0.734,
+                0.226,
+                0.055
+              ]
+            },
+            {
+              "age": 0.499,
+              "rgba": [
+                1.0,
+                0.471,
+                0.118,
+                0.287
+              ]
+            },
+            {
+              "age": 0.956,
+              "rgba": [
+                1.0,
+                0.208,
+                0.01,
+                0.025
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive": {
+      "source": "spawned_replicated_track",
+      "display": {
+        "tagged_fixture": {
+          "count": 12,
+          "active": 0
+        }
+      },
+      "source_radius_cm": 2429.71,
+      "samples": [
+        {
+          "socket": "HoopFlame01",
+          "t": 1.062,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                179.54,
+                509.95
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 40,
+              "width_cm": [
+                0.08,
+                77.92
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 17,
+              "width_cm": [
+                583.27,
+                837.89
+              ],
+              "max_alpha": 0.385
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame02",
+          "t": 1.719,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 13,
+              "width_cm": [
+                203.16,
+                363.06
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 48,
+              "width_cm": [
+                0.04,
+                58.48
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                423.22,
+                635.11
+              ],
+              "max_alpha": 0.389
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame03",
+          "t": 2.375,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                205.95,
+                481.34
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 45,
+              "width_cm": [
+                0.63,
+                77.99
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                608.93,
+                837.18
+              ],
+              "max_alpha": 0.387
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame04",
+          "t": 3.141,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                154.92,
+                379.09
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 45,
+              "width_cm": [
+                0.04,
+                58.43
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                441.53,
+                636.59
+              ],
+              "max_alpha": 0.393
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame05",
+          "t": 3.797,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 17,
+              "width_cm": [
+                199.15,
+                479.62
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 46,
+              "width_cm": [
+                0.54,
+                77.97
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                594.9,
+                845.9
+              ],
+              "max_alpha": 0.392
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame06",
+          "t": 4.562,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                131.12,
+                373.23
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 50,
+              "width_cm": [
+                0.14,
+                58.22
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                428.54,
+                629.32
+              ],
+              "max_alpha": 0.401
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame07",
+          "t": 5.328,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                239.09,
+                473.63
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 46,
+              "width_cm": [
+                0.06,
+                77.82
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 19,
+              "width_cm": [
+                587.81,
+                846.68
+              ],
+              "max_alpha": 0.382
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame08",
+          "t": 6.078,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                196.76,
+                362.86
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 42,
+              "width_cm": [
+                10.02,
+                58.47
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                447.45,
+                628.7
+              ],
+              "max_alpha": 0.392
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame09",
+          "t": 6.734,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 13,
+              "width_cm": [
+                220.67,
+                487.08
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 42,
+              "width_cm": [
+                0.8,
+                77.98
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 17,
+              "width_cm": [
+                603.67,
+                834.39
+              ],
+              "max_alpha": 0.383
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame10",
+          "t": 7.391,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 16,
+              "width_cm": [
+                146.76,
+                377.97
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 38,
+              "width_cm": [
+                22.91,
+                58.48
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                443.66,
+                620.72
+              ],
+              "max_alpha": 0.395
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame11",
+          "t": 8.141,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 15,
+              "width_cm": [
+                213.61,
+                472.15
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 43,
+              "width_cm": [
+                0.64,
+                77.99
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                599.19,
+                838.36
+              ],
+              "max_alpha": 0.399
+            }
+          }
+        },
+        {
+          "socket": "HoopFlame12",
+          "t": 8.797,
+          "active": 12,
+          "emitters": {
+            "Fire": {
+              "live": 13,
+              "width_cm": [
+                210.41,
+                380.5
+              ],
+              "max_alpha": 1.0
+            },
+            "SparkTrail": {
+              "live": 49,
+              "width_cm": [
+                0.01,
+                58.43
+              ],
+              "max_alpha": 1.0
+            },
+            "GlowTrail": {
+              "live": 18,
+              "width_cm": [
+                893.04,
+                1245.43
+              ],
+              "max_alpha": 0.39
+            }
+          }
+        }
+      ],
+      "representative_lifetime_colors": {
+        "Fire": {
+          "live": 15,
+          "width_cm": [
+            179.54,
+            509.95
+          ],
+          "max_alpha": 1.0,
+          "age_color": [
+            {
+              "age": 0.027,
+              "rgba": [
+                1.0,
+                0.992,
+                0.946,
+                1.0
+              ]
+            },
+            {
+              "age": 0.498,
+              "rgba": [
+                1.0,
+                0.853,
+                0.012,
+                0.738
+              ]
+            },
+            {
+              "age": 0.975,
+              "rgba": [
+                1.0,
+                0.256,
+                0.0,
+                0.037
+              ]
+            }
+          ]
+        },
+        "SparkTrail": {
+          "live": 40,
+          "width_cm": [
+            0.08,
+            77.92
+          ],
+          "max_alpha": 1.0,
+          "age_color": [
+            {
+              "age": 0.018,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                0.132
+              ]
+            },
+            {
+              "age": 0.499,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                1.0
+              ]
+            },
+            {
+              "age": 0.995,
+              "rgba": [
+                1.0,
+                0.6,
+                0.0,
+                0.033
+              ]
+            }
+          ]
+        },
+        "GlowTrail": {
+          "live": 17,
+          "width_cm": [
+            583.27,
+            837.89
+          ],
+          "max_alpha": 0.385,
+          "age_color": [
+            {
+              "age": 0.04,
+              "rgba": [
+                1.0,
+                0.734,
+                0.226,
+                0.055
+              ]
+            },
+            {
+              "age": 0.499,
+              "rgba": [
+                1.0,
+                0.471,
+                0.118,
+                0.287
+              ]
+            },
+            {
+              "age": 0.956,
+              "rgba": [
+                1.0,
+                0.208,
+                0.01,
+                0.025
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

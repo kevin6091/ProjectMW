@@ -1,0 +1,44 @@
+hazard-normal-match.log | earlier selection screen, successful control
+3-player single-process PIE, Lumen GI and reflections off, inactive CPU and Slate throttling disabled.
+L2624 [2026.12.02-03.30.56:795][130]LogTemp: Display: MWArrival covered attempt=98EAC6974CC1C4049861C2B9F19AB6A9 world=L_Title map=/Game/Levels/L_Dev_Drive t=16960267.303022
+L2629 [2026.12.02-03.30.57:107][148]LogTemp: Display: MWArrival covered attempt=7D4E10BA4EA01FA4F64AC4865A85EA34 world=L_Title map=/Game/Levels/L_Dev_Drive t=16960267.614307
+L2633 [2026.12.02-03.30.57:108][148]LogTemp: Display: MWArrival covered attempt=F9AE8A2F49121BADCDCC038299450C31 world=L_Title map=/Game/Levels/L_Dev_Drive t=16960267.615817
+L2805 [2026.12.02-03.31.01:455][245]LogTemp: Display: MWArrival ready attempt=98EAC6974CC1C4049861C2B9F19AB6A9 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=291 t=16960271.962348
+L2808 [2026.12.02-03.31.02:011][272]LogTemp: Display: MWArrival ready attempt=7D4E10BA4EA01FA4F64AC4865A85EA34 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=291 t=16960272.519690
+L2810 [2026.12.02-03.31.02:013][272]LogTemp: Display: MWArrival ready attempt=F9AE8A2F49121BADCDCC038299450C31 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=291 t=16960272.520389
+L2811 [2026.12.02-03.31.02:615][299]LogTemp: Display: MWArrival reveal attempt=98EAC6974CC1C4049861C2B9F19AB6A9 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16960273.122217
+L2814 [2026.12.02-03.31.03:191][325]LogTemp: Display: MWArrival reveal attempt=7D4E10BA4EA01FA4F64AC4865A85EA34 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16960273.698584
+L2817 [2026.12.02-03.31.03:192][325]LogTemp: Display: MWArrival reveal attempt=F9AE8A2F49121BADCDCC038299450C31 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16960273.699422
+
+track-only-match.log | track-only board before change, initial failure and manual retry
+3-player single-process PIE, Lumen GI and reflections off, inactive CPU and Slate throttling disabled.
+L2539 [2026.12.02-04.03.41:699][372]LogTemp: Display: MWArrival covered attempt=F8C6964E4BD78021E55B0FA1344EFA88 world=L_Title map=/Game/Levels/L_Dev_Drive t=16962232.206665
+L2544 [2026.12.02-04.03.41:703][372]LogTemp: Display: MWArrival covered attempt=9B7194F1446940A641D1D296E46B8C2A world=L_Title map=/Game/Levels/L_Dev_Drive t=16962232.209696
+L2548 [2026.12.02-04.03.41:704][372]LogTemp: Display: MWArrival covered attempt=BEB540BA436F21BCE6247E8023BE2140 world=L_Title map=/Game/Levels/L_Dev_Drive t=16962232.211270
+L2709 [2026.12.02-04.03.46:078][473]LogTemp: Display: MWArrival ready attempt=F8C6964E4BD78021E55B0FA1344EFA88 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=325 t=16962236.585515
+L2711 [2026.12.02-04.03.46:437][487]LogTemp: Display: MWArrival ready attempt=9B7194F1446940A641D1D296E46B8C2A world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=325 t=16962236.944607
+L2713 [2026.12.02-04.03.46:438][487]LogTemp: Display: MWArrival ready attempt=BEB540BA436F21BCE6247E8023BE2140 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=325 t=16962236.945613
+L2730 [2026.12.02-04.04.26:973][161]LogTemp: Warning: MWArrival failed attempt=F8C6964E4BD78021E55B0FA1344EFA88 pending=destination GPU frame
+L2731 [2026.12.02-04.04.27:124][167]LogTemp: Warning: MWArrival failed attempt=9B7194F1446940A641D1D296E46B8C2A pending=destination GPU frame
+L2732 [2026.12.02-04.04.27:587][189]LogTemp: Warning: MWArrival failed attempt=BEB540BA436F21BCE6247E8023BE2140 pending=destination GPU frame
+L2734 [2026.12.02-04.04.46:487][ 52]LogTemp: Display: MWArrival ready attempt=BEB540BA436F21BCE6247E8023BE2140 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=325 t=16962296.993773
+L2738 [2026.12.02-04.04.47:822][111]LogTemp: Display: MWArrival ready attempt=9B7194F1446940A641D1D296E46B8C2A world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=325 t=16962298.329351
+L2740 [2026.12.02-04.04.48:804][160]LogTemp: Display: MWArrival ready attempt=F8C6964E4BD78021E55B0FA1344EFA88 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=325 t=16962299.311303
+L2757 [2026.12.02-04.05.29:446][804]LogTemp: Warning: MWArrival failed attempt=BEB540BA436F21BCE6247E8023BE2140 pending=destination GPU frame
+L2760 [2026.12.02-04.05.30:786][856]LogTemp: Warning: MWArrival failed attempt=9B7194F1446940A641D1D296E46B8C2A pending=destination GPU frame
+L2761 [2026.12.02-04.05.31:808][898]LogTemp: Warning: MWArrival failed attempt=F8C6964E4BD78021E55B0FA1344EFA88 pending=destination GPU frame
+
+final-track-match.log | track-only board after change, real destination scene and completed fence
+3-player single-process PIE, Lumen GI and reflections off, inactive CPU and Slate throttling disabled.
+L2634 [2026.12.02-04.10.24:995][238]LogTemp: Display: MWArrival covered attempt=C0CCAFBA417D80F90EF9B4BBDE39E882 world=L_Title map=/Game/Levels/L_Dev_Drive t=16962635.502339
+L2639 [2026.12.02-04.10.24:999][238]LogTemp: Display: MWArrival covered attempt=6E822AF2452A90FED095489D03B4087B world=L_Title map=/Game/Levels/L_Dev_Drive t=16962635.506084
+L2644 [2026.12.02-04.10.25:498][249]LogTemp: Display: MWArrival covered attempt=805B8A4E46CC388C41E332AE2CDB6F7B world=L_Title map=/Game/Levels/L_Dev_Drive t=16962636.005232
+L2815 [2026.12.02-04.10.36:203][458]LogTemp: Display: MWArrival ready attempt=C0CCAFBA417D80F90EF9B4BBDE39E882 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=264 t=16962646.710358
+L2817 [2026.12.02-04.10.36:521][464]LogTemp: Display: MWArrival ready attempt=6E822AF2452A90FED095489D03B4087B world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=264 t=16962647.027784
+L2819 [2026.12.02-04.10.36:729][468]LogTemp: Display: MWArrival ready attempt=805B8A4E46CC388C41E332AE2CDB6F7B world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 materials=264 t=16962647.236231
+L2820 [2026.12.02-04.10.40:021][538]LogTemp: Display: MWArrival scene quality fallback attempt=C0CCAFBA417D80F90EF9B4BBDE39E882 wait=2.071s samples=24 meanRgbDelta=3.760
+L2821 [2026.12.02-04.10.40:091][539]LogTemp: Display: MWArrival reveal attempt=C0CCAFBA417D80F90EF9B4BBDE39E882 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16962650.599079
+L2824 [2026.12.02-04.10.40:312][545]LogTemp: Display: MWArrival scene quality fallback attempt=6E822AF2452A90FED095489D03B4087B wait=2.061s samples=24 meanRgbDelta=3.917
+L2825 [2026.12.02-04.10.40:368][546]LogTemp: Display: MWArrival reveal attempt=6E822AF2452A90FED095489D03B4087B world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16962650.875324
+L2828 [2026.12.02-04.10.40:485][549]LogTemp: Display: MWArrival scene quality fallback attempt=805B8A4E46CC388C41E332AE2CDB6F7B wait=2.026s samples=24 meanRgbDelta=3.753
+L2829 [2026.12.02-04.10.40:551][552]LogTemp: Display: MWArrival reveal attempt=805B8A4E46CC388C41E332AE2CDB6F7B world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16962651.055933

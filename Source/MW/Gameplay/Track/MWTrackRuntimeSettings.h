@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Engine/DeveloperSettings.h"
+#include "Gameplay/Track/MWTrackRuntimeTypes.h"
 #include "MWTrackRuntimeSettings.generated.h"
 
 class AActor;
@@ -18,9 +19,9 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "Tracks")
     TSoftClassPtr<AActor> FinishTrackClass;
 
-    // 시작 BP의 ㄷ자 표식 컴포넌트를 참가자 배정 순서대로 연결한다.
+    // 시작 BP에서 경기 출발 위치와 가로 폭을 읽을 체크무늬 메시 컴포넌트다.
     UPROPERTY(Config, EditAnywhere, Category = "Start Grid")
-    TArray<FName> StartSlotMarkers;
+    FName StartLineMeshComponent;
 
     // 실제 신호등의 빨간 행(위에서부터)과 초록 행을 바인딩한다.
     UPROPERTY(Config, EditAnywhere, Category = "Start Signal")
@@ -78,4 +79,18 @@ public:
     // 전원에게 공개한 후보 준비 실패 뒤 동시에 들어온 재시도 요청을 한 번만 처리한다.
     UPROPERTY(Config, EditAnywhere, Category = "Placement", meta = (Units = "s", ClampMin = "0.1"))
     float ReselectionRetryCooldown = 1.0f;
+
+    // 주행·출입문·다음 차량 대기 시간을 같은 비율로 조정한다.
+    UPROPERTY(Config, EditAnywhere, Category = "Hazards", meta = (ClampMin = "0.01"))
+    double TrafficCycleRate = 1.0;
+
+    // 문에 맞춰 작아진 차종의 노면 배율이다. 출입구 안에서는 항상 통과 배율을 적용한다.
+    UPROPERTY(Config, EditAnywhere, Category = "Hazards")
+    TMap<TSoftClassPtr<AActor>, double> TrafficRoadScaleByClass;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Hazards")
+    FMWTrackHazardImpact TrafficImpact;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Hazards")
+    FMWTrackHazardImpact TrainImpact;
 };

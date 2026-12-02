@@ -12,8 +12,13 @@ class MW_API UMWVehicleSpringArmComponent : public USpringArmComponent
 
 public:
 	void ResetCameraLag();
+	void FollowTrackImpact();
 
 protected:
+	// 트랙 피격 시 기존 카메라 위치에서 빠른 추적으로 넘어가는 시간이다.
+	UPROPERTY(EditAnywhere, Category="Camera|Lag", meta=(Units="s", ClampMin="0.01"))
+	float TrackImpactBlendSeconds = 0.10f;
+
 	virtual void UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag, bool bDoRotationLag, float DeltaTime) override;
 
 private:
@@ -21,5 +26,8 @@ private:
 	FQuat ShortestRotation(const FQuat& Rotation);
 
 	FQuat PreviousTargetRotation = FQuat::Identity;
+	FVector TrackImpactBlendOffset = FVector::ZeroVector;
+	float TrackImpactBlendElapsed = 0.f;
 	bool bHasCameraHistory = false;
+	bool bFollowTrackImpact = false;
 };

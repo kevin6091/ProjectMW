@@ -971,6 +971,21 @@ bool FMWRaceDriveNetworkTest::RunTest(const FString& Parameters)
 	Scene.Input(1);
 	Pawn->TickPredictedDrive(1.f / 120.f);
 	TestEqual(TEXT("Fully ready owner predicts immediately"), Pawn->PredictedMoves.Num(), 1);
+	// 같은 ACK의 정면 피격이 차주가 마지막으로 본 위치보다 뒤에 도착하는 경우다.
+	const FVector BeforeTrafficHit = Pawn->DrivePresentation->GetComponentLocation();
+	const FVector AwayFromTraffic = -Pawn->GetActorForwardVector();
+	const double CarLength = 2.0 * Pawn->CollisionRoot->GetScaledBoxExtent().X;
+	++Pawn->ServerDriveSnapshot.Revision;
+	++Pawn->ServerDriveSnapshot.TrackHazardImpactId;
+	Pawn->ServerDriveSnapshot.Location = BeforeTrafficHit + AwayFromTraffic * CarLength;
+	Pawn->ServerDriveSnapshot.Velocity = AwayFromTraffic * 6500.0;
+	const float PresentationFrame = 1.f / 60.f;
+	Pawn->TickPredictedDrive(PresentationFrame);
+	Pawn->SmoothDrivePresentation(PresentationFrame);
+	const double FirstVisibleStep = FVector::DotProduct(Pawn->DrivePresentation->GetComponentLocation() - BeforeTrafficHit, AwayFromTraffic);
+	TestTrue(TEXT("Head-on traffic immediately displays the owner's rebound within one frame of physical travel"),
+		FirstVisibleStep > 0.0 && FirstVisibleStep <= Scene.Movement->Velocity.Size() * PresentationFrame + 0.1
+		&& FVector::DotProduct(Pawn->GetActorLocation() - BeforeTrafficHit, AwayFromTraffic) >= CarLength - 1.0);
 	Round.RaceStatus = EMWRaceStatus::Waiting;
 	Player->ApplyRoundStateFromServer(Round);
 	TestTrue(TEXT("Personal lock discards unacknowledged prediction"), Pawn->PredictedMoves.IsEmpty());
@@ -1022,6 +1037,26 @@ bool FMWRaceDriveNetworkTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Proxy restores collision at the new authoritative pose"), Pawn->GetActorLocation().Equals(PreparedSnapshot.Location, 0.1));
 	Pawn->TickProxyDrive(1.f / 60.f);
 	TestTrue(TEXT("Proxy presentation never returns to the old finish pose"), Pawn->GetActorLocation().Equals(PreparedSnapshot.Location, 0.1));
+	// 정지 재생 시간이 뒤처져도 같은 ACK의 트랙 피격은 받은 프레임에 반영한다.
+	FMWVehicleDriveSnapshot TrackImpact = PreparedSnapshot;
+	++TrackImpact.Revision;
+	++TrackImpact.TrackHazardImpactId;
+	TrackImpact.ServerTimeSeconds = PreparedSnapshot.ServerTimeSeconds + 0.25;
+	TrackImpact.Velocity = FVector(600, 0, 1000);
+	Pawn->ProxyPlaybackTime = TrackImpact.ServerTimeSeconds + Pawn->SnapshotInterval;
+	Pawn->ServerDriveSnapshot = TrackImpact;
+	const FMWVehicleDriveSnapshot ImpactPresentation = Pawn->GetProxyDrivePresentation(1.f / 60.f);
+	TestTrue(TEXT("Track impact immediately applies its pose and velocity without extrapolating the new velocity into the past"),
+		Pawn->ProxySnapshots.Num() == 1 && Pawn->ProxyPlaybackTime == TrackImpact.ServerTimeSeconds
+		&& ImpactPresentation.Location == TrackImpact.Location && ImpactPresentation.Velocity == TrackImpact.Velocity
+		&& !Pawn->bHasProxyPresentation);
+	Pawn->bHasProxyPresentation = true;
+	++TrackImpact.Revision;
+	TrackImpact.ServerTimeSeconds += Pawn->SnapshotInterval;
+	Pawn->ServerDriveSnapshot = TrackImpact;
+	Pawn->GetProxyDrivePresentation(1.f / 60.f);
+	TestTrue(TEXT("Following snapshots with the same impact ID resume regular buffering"),
+		Pawn->ProxySnapshots.Num() == 2 && Pawn->bHasProxyPresentation);
 	Pawn->SetPlayerState(Player);
 	Pawn->SetRole(ROLE_Authority);
 
@@ -1320,6 +1355,12 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 			OfferedClasses.Add(Offer.TrackClass.ToSoftObjectPath());
 		}
 		TestEqual(TEXT("Production offers are distinct"), OfferedClasses.Num(), MWTrackSelection::OfferCount);
+		// 이전 설치물 행의 번호를 보내도 여섯 도로 이외에는 선점·설치할 수 없다.
+		const auto OutsideBoard = State->GetConstructionComponent()->ConfirmSelection(Controllers[0],
+			Selection.SelectionSessionId, Selection.OffersRevision, MWTrackSelection::OfferCount + 1, 1);
+		TestTrue(TEXT("The server rejects an offer outside the road selection board"),
+			!OutsideBoard.bAccepted && OutsideBoard.Reason == EMWTrackSelectionRejectReason::InvalidOffer);
+		TestFalse(TEXT("A rejected offer does not claim a road"), Players[0]->GetPlayerConstructionComponent()->GetSelection().bConfirmed);
 		return true;
 	}
 
@@ -1849,6 +1890,7 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		Sent.StreamId = 11;
 		Sent.Revision = 23;
 		Sent.LastProcessedMoveId = 7;
+		Sent.TrackHazardImpactId = bAllowed ? 302u : 0u;
 		Sent.bDriveAllowed = bAllowed;
 		Sent.bFinishCollisionDisabled = !bAllowed;
 		Sent.bRolloverRecovering = bAllowed;
@@ -1887,6 +1929,7 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Round epoch is transmitted with the stream"), Received.RoundEpoch, Sent.RoundEpoch);
 		TestEqual(TEXT("Stream survives serialization"), Received.StreamId, Sent.StreamId);
 		TestEqual(TEXT("ACK survives serialization"), Received.LastProcessedMoveId, Sent.LastProcessedMoveId);
+		TestEqual(TEXT("Track hazard impact ID shares the authoritative snapshot"), Received.TrackHazardImpactId, Sent.TrackHazardImpactId);
 		TestTrue(TEXT("Drive snapshots transmit and clear item hit state"),
 			Received.ItemControlLockRemaining == Sent.ItemControlLockRemaining && Received.ItemSpinYawRate == Sent.ItemSpinYawRate);
 		TestTrue(TEXT("Drive snapshots transmit both body multipliers and clear them on reset"),

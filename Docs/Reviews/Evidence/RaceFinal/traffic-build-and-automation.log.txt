@@ -1,0 +1,40 @@
+UE 5.8 Win64 Development Editor · 2026-12-02 · fix/race-final-followup
+Game module d6c128f (C++).
+Result: Succeeded
+Total execution time: 219.32 seconds
+[2026.12.02-05.30.30:021][547]LogAutomationController: Display: Test Completed. Result={Success} Name={CourseSurfaceOverlap} Path={MW.Construction.CourseSurfaceOverlap}
+[2026.12.02-05.30.30:045][550]LogAutomationController: Display: Test Completed. Result={Success} Name={PlacementClearance} Path={MW.Construction.PlacementClearance}
+[2026.12.02-05.30.30:070][553]LogAutomationController: Display: Test Completed. Result={Success} Name={PortVolume} Path={MW.Construction.PortVolume}
+[2026.12.02-05.30.30:095][556]LogAutomationController: Display: Test Completed. Result={Success} Name={PreviewMatchesSnap} Path={MW.Construction.PreviewMatchesSnap}
+[2026.12.02-05.30.30:435][573]LogAutomationController: Display: Test Completed. Result={Success} Name={ExpiryAndHeartbeat} Path={MW.Cursor.ExpiryAndHeartbeat}
+[2026.12.02-05.30.30:468][576]LogAutomationController: Display: Test Completed. Result={Success} Name={StreamValidation} Path={MW.Cursor.StreamValidation}
+[2026.12.02-05.30.30:486][578]LogAutomationController: Display: Test Completed. Result={Success} Name={WorldWidgetProjection} Path={MW.Cursor.WorldWidgetProjection}
+[2026.12.02-05.30.30:534][580]LogAutomationController: Display: Test Completed. Result={Success} Name={PermissionAndHold} Path={MW.Gameplay.DriveControl.PermissionAndHold}
+[2026.12.02-05.30.30:604][582]LogAutomationController: Display: Test Completed. Result={Success} Name={PersonalFinish} Path={MW.Gameplay.DriveControl.PersonalFinish}
+[2026.12.02-05.30.30:628][585]LogAutomationController: Display: Test Completed. Result={Success} Name={SnapshotSerialization} Path={MW.Gameplay.DriveControl.SnapshotSerialization}
+[2026.12.02-05.30.30:663][587]LogAutomationController: Display: Test Completed. Result={Success} Name={StreamAndPrediction} Path={MW.Gameplay.DriveControl.StreamAndPrediction}
+[2026.12.02-05.30.30:683][590]LogAutomationController: Display: Test Completed. Result={Success} Name={AuthorityAndNotify} Path={MW.Gameplay.PlayerRound.AuthorityAndNotify}
+[2026.12.02-05.30.30:708][593]LogAutomationController: Display: Test Completed. Result={Success} Name={ProgressResultsSerialization} Path={MW.Gameplay.PlayerRound.ProgressResultsSerialization}
+[2026.12.02-05.30.30:733][596]LogAutomationController: Display: Test Completed. Result={Success} Name={Serialization} Path={MW.Gameplay.PlayerRound.Serialization}
+[2026.12.02-05.30.31:500][858]LogAutomationController: Display: Test Completed. Result={Success} Name={FinishDeadline} Path={MW.Gameplay.RoundLoop.FinishDeadline}
+[2026.12.02-05.30.31:716][956]LogAutomationController: Display: Test Completed. Result={Success} Name={ReselectionWithoutInitialFit} Path={MW.Gameplay.RoundLoop.ReselectionWithoutInitialFit}
+[2026.12.02-05.30.31:931][ 55]LogAutomationController: Display: Test Completed. Result={Success} Name={ReselectionWithTwoPreparedOffers} Path={MW.Gameplay.RoundLoop.ReselectionWithTwoPreparedOffers}
+[2026.12.02-05.30.32:313][505]LogAutomationController: Display: Test Completed. Result={Success} Name={ScoringExpansionAndSuddenDeath} Path={MW.Gameplay.RoundLoop.ScoringExpansionAndSuddenDeath}
+[2026.12.02-05.30.32:665][507]LogAutomationController: Display: Test Completed. Result={Success} Name={SelectsFromLiveCatalog} Path={MW.Gameplay.RoundLoop.SelectsFromLiveCatalog}
+[2026.12.02-05.30.32:692][509]LogAutomationController: Display: Test Completed. Result={Success} Name={ExcludedDefinitionRemainsAvailable} Path={MW.Gameplay.TrackSelection.ExcludedDefinitionRemainsAvailable}
+[2026.12.02-05.30.32:760][511]LogAutomationController: Display: Test Completed. Result={Success} Name={MountedPresentationCatalog} Path={MW.Items.MountedPresentationCatalog}
+[2026.12.02-05.30.32:963][560]LogAutomationController: Display: Test Completed. Result={Success} Name={PickupAndUse} Path={MW.Items.PickupAndUse}
+[2026.12.02-05.30.32:982][562]LogAutomationController: Display: Test Completed. Result={Success} Name={StateLifetime} Path={MW.UI.RaceHUD.StateLifetime}
+[2026.12.02-05.30.33:011][564]LogAutomationController: Display: Test Completed. Result={Success} Name={CheckpointVelocity} Path={MW.Vehicle.CheckpointVelocity}
+[2026.12.02-05.30.33:074][567]LogAutomationController: Display: Test Completed. Result={Success} Name={CollisionAndGround} Path={MW.Vehicle.CollisionAndGround}
+[2026.12.02-05.30.33:099][570]LogAutomationController: Display: Test Completed. Result={Success} Name={ConfigValidation} Path={MW.Vehicle.ConfigValidation}
+[2026.12.02-05.30.33:146][572]LogAutomationController: Display: Test Completed. Result={Success} Name={FrameRateAndReset} Path={MW.Vehicle.FrameRateAndReset}
+[2026.12.02-05.30.33:182][574]LogAutomationController: Display: Test Completed. Result={Success} Name={ItemHitControl} Path={MW.Vehicle.ItemHitControl}
+[2026.12.02-05.30.33:232][576]LogAutomationController: Display: Test Completed. Result={Success} Name={LocalControls} Path={MW.Vehicle.LocalControls}
+[2026.12.02-05.30.33:253][578]LogAutomationController: Display: Test Completed. Result={Success} Name={NearContactEscape} Path={MW.Vehicle.NearContactEscape}
+[2026.12.02-05.30.33:350][580]LogAutomationController: Display: Test Completed. Result={Success} Name={OverspeedRecovery} Path={MW.Vehicle.OverspeedRecovery}
+[2026.12.02-05.30.33:388][582]LogAutomationController: Display: Test Completed. Result={Success} Name={RolloverRecovery} Path={MW.Vehicle.RolloverRecovery}
+[2026.12.02-05.30.33:404][584]LogAutomationController: Display: Test Completed. Result={Success} Name={VehicleContact} Path={MW.Vehicle.VehicleContact}
+[2026.12.02-05.30.33:515][586]LogAutomationController: Display: Test Completed. Result={Success} Name={WallBounce} Path={MW.Vehicle.WallBounce}
+[2026.12.02-05.30.33:541][588]LogAutomationController: Display: Test Completed. Result={Success} Name={WallGroundContact} Path={MW.Vehicle.WallGroundContact}
+[2026.12.02-05.30.33:545][590]LogWindows: FPlatformMisc::RequestExitWithStatus(1, 0, FEngineLoop::Tick.GScopedTestExit)

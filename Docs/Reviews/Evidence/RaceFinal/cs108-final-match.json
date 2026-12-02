@@ -1,0 +1,407 @@
+{
+  "base_uvcs": 108,
+  "map": "L_Dev_Drive",
+  "mode": "listen-server, 3 players, single process",
+  "selection": {
+    "1": {
+      "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+      "member": 1,
+      "authority": true,
+      "viewport": [
+        1130,
+        476
+      ],
+      "board": "/Game/Gameplay/Tracks/Art/SelectionBoard/SM_TrackSelectionBoard.SM_TrackSelectionBoard",
+      "material": "/Game/Gameplay/Tracks/Art/SelectionBoard/M_TrackSelectionBoard.M_TrackSelectionBoard",
+      "offers": [
+        "(OfferId=1,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodDualCarriageway_Left.BP_Track_WoodDualCarriageway_Left_C\",BoardSlotIndex=0,ClaimedByMemberId=-1)",
+        "(OfferId=2,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodCrossing_Traffic_Dual.BP_Track_WoodCrossing_Traffic_Dual_C\",BoardSlotIndex=1,ClaimedByMemberId=-1)",
+        "(OfferId=3,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodBridge_BeepBlock.BP_Track_WoodBridge_BeepBlock_C\",BoardSlotIndex=2,ClaimedByMemberId=-1)",
+        "(OfferId=4,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodStraight_Sloped.BP_Track_WoodStraight_Sloped_C\",BoardSlotIndex=3,ClaimedByMemberId=-1)",
+        "(OfferId=5,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodCrossing_Train_Dual.BP_Track_WoodCrossing_Train_Dual_C\",BoardSlotIndex=4,ClaimedByMemberId=-1)",
+        "(OfferId=6,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodElevated_Left_270_Long.BP_Track_WoodElevated_Left_270_Long_C\",BoardSlotIndex=5,ClaimedByMemberId=-1)"
+      ],
+      "actors": [
+        "BP_Track_WoodBridge_BeepBlock_C",
+        "BP_Track_WoodCrossing_Traffic_Dual_C",
+        "BP_Track_WoodCrossing_Train_Dual_C",
+        "BP_Track_WoodDualCarriageway_Left_C",
+        "BP_Track_WoodElevated_Left_270_Long_C",
+        "BP_Track_WoodStraight_Sloped_C"
+      ],
+      "hitboxes": {
+        "OfferHit0": [
+          444.1,
+          85.2
+        ],
+        "OfferHit1": [
+          428.0,
+          165.4
+        ],
+        "OfferHit2": [
+          410.6,
+          290.0
+        ],
+        "OfferHit3": [
+          688.5,
+          63.0
+        ],
+        "OfferHit4": [
+          702.9,
+          158.9
+        ],
+        "OfferHit5": [
+          723.0,
+          270.5
+        ]
+      },
+      "uniform_board_scale": 6.25
+    },
+    "2": {
+      "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+      "member": 2,
+      "authority": false,
+      "viewport": [
+        900,
+        508
+      ],
+      "board": "/Game/Gameplay/Tracks/Art/SelectionBoard/SM_TrackSelectionBoard.SM_TrackSelectionBoard",
+      "material": "/Game/Gameplay/Tracks/Art/SelectionBoard/M_TrackSelectionBoard.M_TrackSelectionBoard",
+      "offers": [
+        "(OfferId=1,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodDualCarriageway_Left.BP_Track_WoodDualCarriageway_Left_C\",BoardSlotIndex=0,ClaimedByMemberId=-1)",
+        "(OfferId=2,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodCrossing_Traffic_Dual.BP_Track_WoodCrossing_Traffic_Dual_C\",BoardSlotIndex=1,ClaimedByMemberId=-1)",
+        "(OfferId=3,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodBridge_BeepBlock.BP_Track_WoodBridge_BeepBlock_C\",BoardSlotIndex=2,ClaimedByMemberId=-1)",
+        "(OfferId=4,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodStraight_Sloped.BP_Track_WoodStraight_Sloped_C\",BoardSlotIndex=3,ClaimedByMemberId=-1)",
+        "(OfferId=5,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodCrossing_Train_Dual.BP_Track_WoodCrossing_Train_Dual_C\",BoardSlotIndex=4,ClaimedByMemberId=-1)",
+        "(OfferId=6,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodElevated_Left_270_Long.BP_Track_WoodElevated_Left_270_Long_C\",BoardSlotIndex=5,ClaimedByMemberId=-1)"
+      ],
+      "actors": [
+        "BP_Track_WoodBridge_BeepBlock_C",
+        "BP_Track_WoodCrossing_Traffic_Dual_C",
+        "BP_Track_WoodCrossing_Train_Dual_C",
+        "BP_Track_WoodDualCarriageway_Left_C",
+        "BP_Track_WoodElevated_Left_270_Long_C",
+        "BP_Track_WoodStraight_Sloped_C"
+      ],
+      "hitboxes": {
+        "OfferHit0": [
+          321.3,
+          91.3
+        ],
+        "OfferHit1": [
+          304.2,
+          176.7
+        ],
+        "OfferHit2": [
+          285.7,
+          309.4
+        ],
+        "OfferHit3": [
+          581.5,
+          67.7
+        ],
+        "OfferHit4": [
+          596.8,
+          169.8
+        ],
+        "OfferHit5": [
+          618.1,
+          288.5
+        ]
+      },
+      "uniform_board_scale": 6.25
+    },
+    "3": {
+      "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+      "member": 3,
+      "authority": false,
+      "viewport": [
+        900,
+        508
+      ],
+      "board": "/Game/Gameplay/Tracks/Art/SelectionBoard/SM_TrackSelectionBoard.SM_TrackSelectionBoard",
+      "material": "/Game/Gameplay/Tracks/Art/SelectionBoard/M_TrackSelectionBoard.M_TrackSelectionBoard",
+      "offers": [
+        "(OfferId=1,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodDualCarriageway_Left.BP_Track_WoodDualCarriageway_Left_C\",BoardSlotIndex=0,ClaimedByMemberId=-1)",
+        "(OfferId=2,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodCrossing_Traffic_Dual.BP_Track_WoodCrossing_Traffic_Dual_C\",BoardSlotIndex=1,ClaimedByMemberId=-1)",
+        "(OfferId=3,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodBridge_BeepBlock.BP_Track_WoodBridge_BeepBlock_C\",BoardSlotIndex=2,ClaimedByMemberId=-1)",
+        "(OfferId=4,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodStraight_Sloped.BP_Track_WoodStraight_Sloped_C\",BoardSlotIndex=3,ClaimedByMemberId=-1)",
+        "(OfferId=5,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodCrossing_Train_Dual.BP_Track_WoodCrossing_Train_Dual_C\",BoardSlotIndex=4,ClaimedByMemberId=-1)",
+        "(OfferId=6,TrackClass=\"/Game/Gameplay/Tracks/BP_Track_WoodElevated_Left_270_Long.BP_Track_WoodElevated_Left_270_Long_C\",BoardSlotIndex=5,ClaimedByMemberId=-1)"
+      ],
+      "actors": [
+        "BP_Track_WoodBridge_BeepBlock_C",
+        "BP_Track_WoodCrossing_Traffic_Dual_C",
+        "BP_Track_WoodCrossing_Train_Dual_C",
+        "BP_Track_WoodDualCarriageway_Left_C",
+        "BP_Track_WoodElevated_Left_270_Long_C",
+        "BP_Track_WoodStraight_Sloped_C"
+      ],
+      "hitboxes": {
+        "OfferHit0": [
+          321.3,
+          91.3
+        ],
+        "OfferHit1": [
+          304.2,
+          176.7
+        ],
+        "OfferHit2": [
+          285.7,
+          309.4
+        ],
+        "OfferHit3": [
+          581.5,
+          67.7
+        ],
+        "OfferHit4": [
+          596.8,
+          169.8
+        ],
+        "OfferHit5": [
+          618.1,
+          288.5
+        ]
+      },
+      "uniform_board_scale": 6.25
+    }
+  },
+  "race": {
+    "race-1": {
+      "phase": "<MWRoomPhase.RACING: 9>",
+      "placed": 5
+    },
+    "race-2": {
+      "phase": "<MWRoomPhase.RACING: 9>",
+      "placed": 5
+    },
+    "race-3": {
+      "phase": "<MWRoomPhase.RACING: 9>",
+      "placed": 5
+    }
+  },
+  "input": "Final match used QA selection and placement requests. Two participants installed through their server-side controllers; ordinary remote click latency was not tested in this final run.",
+  "server_log": [
+    "[2026.12.02-04.43.40:950][886]LogMWServer: [MWProgress] EMWRoomPhase::PreparingConstruction -> EMWRoomPhase::PreparingConstruction Round=1 Epoch=1",
+    "[2026.12.02-04.43.41:148][886]LogMWServer: [MWTrackSelection] Opened session=1 pool=33 offers=6",
+    "[2026.12.02-04.43.46:354][100]LogTemp: Display: MWArrival reveal attempt=9855530048DEFBEB204389B02E15B3E1 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16964636.861527",
+    "[2026.12.02-04.43.46:494][107]LogTemp: Display: MWArrival reveal attempt=9CC7C7F54ACCE7C9B6AFD5B427CB26AF world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16964637.001362",
+    "[2026.12.02-04.43.46:495][107]LogTemp: Display: MWArrival reveal attempt=6E6CA5F5414A48A40181A4804064E25D world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16964637.002555",
+    "[2026.12.02-04.43.59:514][747]LogMWServer: [MWProgress] EMWRoomPhase::PreparingConstruction -> EMWRoomPhase::TrackPlacement Round=1 Epoch=1",
+    "[2026.12.02-04.43.59:849][755]LogMWServer: [MWTrackPlacement] Placed piece=2 member=1 target=1/0 source=0",
+    "[2026.12.02-04.46.46:812][823]LogMWServer: [MWTrackPlacement] Placed piece=3 member=3 target=2/1 source=0",
+    "[2026.12.02-04.46.47:313][846]LogMWServer: [MWProgress] EMWRoomPhase::TrackPlacement -> EMWRoomPhase::PreparingRace Round=1 Epoch=1",
+    "[2026.12.02-04.46.47:332][846]LogMWServer: [MWTrackPlacement] Placed piece=4 member=2 target=3/1 source=0",
+    "[2026.12.02-04.46.47:539][850]LogMWServer: [MWProgress] EMWRoomPhase::PreparingRace -> EMWRoomPhase::Countdown Round=1 Epoch=1",
+    "[2026.12.02-04.46.50:546][ 31]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=1 Epoch=1"
+  ],
+  "build": {
+    "result": "Succeeded",
+    "warnings": [
+      "C4996"
+    ]
+  },
+  "automation": [
+    [
+      "Success",
+      "CourseSurfaceOverlap",
+      "MW.Construction.CourseSurfaceOverlap"
+    ],
+    [
+      "Success",
+      "PlacementClearance",
+      "MW.Construction.PlacementClearance"
+    ],
+    [
+      "Success",
+      "PortVolume",
+      "MW.Construction.PortVolume"
+    ],
+    [
+      "Success",
+      "PreviewMatchesSnap",
+      "MW.Construction.PreviewMatchesSnap"
+    ],
+    [
+      "Success",
+      "ExpiryAndHeartbeat",
+      "MW.Cursor.ExpiryAndHeartbeat"
+    ],
+    [
+      "Success",
+      "StreamValidation",
+      "MW.Cursor.StreamValidation"
+    ],
+    [
+      "Success",
+      "WorldWidgetProjection",
+      "MW.Cursor.WorldWidgetProjection"
+    ],
+    [
+      "Success",
+      "PermissionAndHold",
+      "MW.Gameplay.DriveControl.PermissionAndHold"
+    ],
+    [
+      "Success",
+      "PersonalFinish",
+      "MW.Gameplay.DriveControl.PersonalFinish"
+    ],
+    [
+      "Success",
+      "SnapshotSerialization",
+      "MW.Gameplay.DriveControl.SnapshotSerialization"
+    ],
+    [
+      "Success",
+      "StreamAndPrediction",
+      "MW.Gameplay.DriveControl.StreamAndPrediction"
+    ],
+    [
+      "Success",
+      "AuthorityAndNotify",
+      "MW.Gameplay.PlayerRound.AuthorityAndNotify"
+    ],
+    [
+      "Success",
+      "ProgressResultsSerialization",
+      "MW.Gameplay.PlayerRound.ProgressResultsSerialization"
+    ],
+    [
+      "Success",
+      "Serialization",
+      "MW.Gameplay.PlayerRound.Serialization"
+    ],
+    [
+      "Success",
+      "FinishDeadline",
+      "MW.Gameplay.RoundLoop.FinishDeadline"
+    ],
+    [
+      "Success",
+      "ReselectionWithoutInitialFit",
+      "MW.Gameplay.RoundLoop.ReselectionWithoutInitialFit"
+    ],
+    [
+      "Success",
+      "ReselectionWithTwoPreparedOffers",
+      "MW.Gameplay.RoundLoop.ReselectionWithTwoPreparedOffers"
+    ],
+    [
+      "Success",
+      "ScoringExpansionAndSuddenDeath",
+      "MW.Gameplay.RoundLoop.ScoringExpansionAndSuddenDeath"
+    ],
+    [
+      "Success",
+      "SelectsFromLiveCatalog",
+      "MW.Gameplay.RoundLoop.SelectsFromLiveCatalog"
+    ],
+    [
+      "Success",
+      "ExcludedDefinitionRemainsAvailable",
+      "MW.Gameplay.TrackSelection.ExcludedDefinitionRemainsAvailable"
+    ],
+    [
+      "Success",
+      "MountedPresentationCatalog",
+      "MW.Items.MountedPresentationCatalog"
+    ],
+    [
+      "Success",
+      "PickupAndUse",
+      "MW.Items.PickupAndUse"
+    ],
+    [
+      "Success",
+      "StateLifetime",
+      "MW.UI.RaceHUD.StateLifetime"
+    ],
+    [
+      "Success",
+      "CheckpointVelocity",
+      "MW.Vehicle.CheckpointVelocity"
+    ],
+    [
+      "Success",
+      "CollisionAndGround",
+      "MW.Vehicle.CollisionAndGround"
+    ],
+    [
+      "Success",
+      "ConfigValidation",
+      "MW.Vehicle.ConfigValidation"
+    ],
+    [
+      "Success",
+      "FrameRateAndReset",
+      "MW.Vehicle.FrameRateAndReset"
+    ],
+    [
+      "Success",
+      "ItemHitControl",
+      "MW.Vehicle.ItemHitControl"
+    ],
+    [
+      "Success",
+      "LocalControls",
+      "MW.Vehicle.LocalControls"
+    ],
+    [
+      "Success",
+      "NearContactEscape",
+      "MW.Vehicle.NearContactEscape"
+    ],
+    [
+      "Success",
+      "OverspeedRecovery",
+      "MW.Vehicle.OverspeedRecovery"
+    ],
+    [
+      "Success",
+      "RolloverRecovery",
+      "MW.Vehicle.RolloverRecovery"
+    ],
+    [
+      "Success",
+      "VehicleContact",
+      "MW.Vehicle.VehicleContact"
+    ],
+    [
+      "Success",
+      "WallBounce",
+      "MW.Vehicle.WallBounce"
+    ],
+    [
+      "Success",
+      "WallGroundContact",
+      "MW.Vehicle.WallGroundContact"
+    ]
+  ],
+  "ring_camera": {
+    "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive": {
+      "phase": "RACING",
+      "eye_error_cm": 0.0,
+      "view": "BP_MWVehiclePawn_FRED_C_0"
+    },
+    "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive": {
+      "phase": "RACING",
+      "eye_error_cm": 0.0,
+      "view": "BP_MWVehiclePawn_DOUG_C_0"
+    },
+    "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive": {
+      "phase": "RACING",
+      "eye_error_cm": 0.0,
+      "view": "BP_MWVehiclePawn_MAMMOTH_C_0"
+    }
+  },
+  "renderer": "D3D12, 65% screen percentage, Lumen indirect/reflections off",
+  "screens": {
+    "ring-final-1.png": "8aa1f16e9e93468354a93754649d30e6f4170435fe4740d5d1dee288047c43d9",
+    "ring-final-2.png": "f63094ba7629e7f62c4a0543f23c2686d6bbba38d391f6daef1f488202baa142",
+    "ring-final-3.png": "02bc5bbd5336341e41fdacd10627d07e415da1cc8326009b50c7202af38b62ea",
+    "six-roads-1.png": "c7d29583c92a80efe5e0cc813be16de1802514d0318d9a592cb7567bfec3ba83",
+    "six-roads-2.png": "55297c8158053c6802619ec9c323eacc2e9e3a92385d04b9d09139b2f2b73b4b",
+    "six-roads-3.png": "26fbdc79402d732122fde1f4748aa9c1e04e368ea71583921230fae813156a24"
+  }
+}
