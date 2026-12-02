@@ -1,0 +1,552 @@
+{
+  "worlds": {
+    "1": {
+      "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+      "viewport": [
+        1130,
+        476
+      ],
+      "server": true,
+      "mesh": "/Game/Gameplay/Tracks/Art/SelectionBoard/SM_TrackSelectionBoard.SM_TrackSelectionBoard",
+      "material": "/Game/Gameplay/Tracks/Art/SelectionBoard/M_TrackSelectionBoard.M_TrackSelectionBoard",
+      "scale": "x: 6.250000, y: 6.250000, z: 6.250000",
+      "offered_and_rendered": [
+        "BP_Track_WoodAutoExit_Flat_Left_90_C",
+        "BP_Track_WoodBridge_Split_C",
+        "BP_Track_WoodCrossing_Train_Dual_C",
+        "BP_Track_WoodElevated_Left_270_Long_C",
+        "BP_Track_WoodLeft_90_Medium_C",
+        "BP_Track_WoodRamp_SchoolBus_C"
+      ],
+      "click_areas": {
+        "OfferHit0": [
+          454.5,
+          69.2
+        ],
+        "OfferHit1": [
+          436.4,
+          176.3
+        ],
+        "OfferHit2": [
+          409.4,
+          316.2
+        ],
+        "OfferHit3": [
+          677.3,
+          52.0
+        ],
+        "OfferHit4": [
+          694.9,
+          167.0
+        ],
+        "OfferHit5": [
+          719.6,
+          321.1
+        ]
+      },
+      "race": {
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "placed": 8
+      }
+    },
+    "2": {
+      "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+      "viewport": [
+        900,
+        508
+      ],
+      "server": false,
+      "mesh": "/Game/Gameplay/Tracks/Art/SelectionBoard/SM_TrackSelectionBoard.SM_TrackSelectionBoard",
+      "material": "/Game/Gameplay/Tracks/Art/SelectionBoard/M_TrackSelectionBoard.M_TrackSelectionBoard",
+      "scale": "x: 6.250000, y: 6.250000, z: 6.250000",
+      "offered_and_rendered": [
+        "BP_Track_WoodAutoExit_Flat_Left_90_C",
+        "BP_Track_WoodBridge_Split_C",
+        "BP_Track_WoodCrossing_Train_Dual_C",
+        "BP_Track_WoodElevated_Left_270_Long_C",
+        "BP_Track_WoodLeft_90_Medium_C",
+        "BP_Track_WoodRamp_SchoolBus_C"
+      ],
+      "click_areas": {
+        "OfferHit0": [
+          332.3,
+          74.2
+        ],
+        "OfferHit1": [
+          313.1,
+          188.3
+        ],
+        "OfferHit2": [
+          284.5,
+          337.2
+        ],
+        "OfferHit3": [
+          569.6,
+          56.0
+        ],
+        "OfferHit4": [
+          588.2,
+          178.4
+        ],
+        "OfferHit5": [
+          614.5,
+          342.4
+        ]
+      },
+      "race": {
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "placed": 8
+      }
+    },
+    "3": {
+      "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+      "viewport": [
+        900,
+        508
+      ],
+      "server": false,
+      "mesh": "/Game/Gameplay/Tracks/Art/SelectionBoard/SM_TrackSelectionBoard.SM_TrackSelectionBoard",
+      "material": "/Game/Gameplay/Tracks/Art/SelectionBoard/M_TrackSelectionBoard.M_TrackSelectionBoard",
+      "scale": "x: 6.250000, y: 6.250000, z: 6.250000",
+      "offered_and_rendered": [
+        "BP_Track_WoodAutoExit_Flat_Left_90_C",
+        "BP_Track_WoodBridge_Split_C",
+        "BP_Track_WoodCrossing_Train_Dual_C",
+        "BP_Track_WoodElevated_Left_270_Long_C",
+        "BP_Track_WoodLeft_90_Medium_C",
+        "BP_Track_WoodRamp_SchoolBus_C"
+      ],
+      "click_areas": {
+        "OfferHit0": [
+          332.3,
+          74.2
+        ],
+        "OfferHit1": [
+          313.1,
+          188.3
+        ],
+        "OfferHit2": [
+          284.5,
+          337.2
+        ],
+        "OfferHit3": [
+          569.6,
+          56.0
+        ],
+        "OfferHit4": [
+          588.2,
+          178.4
+        ],
+        "OfferHit5": [
+          614.5,
+          342.4
+        ]
+      },
+      "race": {
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "placed": 8
+      }
+    }
+  },
+  "logs": {
+    "track-only-match": [
+      "[2026.12.02-04.03.43:189][379]LogMWServer: [MWTrackSelection] Opened session=1 pool=33 offers=6",
+      "[2026.12.02-04.04.26:973][161]LogTemp: Warning: MWArrival failed attempt=F8C6964E4BD78021E55B0FA1344EFA88 pending=destination GPU frame",
+      "[2026.12.02-04.04.27:124][167]LogTemp: Warning: MWArrival failed attempt=9B7194F1446940A641D1D296E46B8C2A pending=destination GPU frame",
+      "[2026.12.02-04.04.27:587][189]LogTemp: Warning: MWArrival failed attempt=BEB540BA436F21BCE6247E8023BE2140 pending=destination GPU frame",
+      "[2026.12.02-04.05.29:446][804]LogTemp: Warning: MWArrival failed attempt=BEB540BA436F21BCE6247E8023BE2140 pending=destination GPU frame",
+      "[2026.12.02-04.05.30:786][856]LogTemp: Warning: MWArrival failed attempt=9B7194F1446940A641D1D296E46B8C2A pending=destination GPU frame",
+      "[2026.12.02-04.05.31:808][898]LogTemp: Warning: MWArrival failed attempt=F8C6964E4BD78021E55B0FA1344EFA88 pending=destination GPU frame"
+    ],
+    "final-track-match": [
+      "[2026.12.02-04.10.30:899][299]LogMWServer: [MWTrackSelection] Opened session=1 pool=33 offers=6",
+      "[2026.12.02-04.10.40:021][538]LogTemp: Display: MWArrival scene quality fallback attempt=C0CCAFBA417D80F90EF9B4BBDE39E882 wait=2.071s samples=24 meanRgbDelta=3.760",
+      "[2026.12.02-04.10.40:091][539]LogTemp: Display: MWArrival reveal attempt=C0CCAFBA417D80F90EF9B4BBDE39E882 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16962650.599079",
+      "[2026.12.02-04.10.40:312][545]LogTemp: Display: MWArrival scene quality fallback attempt=6E822AF2452A90FED095489D03B4087B wait=2.061s samples=24 meanRgbDelta=3.917",
+      "[2026.12.02-04.10.40:368][546]LogTemp: Display: MWArrival reveal attempt=6E822AF2452A90FED095489D03B4087B world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16962650.875324",
+      "[2026.12.02-04.10.40:485][549]LogTemp: Display: MWArrival scene quality fallback attempt=805B8A4E46CC388C41E332AE2CDB6F7B wait=2.026s samples=24 meanRgbDelta=3.753",
+      "[2026.12.02-04.10.40:551][552]LogTemp: Display: MWArrival reveal attempt=805B8A4E46CC388C41E332AE2CDB6F7B world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16962651.055933"
+    ],
+    "clearance-final-match": [
+      "[2026.12.02-04.22.36:262][163]LogMWServer: [MWTrackSelection] Opened session=1 pool=33 offers=6",
+      "[2026.12.02-04.22.40:203][343]LogTemp: Display: MWArrival reveal attempt=B1DF618E4F485854FA0E428813F888E9 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16963370.710326",
+      "[2026.12.02-04.22.41:798][428]LogTemp: Display: MWArrival scene quality fallback attempt=6DB9248A4E80776A216A8E996D42A75A wait=2.007s samples=107 meanRgbDelta=1.879",
+      "[2026.12.02-04.22.41:803][428]LogTemp: Display: MWArrival scene quality fallback attempt=88BEEC22497068BC35567E9333633ED4 wait=2.008s samples=105 meanRgbDelta=1.875",
+      "[2026.12.02-04.22.41:823][429]LogTemp: Display: MWArrival reveal attempt=6DB9248A4E80776A216A8E996D42A75A world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16963372.331702",
+      "[2026.12.02-04.22.41:825][429]LogTemp: Display: MWArrival reveal attempt=88BEEC22497068BC35567E9333633ED4 world=L_Dev_Drive camera=MWTrackSelectionBoard_0 phase=4 session=1 revision=1 t=16963372.332212",
+      "[2026.12.02-04.22.56:824][260]LogMWServer: [MWTrackSelection] Opened session=2 pool=33 offers=6",
+      "[2026.12.02-04.23.17:349][410]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=1 Epoch=1",
+      "[2026.12.02-04.24.10:342][982]LogMWServer: [MWTrackSelection] Opened session=3 pool=33 offers=6",
+      "[2026.12.02-04.24.28:918][ 48]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=2 Epoch=2"
+    ],
+    "selection-clearance-build": [
+      "Result: Succeeded"
+    ],
+    "track-only-automation": [
+      "[2026.12.02-04.18.50:385][637]LogMWServer: [MWTrackSelection] Opened session=1 pool=8 offers=6",
+      "[2026.12.02-04.18.50:814][668]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=1 Epoch=1",
+      "[2026.12.02-04.18.50:831][699]LogMWServer: [MWTrackSelection] Opened session=2 pool=8 offers=6",
+      "[2026.12.02-04.18.50:854][701]LogMWServer: [MWTrackSelection] Opened session=3 pool=8 offers=6",
+      "[2026.12.02-04.18.50:890][731]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=2 Epoch=2",
+      "[2026.12.02-04.18.50:973][863]LogMWServer: [MWTrackSelection] Opened session=4 pool=8 offers=6",
+      "[2026.12.02-04.18.51:015][896]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=3 Epoch=3",
+      "[2026.12.02-04.18.51:075][900]LogMWServer: [MWTrackSelection] Opened session=1 pool=8 offers=6",
+      "[2026.12.02-04.18.51:117][932]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=1 Epoch=1",
+      "[2026.12.02-04.18.51:129][963]LogMWServer: [MWTrackSelection] Opened session=2 pool=8 offers=6",
+      "[2026.12.02-04.18.51:149][964]LogMWServer: [MWTrackSelection] Opened session=3 pool=8 offers=0",
+      "[2026.12.02-04.18.51:160][964]LogMWServer: [MWTrackSelection] Opened session=3 pool=8 offers=0",
+      "[2026.12.02-04.18.51:168][964]LogMWServer: [MWTrackSelection] Opened session=3 pool=8 offers=6",
+      "[2026.12.02-04.18.51:203][994]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=2 Epoch=2",
+      "[2026.12.02-04.18.51:258][998]LogMWServer: [MWTrackSelection] Opened session=1 pool=8 offers=6",
+      "[2026.12.02-04.18.51:298][ 29]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=1 Epoch=1",
+      "[2026.12.02-04.18.51:308][ 61]LogMWServer: [MWTrackSelection] Opened session=2 pool=8 offers=6",
+      "[2026.12.02-04.18.51:319][ 62]LogMWServer: [MWTrackSelection] Opened session=3 pool=2 offers=0",
+      "[2026.12.02-04.18.51:327][ 62]LogMWServer: [MWTrackSelection] Opened session=3 pool=8 offers=6",
+      "[2026.12.02-04.18.51:356][ 92]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=2 Epoch=2",
+      "[2026.12.02-04.18.51:425][ 96]LogMWServer: [MWTrackSelection] Opened session=1 pool=8 offers=6",
+      "[2026.12.02-04.18.51:464][127]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=1 Epoch=1",
+      "[2026.12.02-04.18.51:473][158]LogMWServer: [MWTrackSelection] Opened session=2 pool=8 offers=6",
+      "[2026.12.02-04.18.51:488][160]LogMWServer: [MWTrackSelection] Opened session=3 pool=8 offers=6",
+      "[2026.12.02-04.18.51:524][190]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=2 Epoch=2",
+      "[2026.12.02-04.18.51:536][223]LogMWServer: [MWTrackSelection] Opened session=4 pool=8 offers=6",
+      "[2026.12.02-04.18.51:582][254]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=3 Epoch=3",
+      "[2026.12.02-04.18.51:628][318]LogMWServer: [MWProgress] EMWRoomPhase::Countdown -> EMWRoomPhase::Racing Round=4 Epoch=4",
+      "[2026.12.02-04.18.51:872][546]LogMWServer: [MWTrackSelection] Opened session=1 pool=33 offers=6"
+    ]
+  },
+  "clearance": [
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_CONSTRUCTION: 4>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 26,
+        "track_preview_hidden_instances": 9,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_CONSTRUCTION: 4>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 26,
+        "track_preview_hidden_instances": 9,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_CONSTRUCTION: 4>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 20,
+        "track_preview_hidden_instances": 9,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_CONSTRUCTION: 4>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 16,
+        "track_preview_hidden_instances": 8,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 2
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.TRACK_PLACEMENT: 5>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 28,
+        "track_preview_hidden_instances": 1,
+        "track_course_hidden_instances": 1,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.TRACK_PLACEMENT: 5>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 31,
+        "track_preview_hidden_instances": 1,
+        "track_course_hidden_instances": 1,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.TRACK_PLACEMENT: 5>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 33,
+        "track_preview_hidden_instances": 1,
+        "track_course_hidden_instances": 1,
+        "track_clearance_blending_tiles": 0
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_RACE: 7>",
+        "camera": "BP_MWVehiclePawn_FRED_C_0",
+        "seed": 42,
+        "active": 38,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 1
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_RACE: 7>",
+        "camera": "BP_MWVehiclePawn_DOUG_C_0",
+        "seed": 42,
+        "active": 39,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 1
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_RACE: 7>",
+        "camera": "BP_MWVehiclePawn_MAMMOTH_C_0",
+        "seed": 42,
+        "active": 40,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 1
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.COUNTDOWN: 8>",
+        "camera": "BP_MWVehiclePawn_FRED_C_0",
+        "seed": 42,
+        "active": 43,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.COUNTDOWN: 8>",
+        "camera": "BP_MWVehiclePawn_DOUG_C_0",
+        "seed": 42,
+        "active": 41,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.COUNTDOWN: 8>",
+        "camera": "BP_MWVehiclePawn_MAMMOTH_C_0",
+        "seed": 42,
+        "active": 41,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "camera": "BP_MWVehiclePawn_FRED_C_0",
+        "seed": 42,
+        "active": 43,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "camera": "BP_MWVehiclePawn_DOUG_C_0",
+        "seed": 42,
+        "active": 41,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "camera": "BP_MWVehiclePawn_MAMMOTH_C_0",
+        "seed": 42,
+        "active": 40,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.ROUND_RESULTS: 11>",
+        "camera": "CameraActor_0",
+        "seed": 42,
+        "active": 39,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.ROUND_RESULTS: 11>",
+        "camera": "CameraActor_0",
+        "seed": 42,
+        "active": 40,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.ROUND_RESULTS: 11>",
+        "camera": "CameraActor_0",
+        "seed": 42,
+        "active": 37,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_CONSTRUCTION: 4>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 28,
+        "track_preview_hidden_instances": 5,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_CONSTRUCTION: 4>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 25,
+        "track_preview_hidden_instances": 2,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.PREPARING_CONSTRUCTION: 4>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 25,
+        "track_preview_hidden_instances": 5,
+        "track_course_hidden_instances": 0,
+        "track_clearance_blending_tiles": 0
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.TRACK_PLACEMENT: 5>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 29,
+        "track_preview_hidden_instances": 2,
+        "track_course_hidden_instances": 2,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.TRACK_PLACEMENT: 5>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 31,
+        "track_preview_hidden_instances": 2,
+        "track_course_hidden_instances": 2,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.TRACK_PLACEMENT: 5>",
+        "camera": "MWTrackSelectionBoard_0",
+        "seed": 42,
+        "active": 36,
+        "track_preview_hidden_instances": 2,
+        "track_course_hidden_instances": 2,
+        "track_clearance_blending_tiles": 0
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.COUNTDOWN: 8>",
+        "camera": "BP_MWVehiclePawn_FRED_C_0",
+        "seed": 42,
+        "active": 43,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 9,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.COUNTDOWN: 8>",
+        "camera": "BP_MWVehiclePawn_DOUG_C_0",
+        "seed": 42,
+        "active": 41,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 9,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.COUNTDOWN: 8>",
+        "camera": "BP_MWVehiclePawn_MAMMOTH_C_0",
+        "seed": 42,
+        "active": 41,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 10,
+        "track_clearance_blending_tiles": 0
+      }
+    ],
+    [
+      {
+        "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "camera": "BP_MWVehiclePawn_FRED_C_0",
+        "seed": 42,
+        "active": 43,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 9,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "camera": "BP_MWVehiclePawn_DOUG_C_0",
+        "seed": 42,
+        "active": 41,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 9,
+        "track_clearance_blending_tiles": 0
+      },
+      {
+        "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+        "phase": "<MWRoomPhase.RACING: 9>",
+        "camera": "BP_MWVehiclePawn_MAMMOTH_C_0",
+        "seed": 42,
+        "active": 40,
+        "track_preview_hidden_instances": 0,
+        "track_course_hidden_instances": 10,
+        "track_clearance_blending_tiles": 0
+      }
+    ]
+  ],
+  "tests_passed": 35
+}

@@ -28,6 +28,7 @@ public:
 	int32 FindHoveredOffer() const;
 	bool GetCursorPosition(FVector& OutPosition) const;
 	FVector GetBuildOrigin() const;
+	FBox GetSelectionStageBounds() const;
 	FVector ProjectSelectionCursor(const FVector& BoardWorldPosition) const;
 	double GetLayoutScale() const { return LayoutScale; }
 
@@ -52,16 +53,9 @@ protected:
 	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> SlotVisualPivots;
 
 private:
-	static constexpr double RowSpacing = 1260.0;
-	static constexpr double ColumnSpacing = 1120.0;
 	static constexpr double BoardHeight = 80.0;
-	static const FVector SlotExtent;
-	static const FVector SelectionExtent;
-	static const FVector SelectionViewDirection;
 
 	static void FrameBounds(FMinimalViewInfo& View, const FBox& Bounds, double Aspect, double ScreenFraction);
-	void InitializeSelectionFabric();
-	void UpdateSelectionFabric() const;
 	FVector ClosestPlacementPathPoint(const FMWTrackPlacementSession& Session, const FVector& Position, const FVector& Fallback);
 
 	bool BuildOffers(const FMWTrackSelectionSession& Session);
@@ -71,8 +65,6 @@ private:
 	void UpdateSelectionStage(const FMWTrackPlacementSession& Course, const APlayerController& PC);
 	void RefreshOffers(const AMWGameplayGameState& GameState, const FMWTrackSelectionSession& Session, float DeltaSeconds);
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<AActor>> Offers;
-	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FabricSections;
-	TArray<FVector> FabricRestLocations;
 	TWeakObjectPtr<AMWGameplayPlayerController> Viewer;
 	TOptional<FVector> PlacementCameraLocation;
 	int32 PlacementCameraSession = 0;

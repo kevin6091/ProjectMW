@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "Gameplay/Construction/MWPlayerConstructionComponent.h"
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
+#include "Gameplay/Construction/MWTrackSelectionBoard.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "MWEnvironmentRestore.h"
 #include "Player/MWGameplayPlayerController.h"
@@ -91,9 +92,18 @@ void UMWEnvironmentGameplay::UpdateTrackEnvironmentPreview(UWorld* World, ELevel
     if (PC && Construction && Runtime && State)
     {
         const auto& Course = Construction->GetPlacementSession();
+        const EMWRoomPhase PresentationPhase = PC->GetConstructionPresentationPhase();
         const bool bShowGhosts = Course.bIsOpen && State->GetRoomPhase() == EMWRoomPhase::TrackPlacement
-            && PC->GetConstructionPresentationPhase() == EMWRoomPhase::TrackPlacement;
+            && PresentationPhase == EMWRoomPhase::TrackPlacement;
         RefreshTrackEnvironment();
+        if (PresentationPhase == EMWRoomPhase::PreparingConstruction)
+        {
+            if (const auto* Board = Cast<AMWTrackSelectionBoard>(PC->GetViewTarget()))
+            {
+                // 각 창의 카메라와 전시판 사이만 임시로 비우고, 선택 종료 시 기존 복원 경로에 맡긴다.
+                SightTargets.Add(Board->GetSelectionStageBounds());
+            }
+        }
         const double Margin = FMath::Max(0.0, TrackEnvironmentClearanceMargin) * Course.LayoutScale;
         const auto* Own = PC->GetPlayerState<AMWPlayerState>();
         for (const APlayerState* Player : State->PlayerArray)

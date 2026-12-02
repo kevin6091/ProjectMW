@@ -22,11 +22,6 @@
 #include "System/GameState/MWGameplayGameState.h"
 #include "System/MWPlayerState.h"
 
-const FVector AMWTrackSelectionBoard::SlotExtent(410.0, 460.0, 225.0);
-const FVector AMWTrackSelectionBoard::SelectionViewDirection(-1.0, 0.0, -1.8);
-const FVector AMWTrackSelectionBoard::SelectionExtent = SlotExtent + FVector(RowSpacing * (MWTrackSelection::Rows - 1) * 0.5,
-	ColumnSpacing * (MWTrackSelection::Columns - 1) * 0.5, 0.0);
-
 void AMWTrackSelectionBoard::FrameBounds(FMinimalViewInfo& View, const FBox& Bounds, double Aspect, double ScreenFraction)
 {
 	View.ProjectionMode = ECameraProjectionMode::Perspective;
@@ -98,100 +93,29 @@ void AMWTrackSelectionBoard::BeginPlay()
 	Super::BeginPlay();
 	// 이전 레벨에 저장된 배경 슬롯의 로컬 배치를 새 전시 루트에서도 사용한다.
 	SelectionBackdrop->AttachToComponent(SelectionStage, FAttachmentTransformRules::KeepRelativeTransform);
-	InitializeSelectionFabric();
+	if (const UStaticMesh* Mesh = SelectionBackdrop->GetStaticMesh())
+	{
+		// 경기 맵이 지정한 천·프레임·끈의 비율을 복원하면서 기존 전시 상면 높이를 유지한다.
+		const double Top = GetBackdropTop().GetValue();
+		SelectionBackdrop->SetRelativeScale3D(FVector(LayoutScale));
+		const FBox Bounds = Mesh->GetBoundingBox().TransformBy(SelectionBackdrop->GetRelativeTransform());
+		const FVector Center = Bounds.GetCenter();
+		SelectionBackdrop->AddRelativeLocation(FVector(-Center.X, -Center.Y, Top - Bounds.Max.Z));
+	}
+	const auto& Style = *GetDefault<UMWTrackPresentationSettings>();
+	const FVector2D Cell = Style.SelectionArea / FVector2D(MWTrackSelection::Columns, MWTrackSelection::Rows);
 	for (int32 Index = 0; Index < SlotAnchors.Num(); ++Index)
 	{
-		const int32 Row = Index / MWTrackSelection::Columns;
+		// 원본 판을 바라보면 세 열이 깊이 방향, 두 행이 좌우 방향으로 보인다.
 		const int32 Column = Index % MWTrackSelection::Columns;
-		const FVector Slot((Row - (MWTrackSelection::Rows - 1) * 0.5) * RowSpacing,
-			((MWTrackSelection::Columns - 1) * 0.5 - Column) * ColumnSpacing, BoardHeight);
+		const int32 Row = Index / MWTrackSelection::Columns;
+		const FVector Slot((Column - (MWTrackSelection::Columns - 1) * 0.5) * Cell.X,
+			((MWTrackSelection::Rows - 1) * 0.5 - Row) * Cell.Y, BoardHeight);
 		SlotAnchors[Index]->AttachToComponent(SelectionStage, FAttachmentTransformRules::KeepRelativeTransform);
 		SlotAnchors[Index]->SetRelativeLocation(Slot * LayoutScale);
 		SlotVisualPivots[Index]->AttachToComponent(SlotAnchors[Index], FAttachmentTransformRules::KeepRelativeTransform);
 	}
 	Camera->SetRelativeLocation(Camera->GetRelativeLocation() * LayoutScale);
-	if (const UStaticMesh* BackdropMesh = SelectionBackdrop->GetStaticMesh())
-	{
-		const FBox MeshBounds = BackdropMesh->GetBoundingBox();
-		const FVector MeshSize = MeshBounds.GetSize();
-		if (MeshSize.X > UE_SMALL_NUMBER && MeshSize.Y > UE_SMALL_NUMBER)
-		{
-			// 레벨이 고른 메시와 높이는 유지하고, 전시 면만 현재 슬롯 배치에 맞춘다.
-			const FVector RequiredSize = SelectionExtent * (2.0 * LayoutScale);
-			FVector Scale = SelectionBackdrop->GetRelativeScale3D();
-			Scale.X = FMath::Max(Scale.X, RequiredSize.X / MeshSize.X);
-			Scale.Y = FMath::Max(Scale.Y, RequiredSize.Y / MeshSize.Y);
-			const FVector Center = SelectionBackdrop->GetRelativeRotation().RotateVector(MeshBounds.GetCenter() * Scale);
-			FVector Location = SelectionBackdrop->GetRelativeLocation();
-			Location.X = -Center.X;
-			Location.Y = -Center.Y;
-			SelectionBackdrop->SetRelativeLocation(Location);
-			SelectionBackdrop->SetRelativeScale3D(Scale);
-		}
-	}
-}
-
-void AMWTrackSelectionBoard::InitializeSelectionFabric()
-{
-	const auto& Style = *GetDefault<UMWTrackPresentationSettings>();
-	if (GetNetMode() == NM_DedicatedServer || !SelectionBackdrop->GetStaticMesh() || Style.SelectionPlinth.IsNull() || Style.SelectionFabric.IsNull()
-		|| Style.SelectionFabricMotion.IsEmpty())
-	{
-		return;
-	}
-	UStaticMesh* Plinth = Style.SelectionPlinth.LoadSynchronous();
-	UStaticMesh* Fabric = Style.SelectionFabric.LoadSynchronous();
-	if (!Plinth || !Fabric) return;
-
-	const TOptional<double> OldTop = GetBackdropTop();
-	const FBox OldBounds = SelectionBackdrop->GetStaticMesh()->GetBoundingBox();
-	const FBox PlinthBounds = Plinth->GetBoundingBox();
-	const FVector PlinthSize = PlinthBounds.GetSize();
-	if (PlinthSize.GetMin() <= UE_SMALL_NUMBER || !OldTop.IsSet()) return;
-
-	// 레벨에서 지정했던 상판 footprint와 윗면 높이를 새 패널에도 넘긴다.
-	FVector Scale = SelectionBackdrop->GetRelativeScale3D() * (OldBounds.GetSize() / PlinthSize);
-	Scale.Z = FMath::Min(Scale.X, Scale.Y);
-	SelectionBackdrop->SetStaticMesh(Plinth);
-	SelectionBackdrop->EmptyOverrideMaterials();
-	SelectionBackdrop->SetRelativeScale3D(Scale);
-	SelectionBackdrop->AddRelativeLocation(FVector(0.0, 0.0, OldTop.GetValue() - GetBackdropTop().GetValue()));
-
-	for (const auto& Motion : Style.SelectionFabricMotion)
-	{
-		auto* Section = NewObject<UStaticMeshComponent>(this);
-		Section->SetupAttachment(SelectionBackdrop);
-		Section->SetMobility(EComponentMobility::Movable);
-		Section->SetStaticMesh(Fabric);
-		Section->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Section->SetCanEverAffectNavigation(false);
-		Section->SetCastShadow(false);
-		Section->SetHiddenInGame(true);
-		const FVector Pivot(PlinthBounds.Max.X, FMath::Lerp(PlinthBounds.Min.Y, PlinthBounds.Max.Y,
-			FMath::Clamp(Motion.EdgePosition, 0.0, 1.0)), PlinthBounds.Max.Z);
-		Section->SetRelativeLocation(Pivot);
-		Section->SetRelativeScale3D(FVector(1.0, Motion.WidthScale, Motion.LengthScale));
-		Section->RegisterComponent();
-		FabricSections.Add(Section);
-		FabricRestLocations.Add(Pivot);
-	}
-}
-
-void AMWTrackSelectionBoard::UpdateSelectionFabric() const
-{
-	const auto& Style = *GetDefault<UMWTrackPresentationSettings>();
-	if (!FMath::IsFinite(Style.SelectionFabricPeriod) || Style.SelectionFabricPeriod <= UE_SMALL_NUMBER) return;
-	const double Progress = GetWorld()->GetTimeSeconds() / Style.SelectionFabricPeriod;
-	const double Harmonic = FMath::Clamp(Style.SelectionFabricSecondHarmonic, 0.0, 1.0);
-	for (int32 Index = 0; Index < FMath::Min(FabricSections.Num(), Style.SelectionFabricMotion.Num()); ++Index)
-	{
-		const auto& Motion = Style.SelectionFabricMotion[Index];
-		const double Phase = (Progress + Motion.Phase) * UE_TWO_PI;
-		// 위상과 움직임 크기를 조각마다 편집해 두 앞단이 동시에 들리지 않게 한다.
-		const double Wave = (FMath::Sin(Phase) + Harmonic * FMath::Sin(2.0 * Phase)) / (1.0 + Harmonic);
-		FabricSections[Index]->SetRelativeRotation(FRotator(Motion.PitchDegrees * Wave, 0.0, 0.0));
-		FabricSections[Index]->SetRelativeLocation(FabricRestLocations[Index] + FVector(0.0, 0.0, Motion.Lift * Wave));
-	}
 }
 
 void AMWTrackSelectionBoard::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
@@ -379,22 +303,40 @@ TOptional<double> AMWTrackSelectionBoard::GetBackdropTop() const
 	return {};
 }
 
+FBox AMWTrackSelectionBoard::GetSelectionStageBounds() const
+{
+	// 눈더미가 판의 가장자리나 늘어진 천을 뚫는 경우까지 실제 배경 메시의 월드 범위로 검사한다.
+	if (SelectionBackdrop->GetStaticMesh()) return SelectionBackdrop->Bounds.GetBox();
+	const FVector2D Area = GetDefault<UMWTrackPresentationSettings>()->SelectionArea;
+	const FVector HalfArea = FVector(Area.X * 0.5, Area.Y * 0.5, BoardHeight) * LayoutScale;
+	return FBox(-HalfArea, HalfArea).TransformBy(SelectionStage->GetComponentTransform());
+}
+
 void AMWTrackSelectionBoard::FrameSelection(FMinimalViewInfo& View, const APlayerController* PC) const
 {
 	int32 Width = 0, Height = 0;
 	if (PC) PC->GetViewportSize(Width, Height);
 	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
-	View.Rotation = GetActorTransform().TransformVectorNoScale(SelectionViewDirection).Rotation();
-	const FVector Extent = SelectionExtent * LayoutScale;
-	FBox LocalBounds(-Extent, Extent);
-	if (const TOptional<double> Top = GetBackdropTop(); Top.IsSet())
+	const auto& Style = *GetDefault<UMWTrackPresentationSettings>();
+	View.Rotation = GetActorQuat().RotateVector(FRotator(-Style.SelectionCameraPitch, 180.0, 0.0).Vector()).Rotation();
+	const double HalfVertical = FMath::Tan(FMath::DegreesToRadians(Style.SelectionVerticalFOV * 0.5));
+	View.ProjectionMode = ECameraProjectionMode::Perspective;
+	View.AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
+	View.FOV = FMath::RadiansToDegrees(2.0 * FMath::Atan(Aspect * HalfVertical));
+	const UStaticMesh* Mesh = SelectionBackdrop->GetStaticMesh();
+	if (!Mesh)
 	{
-		const double TopFromOrigin = Top.GetValue() - BoardHeight * LayoutScale;
-		const double Peak = FMath::Max(1.0, GetDefault<UMWTrackPresentationSettings>()->CandidateHoverPeakScale);
-		// 확대 피벗과 최대 높이를 포함한 범위로 화면을 맞춘다.
-		LocalBounds.Max.Z = FMath::Max(TopFromOrigin, -Extent.Z / Peak) + 2.0 * Extent.Z;
+		FrameBounds(View, GetSelectionStageBounds().ShiftBy(-StageOffset), Aspect, Style.SelectionFrameFill);
+		return;
 	}
-	FrameBounds(View, LocalBounds.TransformBy(FTransform(GetActorQuat(), GetBuildOrigin())), Aspect, 0.74);
+	// 늘어진 천의 바닥이 아닌 상판 앞 모서리를 화면 기준점으로 삼는다.
+	const FBox Bounds = Mesh->GetBoundingBox().TransformBy(SelectionBackdrop->GetRelativeTransform());
+	const FVector Front = GetActorTransform().TransformPosition(FVector(Bounds.Max.X, Bounds.GetCenter().Y, Bounds.Max.Z));
+	const double ReferenceAspect = 16.0 / 9.0;
+	const double Depth = Bounds.GetExtent().Y / (HalfVertical * FMath::Min(Aspect, ReferenceAspect) * Style.SelectionFrameFill);
+	const double ScreenOffset = (2.0 * Style.SelectionFrontEdgeY - 1.0) * FMath::Min(1.0, Aspect / ReferenceAspect);
+	const FRotationMatrix Axes(View.Rotation);
+	View.Location = Front - Axes.GetUnitAxis(EAxis::X) * Depth + Axes.GetUnitAxis(EAxis::Z) * (ScreenOffset * HalfVertical * Depth);
 }
 
 void AMWTrackSelectionBoard::UpdateSelectionStage(const FMWTrackPlacementSession& Course, const APlayerController& PC)
@@ -403,7 +345,9 @@ void AMWTrackSelectionBoard::UpdateSelectionStage(const FMWTrackPlacementSession
 	Camera->GetCameraView(0.0f, View);
 	FrameSelection(View, &PC);
 
-	const double BoardWidth = SelectionExtent.Y * LayoutScale * 2.0;
+	const UStaticMesh* Mesh = SelectionBackdrop->GetStaticMesh();
+	const double BoardWidth = Mesh ? Mesh->GetBoundingBox().TransformBy(SelectionBackdrop->GetRelativeTransform()).GetSize().Y
+		: GetDefault<UMWTrackPresentationSettings>()->SelectionArea.Y * LayoutScale;
 	double Distance = BoardWidth;
 	if (Course.CourseBounds.IsValid)
 	{
@@ -468,14 +412,13 @@ bool AMWTrackSelectionBoard::BuildOffers(const FMWTrackSelectionSession& Session
 			continue;
 		}
 		Offers.Add(Offer.OfferId, Track);
-		// 큰 트랙도 이 칸 안에서 선택할 수 있도록 전시 Actor의 크기만 조정한다.
+		// 원본 PickController처럼 보이는 메시의 3차원 대각선을 기준으로 같은 크기의 전시 후보를 만든다.
 		const FVector Extent = VisualBounds.TransformBy(Anchor->GetComponentTransform().Inverse()).GetExtent();
-		// 한 바퀴를 회전해도 이웃 칸으로 침범하지 않도록 수평 회전 반경으로 크기를 제한한다.
-		const double Radius = Extent.Size2D();
-		const FVector SweepExtent(Radius, Radius, Extent.Z);
-		const double PeakScale = FMath::Max(1.0, Settings->CandidateHoverPeakScale);
-		const FVector Fit = SlotExtent * LayoutScale / (PeakScale * SweepExtent.ComponentMax(FVector::OneVector));
-		const double Scale = FMath::Min(1.0, Fit.GetMin());
+		const double TargetScale = Settings->SelectionCandidateDiagonal / FMath::Max(2.0 * Extent.Size(), UE_SMALL_NUMBER);
+		const double NearestSlot = FMath::Min(Settings->SelectionArea.X / MWTrackSelection::Columns, Settings->SelectionArea.Y / MWTrackSelection::Rows);
+		// 회전 중 가장 넓은 방향과 호버 확대까지 이웃 조각의 클릭 영역과 구분한다.
+		const double RotationFit = NearestSlot / FMath::Max(2.0 * Extent.Size2D() * Settings->CandidateHoverPeakScale, UE_SMALL_NUMBER);
+		const double Scale = FMath::Min(TargetScale, RotationFit) * LayoutScale;
 		const FVector VisualOffset = VisualBounds.GetCenter() - Track->GetActorLocation();
 		const double HalfHeight = Extent.Z * Scale;
 		double CenterHeight = 0.0;
@@ -483,7 +426,7 @@ bool AMWTrackSelectionBoard::BuildOffers(const FMWTrackSelectionSession& Session
 		if (BackdropTop.IsSet())
 		{
 			// 조각의 실제 아랫면을 판 위에 두고 그 높이를 확대 피벗으로 쓴다.
-			const double RestBottom = FMath::Max(-HalfHeight, BackdropTop.GetValue() - Anchor->GetRelativeLocation().Z);
+			const double RestBottom = BackdropTop.GetValue() - Anchor->GetRelativeLocation().Z;
 			CenterHeight = RestBottom + HalfHeight;
 			PivotHeight = RestBottom;
 		}
@@ -662,7 +605,6 @@ void AMWTrackSelectionBoard::Tick(float DeltaSeconds)
 	if (Session.SelectionSessionId <= 0) return;
 	if ((SessionId != Session.SelectionSessionId || Revision != Session.OffersRevision) && !BuildOffers(Session)) return;
 	SelectionBackdrop->SetHiddenInGame(false, true);
-	UpdateSelectionFabric();
 	if (Session.bIsOpen)
 	{
 		const auto* PS = Viewer->GetPlayerState<AMWPlayerState>();
