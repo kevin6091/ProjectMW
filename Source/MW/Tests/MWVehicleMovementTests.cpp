@@ -617,6 +617,46 @@ bool FMWDriveNearVehicleContactTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWDriveSeparatingWallContactTest, "MW.Vehicle.SeparatingWallContact",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FMWDriveSeparatingWallContactTest::RunTest(const FString& Parameters)
+{
+	MWVehicleTests::FScene Scene;
+	UBoxComponent* OwnBox = CastChecked<UBoxComponent>(Scene.Vehicle->GetRootComponent());
+	const FVector Start = OwnBox->GetComponentLocation();
+	const FVector WallExtent(10, 200, 100);
+	const double TouchingDistance = OwnBox->GetScaledBoxExtent().X + WallExtent.X;
+	UBoxComponent* Rail = Scene.AddBox(Start + FVector(TouchingDistance + 0.001, 0, 0), WallExtent);
+	const FVector Reverse(-20, 0, 0);
+	FHitResult Touch(Rail->GetOwner(), Rail, Start, -FVector::ForwardVector);
+	Touch.bBlockingHit = true;
+	Touch.Time = 0.f;
+
+	FHitResult Hit = Touch;
+	TestFalse(TEXT("Driving into the rail uses the normal collision response"),
+		Scene.Movement->TryMoveAwayFromTouchingBox(-Reverse, Hit));
+	TestTrue(TEXT("Reversing away from a touching rail retries the sweep"),
+		Scene.Movement->TryMoveAwayFromTouchingBox(Reverse, Hit));
+	TestTrue(TEXT("The car can move the requested distance away from the rail"),
+		!Hit.bBlockingHit && OwnBox->GetComponentLocation().Equals(Start + Reverse, UE_KINDA_SMALL_NUMBER));
+	TestFalse(TEXT("The rail is included in subsequent moves"), OwnBox->GetMoveIgnoreComponents().Contains(Rail));
+
+	Scene.Reset(Start);
+	UBoxComponent* OppositeWall = Scene.AddBox(Start - FVector(TouchingDistance + 5, 0, 0), WallExtent);
+	Hit = Touch;
+	TestTrue(TEXT("The separating sweep is retried with an obstacle behind the car"),
+		Scene.Movement->TryMoveAwayFromTouchingBox(Reverse, Hit));
+	TestTrue(TEXT("The other wall still blocks the reversing car"), Hit.IsValidBlockingHit()
+		&& Hit.GetComponent() == OppositeWall && OwnBox->GetComponentLocation().X >= Start.X - 5 - UE_KINDA_SMALL_NUMBER);
+
+	Scene.Reset(Start);
+	Rail->GetOwner()->SetActorLocation(Start + FVector(TouchingDistance - 1, 0, 0));
+	Hit = Touch;
+	TestFalse(TEXT("An overlapping rail cannot be excluded even when reversing"),
+		Scene.Movement->TryMoveAwayFromTouchingBox(Reverse, Hit));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWVehicleRolloverRecoveryTest, "MW.Vehicle.RolloverRecovery",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FMWVehicleRolloverRecoveryTest::RunTest(const FString& Parameters)

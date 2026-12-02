@@ -77,6 +77,7 @@ protected:
 private:
 	friend class AMWVehiclePawn;
 #if WITH_DEV_AUTOMATION_TESTS
+	friend class FMWDriveSeparatingWallContactTest;
 	friend class FMWDriveNearVehicleContactTest;
 #endif
 
@@ -263,6 +264,7 @@ private:
 
 	void MoveVehicle(float DeltaTime, TArrayView<const FMWVehicleContactSample> PredictedContacts, FMWVehiclePredictedImpact* OutImpact);
 	bool MoveWithWorldCollision(const FVector& Delta, float DeltaTime, const FVector& SurfaceVelocity);
+	bool TryMoveAwayFromTouchingBox(const FVector& Delta, FHitResult& Hit);
 	bool TryMoveOutOfNearVehicleContact(const FHitResult& Hit, const FVector& MoveDelta, FVector& OutEscapeDelta);
 
 	bool TryResolveVehicleContact(const FHitResult& Hit);

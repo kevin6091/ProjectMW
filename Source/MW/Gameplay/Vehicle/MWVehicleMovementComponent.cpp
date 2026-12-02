@@ -2294,12 +2294,8 @@ bool UMWVehicleMovementComponent::MoveWithWorldCollision(const FVector& Delta, f
 	float RemainingTime = DeltaTime;
 	bool bUnblocked = true;
 	bool bTriedNearVehicleEscape = false;
-	constexpr int32 MaxContactIterations = 4;
-	for (int32 Iteration = 0; Iteration < MaxContactIterations;)
+	const auto CanContinueAfterSweep = [this]()
 	{
-		const FVector MoveStart = UpdatedComponent->GetComponentLocation();
-		FHitResult Hit(1.f);
-		SafeMoveUpdatedComponent(MoveDelta, TargetRotation, true, Hit);
 		if (!IsValid(PawnOwner) || !IsValid(UpdatedComponent))
 		{
 			return false;
@@ -2309,9 +2305,34 @@ bool UMWVehicleMovementComponent::MoveWithWorldCollision(const FVector& Delta, f
 			StopMovementImmediately();
 			return false;
 		}
+		return true;
+	};
+	constexpr int32 MaxContactIterations = 4;
+	for (int32 Iteration = 0; Iteration < MaxContactIterations;)
+	{
+		const FVector MoveStart = UpdatedComponent->GetComponentLocation();
+		FHitResult Hit(1.f);
+		SafeMoveUpdatedComponent(MoveDelta, TargetRotation, true, Hit);
+		if (!CanContinueAfterSweep())
+		{
+			return false;
+		}
 		if (!Hit.IsValidBlockingHit())
 		{
 			return bUnblocked;
+		}
+
+		if (Hit.Time <= SMALL_NUMBER && UpdatedComponent->GetComponentLocation().Equals(MoveStart, UE_SMALL_NUMBER)
+			&& TryMoveAwayFromTouchingBox(MoveDelta, Hit))
+		{
+			if (!CanContinueAfterSweep() || Hit.bStartPenetrating)
+			{
+				return false;
+			}
+			if (!Hit.IsValidBlockingHit())
+			{
+				return bUnblocked;
+			}
 		}
 
 		// 접촉 시각이 0으로 보정된 경우, 실제로 제자리에서 막혔을 때만 이탈을 재검사한다.
@@ -2322,13 +2343,8 @@ bool UMWVehicleMovementComponent::MoveWithWorldCollision(const FVector& Delta, f
 			FVector EscapeDelta;
 			if (TryMoveOutOfNearVehicleContact(Hit, MoveDelta, EscapeDelta))
 			{
-				if (!IsValid(PawnOwner) || !IsValid(UpdatedComponent))
+				if (!CanContinueAfterSweep())
 				{
-					return false;
-				}
-				if (const auto* Vehicle = Cast<AMWVehiclePawn>(PawnOwner); Vehicle && !Vehicle->CanDrive())
-				{
-					StopMovementImmediately();
 					return false;
 				}
 
@@ -2372,6 +2388,39 @@ bool UMWVehicleMovementComponent::MoveWithWorldCollision(const FVector& Delta, f
 		MoveDelta = (Velocity + SurfaceVelocity) * RemainingTime;
 	}
 	return false;
+}
+
+bool UMWVehicleMovementComponent::TryMoveAwayFromTouchingBox(const FVector& Delta, FHitResult& Hit)
+{
+	UBoxComponent* OwnBox = Cast<UBoxComponent>(UpdatedPrimitive);
+	UBoxComponent* Wall = Cast<UBoxComponent>(Hit.GetComponent());
+	if (!IsValid(OwnBox) || !IsValid(Wall) || Wall->GetCollisionObjectType() != ECC_WorldStatic
+		|| Cast<AMWVehiclePawn>(Hit.GetActor()) || OwnBox->GetMoveIgnoreComponents().Contains(Wall))
+	{
+		return false;
+	}
+
+	const FVector Normal = Hit.ImpactNormal.GetSafeNormal();
+	if (FVector::DotProduct(Delta, Normal) <= UE_KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+	const FQuat Rotation = OwnBox->GetComponentQuat();
+	const double Gap = FVector::DotProduct(OwnBox->GetComponentLocation() - Wall->GetComponentLocation(), Normal)
+		- CalculateBoxSupportRadius(OwnBox->GetScaledBoxExtent(), Rotation, Normal)
+		- CalculateBoxSupportRadius(Wall->GetScaledBoxExtent(), Wall->GetComponentQuat(), Normal);
+	if (Gap < -UE_KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+
+	// 현재 자세로 평행 이동하면 분리 평면의 간격은 계속 커진다. 이 박스만 한 번 제외하고 나머지는 다시 스윕한다.
+	FScopedMovementUpdate ScopedMove(OwnBox, EScopedUpdate::DeferredUpdates);
+	OwnBox->IgnoreComponentWhenMoving(Wall, true);
+	Hit.Reset(1.f);
+	MoveUpdatedComponent(Delta, Rotation, true, &Hit);
+	OwnBox->IgnoreComponentWhenMoving(Wall, false);
+	return true;
 }
 
 bool UMWVehicleMovementComponent::TryMoveOutOfNearVehicleContact(const FHitResult& Hit, const FVector& MoveDelta,
