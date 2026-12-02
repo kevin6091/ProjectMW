@@ -1,0 +1,198 @@
+{
+  "authored": {
+    "WoodBridge_BeepBlock_C": {
+      "cells": 16,
+      "hinges": 32,
+      "renderers": 64,
+      "angle": 79.99999740399785,
+      "swing_seconds": 0.1666666716337204,
+      "warning_interval": 0.5,
+      "warning_count": 3,
+      "wait": 2.25,
+      "sounds": {
+        "warning_sound": "/Game/Gameplay/Tracks/Art/WoodenBeepBlockBridge/Audio/S_BeepBlockWarning.S_BeepBlockWarning",
+        "switch_sound": "/Game/Gameplay/Tracks/Art/WoodenBeepBlockBridge/Audio/S_BeepBlockSwitch.S_BeepBlockSwitch",
+        "door_sound": "/Game/Gameplay/Tracks/Art/WoodenBeepBlockBridge/Audio/S_BeepBlockDoor.S_BeepBlockDoor"
+      },
+      "attenuation": "/Game/Gameplay/Tracks/Art/WoodenBeepBlockBridge/Audio/ATT_BeepBridge.ATT_BeepBridge"
+    },
+    "WoodBridge_SeeSaw_C": {
+      "pivot": [
+        0.0,
+        6381.25,
+        -1146.1997985839844
+      ],
+      "renderer_count": 9,
+      "deck_index": 7,
+      "degrees": 30.0,
+      "rate": 20.0,
+      "rest_angle": 1.5,
+      "rest_rate": 0.5,
+      "half_length_cm": 4000.0
+    },
+    "WoodBridge_SidewaysSeeSaw_C": {
+      "pivot": [
+        0.001220703125,
+        10699.999389648438,
+        -1146.1997985839844
+      ],
+      "renderer_count": 7,
+      "deck_index": 5,
+      "degrees": 30.0,
+      "rate": 20.0,
+      "rest_angle": 15.0,
+      "rest_rate": 20.0,
+      "half_length_cm": 4000.0
+    }
+  },
+  "beep_source": {
+    "groups": [
+      {
+        "active": 1,
+        "name": "Row A"
+      },
+      {
+        "active": 0,
+        "name": "Row B"
+      },
+      {
+        "active": 1,
+        "name": "Row C"
+      },
+      {
+        "active": 0,
+        "name": "Row D"
+      }
+    ],
+    "clips": {
+      "openAnimation": {
+        "name": "Beep Block Open",
+        "events": [
+          [
+            0.1666666716337204,
+            "DisableCollision"
+          ]
+        ]
+      },
+      "closeAnimation": {
+        "name": "Beep Block Close",
+        "events": [
+          [
+            0.0,
+            "EnableCollision"
+          ]
+        ]
+      },
+      "beepAnimation": {
+        "name": "Beep Block Beep",
+        "events": []
+      }
+    }
+  },
+  "boost_effect": {
+    "system": "/Game/Gameplay/Utilities/Art/Niagara/FXS_MW_Speed_Boost_d1206123",
+    "sha256": "2CBF285F95AE89CF8525C3A5FD51E46F99D784C5D6ED1D9A6106472797065676",
+    "embedded_sources": {
+      "Wooden School Bus Ramp/Model & Colliders/Ramp End/Colliders/Speed Boost": {
+        "decal_gameobject": "-8888933941792847299",
+        "matches": {
+          "VFX": true,
+          "VFX/Sparkles": true,
+          "VFX/Glow": true
+        }
+      },
+      "Wooden School Bus Ramp/Model & Colliders/Ramp Start/Colliders/Speed Boost": {
+        "decal_gameobject": "21516232339776807",
+        "matches": {
+          "VFX": true,
+          "VFX/Glow": true,
+          "VFX/Sparkles": true
+        }
+      },
+      "Wooden Flaming Hoop Ramp/Model & Colliders/Ramp End/Colliders/Speed Boost": {
+        "decal_gameobject": "253109030801453139",
+        "matches": {
+          "VFX/Glow": true,
+          "VFX": true,
+          "VFX/Sparkles": true
+        }
+      },
+      "Wooden Flaming Hoop Ramp/Model & Colliders/Ramp Start/Colliders/Speed Boost": {
+        "decal_gameobject": "3844012788714437249",
+        "matches": {
+          "VFX": true,
+          "VFX/Glow": true,
+          "VFX/Sparkles": true
+        }
+      }
+    },
+    "source_emitters": {
+      "VFX/Glow": {
+        "particle_id": "-8610822441208663493",
+        "material_id": -8782343763210515938,
+        "settings_sha256": "ba5ac7a439072809889a0de7f6687881f4cd62c10e281c662794727ce98e1019"
+      },
+      "VFX": {
+        "particle_id": "-3581407312397860585",
+        "material_id": 1568373184989518392,
+        "settings_sha256": "de6594bcdb2b261d4187f17b9ee088030a89b2240b1c61696d65bd24153f9598"
+      },
+      "VFX/Sparkles": {
+        "particle_id": "-1302438614859589604",
+        "material_id": -8782343763210515938,
+        "settings_sha256": "7968006b7a965777b5174969588f767aede1c8827c9ee760db2d19ed0a78d1e2"
+      }
+    }
+  },
+  "hoop_fire": {
+    "SparkTrail": {
+      "instances": 12,
+      "origin_material_id": -8782343763210515938,
+      "origin_material": "glow1_ADD",
+      "distance_rate_m": 4.0,
+      "time_rate_s": 0.0,
+      "duration_s": 1.0,
+      "lifetime": {
+        "minMaxState": 3,
+        "scalar": 0.699999988079071,
+        "minScalar": 0.20000000298023224
+      },
+      "settings_hashes": [
+        "4a36621b76c2c75bc5680e7c2a1989c476b1b0223020e4b9063e45eefb14df44"
+      ]
+    },
+    "Fire": {
+      "instances": 12,
+      "origin_material_id": 6360842514803364261,
+      "origin_material": "fire_soft_blank_ADD",
+      "distance_rate_m": 2.0,
+      "time_rate_s": 0.0,
+      "duration_s": 1.0,
+      "lifetime": {
+        "minMaxState": 3,
+        "scalar": 0.3499999940395355,
+        "minScalar": 0.25
+      },
+      "settings_hashes": [
+        "898c3d3243506a7920ca5eb9cdbe7027b4b2f42a05134342b39b811d7ccbcf41"
+      ]
+    },
+    "GlowTrail": {
+      "instances": 12,
+      "origin_material_id": -8782343763210515938,
+      "origin_material": "glow1_ADD",
+      "distance_rate_m": 2.4000000953674316,
+      "time_rate_s": 0.0,
+      "duration_s": 1.0,
+      "lifetime": {
+        "minMaxState": 0,
+        "scalar": 0.30000001192092896,
+        "minScalar": 5.0
+      },
+      "settings_hashes": [
+        "cbedffe570416c8d28066f2ad9ed6a3eb26e7aecbd7a0cb66f5d96f36dc6bc78",
+        "b246d69d50b4cf681aa6cf0b49d5cf71c27b7339bf0a0024e10b901f6eff97a4"
+      ]
+    }
+  }
+}

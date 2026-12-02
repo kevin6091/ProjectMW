@@ -1,0 +1,130 @@
+{
+  "PIE0/Split": {
+    "samples": 60,
+    "travel_cm": [
+      -2600.002,
+      2599.998
+    ],
+    "collision_separation_cm": 0.0,
+    "motion_direction_and_rotors": {
+      "up/Bottom+Left": 23,
+      "hold/Bottom": 15,
+      "down/Bottom+Right": 21
+    }
+  },
+  "PIE0/Sponge": {
+    "samples": 60,
+    "travel_cm": [
+      2500.0,
+      5000.0
+    ],
+    "collision_separation_cm": 0.0,
+    "motion_direction_and_rotors": {
+      "up/Bottom+Left": 18,
+      "hold/Bottom": 26,
+      "down/Bottom+Right": 15
+    }
+  },
+  "PIE1/Split": {
+    "samples": 59,
+    "travel_cm": [
+      -2600.002,
+      2599.998
+    ],
+    "collision_separation_cm": 0.0,
+    "motion_direction_and_rotors": {
+      "up/Bottom+Left": 22,
+      "hold/Bottom": 15,
+      "down/Bottom+Right": 21
+    }
+  },
+  "PIE1/Sponge": {
+    "samples": 59,
+    "travel_cm": [
+      2500.0,
+      5000.0
+    ],
+    "collision_separation_cm": 0.0,
+    "motion_direction_and_rotors": {
+      "up/Bottom+Left": 17,
+      "hold/Bottom": 26,
+      "down/Bottom+Right": 15
+    }
+  },
+  "PIE2/Split": {
+    "samples": 59,
+    "travel_cm": [
+      -2600.002,
+      2599.998
+    ],
+    "collision_separation_cm": 0.0,
+    "motion_direction_and_rotors": {
+      "up/Bottom+Left": 22,
+      "hold/Bottom": 15,
+      "down/Bottom+Right": 21
+    }
+  },
+  "PIE2/Sponge": {
+    "samples": 59,
+    "travel_cm": [
+      2500.0,
+      5000.0
+    ],
+    "collision_separation_cm": 0.0,
+    "motion_direction_and_rotors": {
+      "up/Bottom+Left": 17,
+      "hold/Bottom": 26,
+      "down/Bottom+Right": 15
+    }
+  },
+  "shuttle_exit": {
+    "t": 6.64,
+    "phase": "exit",
+    "deck_y": [
+      5000.0,
+      5000.0,
+      5000.0
+    ],
+    "car_y": [
+      7853.86,
+      7961.9,
+      7728.96
+    ],
+    "visual_y": [
+      7753.22,
+      7968.36,
+      7728.91
+    ],
+    "car_z": [
+      58.47,
+      58.47,
+      58.5
+    ]
+  },
+  "pads": [
+    {
+      "track": "SchoolBus",
+      "sign": 1,
+      "passed": true,
+      "boost": true
+    },
+    {
+      "track": "SchoolBus",
+      "sign": -1,
+      "passed": true,
+      "boost": true
+    },
+    {
+      "track": "FlamingHoop",
+      "sign": 1,
+      "passed": true,
+      "boost": true
+    },
+    {
+      "track": "FlamingHoop",
+      "sign": -1,
+      "passed": true,
+      "boost": true
+    }
+  ]
+}
