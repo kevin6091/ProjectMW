@@ -402,7 +402,15 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     Items->ResetItemState();
     MoveTo(EffectsOrigin);
     const auto& Ballistics = Mortar->Ballistic;
-    const double GroundHalfWidth = Ballistics.LaunchSpeed * Ballistics.MaxFlightTime + Ballistics.MuzzleOffset.Size();
+    // 전진과 횡이동은 포탄에 전달하고 차량의 상하 움직임은 발사 고도에 더하지 않는다.
+    const FVector Forward = Vehicle->GetActorForwardVector().GetSafeNormal2D();
+    const FVector Rightward = FVector::CrossProduct(FVector::UpVector, Forward);
+    const FVector DriveVelocity = Forward * NormalMaxSpeed + Rightward * (NormalMaxSpeed * .2f);
+    Movement->Velocity = DriveVelocity + FVector::UpVector * (NormalMaxSpeed * .1f);
+    const float Pitch = FMath::DegreesToRadians(Ballistics.LaunchPitch);
+    const FVector ExpectedVelocity = DriveVelocity
+        + (Forward * FMath::Cos(Pitch) + FVector::UpVector * FMath::Sin(Pitch)) * Ballistics.LaunchSpeed;
+    const double GroundHalfWidth = ExpectedVelocity.Size2D() * Ballistics.MaxFlightTime + Ballistics.MuzzleOffset.Size();
     Floor->SetBoxExtent(FVector(GroundHalfWidth, GroundHalfWidth, Floor->GetUnscaledBoxExtent().Z));
     TestTrue(TEXT("Mortar can be held before a ground shot"), Items->TryGrantItem(EMWItemId::MortarLauncher));
     Items->RequestUseItem();
@@ -411,13 +419,16 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     {
         FPredictProjectilePathResult ExpectedPath;
         FPredictProjectilePathParams Params(Ballistics.ProjectileRadius, Shot->GetActorLocation(),
-            Shot->GetActorForwardVector() * Ballistics.LaunchSpeed, Ballistics.MaxFlightTime, Ballistics.TraceChannel.GetValue(), Vehicle);
+            ExpectedVelocity, Ballistics.MaxFlightTime, Ballistics.TraceChannel.GetValue(), Vehicle);
         Params.SimFrequency = Ballistics.SamplesPerSecond;
         Params.OverrideGravityZ = World->GetGravityZ() * Ballistics.GravityScale;
         if (TestTrue(TEXT("The shot has a ground impact"), UGameplayStatics::PredictProjectilePath(World, Params, ExpectedPath)))
         {
             const float ImpactTime = ExpectedPath.PathData.Last().Time;
-            Shot->Tick(ImpactTime * .5f);
+            const auto& FirstSample = ExpectedPath.PathData[1];
+            Shot->Tick(FirstSample.Time);
+            TestTrue(TEXT("The fired shell inherits the vehicle's horizontal velocity"),
+                Shot->GetActorLocation().Equals(FirstSample.Location, .1));
             const auto* Shell = Shot->FindComponentByClass<UStaticMeshComponent>();
             if (TestNotNull(TEXT("The projectile has a shell mesh"), Shell))
             {
