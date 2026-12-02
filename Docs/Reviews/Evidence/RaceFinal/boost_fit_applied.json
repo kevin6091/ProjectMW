@@ -1,0 +1,138 @@
+{
+  "SchoolBus": [
+    {
+      "center_y": 13264.49,
+      "decal_above_rendered_road_cm": [
+        140.25,
+        186.05
+      ],
+      "corrected_clearance_cm": [
+        1.0,
+        1.19
+      ],
+      "tilt_deg": 1.647,
+      "delta_z": -161.64,
+      "parts": [
+        [
+          "Model_Decal_1254d267_GEN_VARIABLE",
+          "<CollisionEnabled.NO_COLLISION: 0>",
+          "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>",
+          0
+        ],
+        [
+          "Model_Frame_75757855_GEN_VARIABLE",
+          "<CollisionEnabled.NO_COLLISION: 0>",
+          "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>",
+          0
+        ],
+        [
+          "Model_Grating_53211376_GEN_VARIABLE",
+          "<CollisionEnabled.QUERY_AND_PHYSICS: 3>",
+          "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+          0
+        ]
+      ]
+    },
+    {
+      "center_y": 2735.52,
+      "decal_above_rendered_road_cm": [
+        59.25,
+        105.05
+      ],
+      "corrected_clearance_cm": [
+        1.0,
+        1.19
+      ],
+      "tilt_deg": -1.647,
+      "delta_z": -80.64,
+      "parts": [
+        [
+          "Model_Decal_77e4d3a7_GEN_VARIABLE",
+          "<CollisionEnabled.NO_COLLISION: 0>",
+          "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>",
+          0
+        ],
+        [
+          "Model_Frame_56e2af7c_GEN_VARIABLE",
+          "<CollisionEnabled.NO_COLLISION: 0>",
+          "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>",
+          0
+        ],
+        [
+          "Model_Grating_e2b404d3_GEN_VARIABLE",
+          "<CollisionEnabled.QUERY_AND_PHYSICS: 3>",
+          "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+          0
+        ]
+      ]
+    }
+  ],
+  "FlamingHoop": [
+    {
+      "center_y": 2798.02,
+      "decal_above_rendered_road_cm": [
+        44.51,
+        81.87
+      ],
+      "corrected_clearance_cm": [
+        1.0,
+        1.1
+      ],
+      "tilt_deg": -1.342,
+      "delta_z": -61.8,
+      "parts": [
+        [
+          "Model_Decal_82e2ad0b_GEN_VARIABLE",
+          "<CollisionEnabled.NO_COLLISION: 0>",
+          "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>",
+          0
+        ],
+        [
+          "Model_Frame_55512a86_GEN_VARIABLE",
+          "<CollisionEnabled.NO_COLLISION: 0>",
+          "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>",
+          0
+        ],
+        [
+          "Model_Grating_462de8af_GEN_VARIABLE",
+          "<CollisionEnabled.QUERY_AND_PHYSICS: 3>",
+          "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+          0
+        ]
+      ]
+    },
+    {
+      "center_y": 11201.99,
+      "decal_above_rendered_road_cm": [
+        44.51,
+        81.87
+      ],
+      "corrected_clearance_cm": [
+        1.0,
+        1.1
+      ],
+      "tilt_deg": 1.342,
+      "delta_z": -61.8,
+      "parts": [
+        [
+          "Model_Decal_32827fa7_GEN_VARIABLE",
+          "<CollisionEnabled.NO_COLLISION: 0>",
+          "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>",
+          0
+        ],
+        [
+          "Model_Grating_79a619e4_GEN_VARIABLE",
+          "<CollisionEnabled.QUERY_AND_PHYSICS: 3>",
+          "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+          0
+        ],
+        [
+          "Model_Frame_1902f91b_GEN_VARIABLE",
+          "<CollisionEnabled.NO_COLLISION: 0>",
+          "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>",
+          0
+        ]
+      ]
+    }
+  ]
+}

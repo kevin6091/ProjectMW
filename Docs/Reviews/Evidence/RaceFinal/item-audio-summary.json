@@ -1,0 +1,503 @@
+{
+  "source_inventory": "C:\\Users\\user\\Documents\\Codex\\2026-11-10\\projectmw-make-way-projectmw-make-way-2\\outputs\\ITEM_FULL_SOURCE_INVENTORY.csv",
+  "sources": {
+    "sharedassets0.assets:1176": {
+      "clip": "Booster Fire",
+      "serialized_references": []
+    },
+    "sharedassets0.assets:1141": {
+      "clip": "Booster Loop",
+      "serialized_references": []
+    },
+    "sharedassets0.assets:1202": {
+      "clip": "Hammer Impact",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3154",
+          "Hammer",
+          "impactSounds.clips[0]",
+          "Hammer Prefab"
+        ]
+      ]
+    },
+    "CAB-248be555a81e368b044e29c6d156244a:-620540755264651168": {
+      "clip": "Hammer Swing",
+      "serialized_references": [
+        [
+          "CAB-248be555a81e368b044e29c6d156244a:2969965096792652526",
+          "HammerMovement",
+          "hammerSwingSounds.clips[0]",
+          "Swinging Hammer"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1150": {
+      "clip": "Hammer Swing",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3154",
+          "Hammer",
+          "shotSounds.clips[0]",
+          "Hammer Prefab"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1144": {
+      "clip": "Lay Mine",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3226",
+          "Mine",
+          "shotSounds.clips[0]",
+          "Mine Layer Prefab"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1159": {
+      "clip": "Mine Armed",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3169",
+          "MineController",
+          "armAudioSounds.clips[0]",
+          "Mine Layer Prefab"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1146": {
+      "clip": "Mortar Explosion",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3068",
+          "ExplosionController",
+          "explosionSounds.clips[0]",
+          "Mortar Launcher Prefab"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1179": {
+      "clip": "Mortar Launch",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3212",
+          "Mortar",
+          "shotSounds.clips[0]",
+          "Mortar Launcher Prefab"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1185": {
+      "clip": "Mushroom Grow",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3178",
+          "Grow",
+          "shotSounds.clips[0]",
+          "Grow Potion Prefab"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1181": {
+      "clip": "Rocket Explosion",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3067",
+          "ExplosionController",
+          "explosionSounds.clips[0]",
+          "Mine Layer Prefab"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1164": {
+      "clip": "Weapon Attach",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3151",
+          "ShotgunAnimator",
+          "attachSounds.clips[0]",
+          "Shotgun Prefab"
+        ],
+        [
+          "sharedassets0.assets:3051",
+          "WeaponAnimator",
+          "attachSounds.clips[0]",
+          "Mine Layer Prefab"
+        ],
+        [
+          "sharedassets0.assets:3052",
+          "WeaponAnimator",
+          "attachSounds.clips[0]",
+          "Grow Potion Prefab"
+        ],
+        [
+          "sharedassets0.assets:3053",
+          "WeaponAnimator",
+          "attachSounds.clips[0]",
+          "Booster Prefab"
+        ],
+        [
+          "sharedassets0.assets:3087",
+          "WeaponAnimator",
+          "attachSounds.clips[0]",
+          "Mortar Launcher Prefab"
+        ],
+        [
+          "sharedassets0.assets:3088",
+          "WeaponAnimator",
+          "attachSounds.clips[0]",
+          "Sticky Blob Launcher Prefab"
+        ],
+        [
+          "sharedassets0.assets:3089",
+          "WeaponAnimator",
+          "attachSounds.clips[0]",
+          "Machine Gun Prefab"
+        ],
+        [
+          "sharedassets0.assets:3179",
+          "WeaponAnimator",
+          "attachSounds.clips[0]",
+          "Hammer Prefab"
+        ],
+        [
+          "sharedassets0.assets:3196",
+          "WeaponAnimator",
+          "attachSounds.clips[0]",
+          "Tesla Coil Prefab"
+        ]
+      ]
+    },
+    "sharedassets0.assets:1186": {
+      "clip": "Weapon Detach",
+      "serialized_references": [
+        [
+          "sharedassets0.assets:3151",
+          "ShotgunAnimator",
+          "detachSounds.clips[0]",
+          "Shotgun Prefab"
+        ],
+        [
+          "sharedassets0.assets:3051",
+          "WeaponAnimator",
+          "detachSounds.clips[0]",
+          "Mine Layer Prefab"
+        ],
+        [
+          "sharedassets0.assets:3052",
+          "WeaponAnimator",
+          "detachSounds.clips[0]",
+          "Grow Potion Prefab"
+        ],
+        [
+          "sharedassets0.assets:3053",
+          "WeaponAnimator",
+          "detachSounds.clips[0]",
+          "Booster Prefab"
+        ],
+        [
+          "sharedassets0.assets:3087",
+          "WeaponAnimator",
+          "detachSounds.clips[0]",
+          "Mortar Launcher Prefab"
+        ],
+        [
+          "sharedassets0.assets:3088",
+          "WeaponAnimator",
+          "detachSounds.clips[0]",
+          "Sticky Blob Launcher Prefab"
+        ],
+        [
+          "sharedassets0.assets:3089",
+          "WeaponAnimator",
+          "detachSounds.clips[0]",
+          "Machine Gun Prefab"
+        ],
+        [
+          "sharedassets0.assets:3179",
+          "WeaponAnimator",
+          "detachSounds.clips[0]",
+          "Hammer Prefab"
+        ],
+        [
+          "sharedassets0.assets:3196",
+          "WeaponAnimator",
+          "detachSounds.clips[0]",
+          "Tesla Coil Prefab"
+        ]
+      ]
+    }
+  },
+  "runs": {
+    "item-audio-final-BOOSTER": {
+      "events": {
+        "setup": {
+          "world": "/Game/Developers/user/L_Dev_Drive_ItemPickup.L_Dev_Drive_ItemPickup",
+          "car": "BP_MWVehiclePawn_InvisiblePilot_C"
+        },
+        "pickup_overlap": {
+          "t": 0.4
+        },
+        "acquired": {
+          "t": 0.4
+        },
+        "input_use": {
+          "t": 1.1
+        },
+        "end": {
+          "t": 11.0,
+          "slot": "<MWItemId.NONE: 0>"
+        }
+      },
+      "wave_instances": {
+        "S_MW_Weapon_Attach_021ab03e": {
+          "first_s": 0.433,
+          "last_s": 1.533,
+          "samples": 12,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Power_Up_Collect_4ff8241a": {
+          "first_s": 0.433,
+          "last_s": 1.333,
+          "samples": 10,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Booster_Fire_65e7084e": {
+          "first_s": 1.133,
+          "last_s": 3.733,
+          "samples": 27,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Booster_Loop_c0e57cd0": {
+          "first_s": 1.333,
+          "last_s": 3.033,
+          "samples": 18,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Weapon_Detach_85eb58b9": {
+          "first_s": 3.133,
+          "last_s": 4.433,
+          "samples": 14,
+          "peak_mixer_gain": 1.0
+        }
+      }
+    },
+    "item-audio-final-GROW_POTION": {
+      "events": {
+        "setup": {
+          "world": "/Game/Developers/user/L_Dev_Drive_ItemPickup.L_Dev_Drive_ItemPickup",
+          "car": "BP_MWVehiclePawn_InvisiblePilot_C"
+        },
+        "pickup_overlap": {
+          "t": 0.4
+        },
+        "acquired": {
+          "t": 0.4
+        },
+        "input_use": {
+          "t": 1.128
+        },
+        "end": {
+          "t": 11.031,
+          "slot": "<MWItemId.NONE: 0>"
+        }
+      },
+      "wave_instances": {
+        "S_MW_Weapon_Attach_021ab03e": {
+          "first_s": 0.461,
+          "last_s": 1.561,
+          "samples": 12,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Power_Up_Collect_4ff8241a": {
+          "first_s": 0.461,
+          "last_s": 1.361,
+          "samples": 10,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Mushroom_Grow_b68b80c9": {
+          "first_s": 1.161,
+          "last_s": 2.462,
+          "samples": 14,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Weapon_Detach_85eb58b9": {
+          "first_s": 1.962,
+          "last_s": 3.163,
+          "samples": 13,
+          "peak_mixer_gain": 1.0
+        }
+      }
+    },
+    "item-audio-final-HAMMER": {
+      "events": {
+        "setup": {
+          "world": "/Game/Developers/user/L_Dev_Drive_ItemPickup.L_Dev_Drive_ItemPickup",
+          "car": "BP_MWVehiclePawn_InvisiblePilot_C"
+        },
+        "pickup_overlap": {
+          "t": 0.4
+        },
+        "acquired": {
+          "t": 0.4
+        },
+        "input_use": {
+          "t": 4.303
+        },
+        "end": {
+          "t": 11.004,
+          "slot": "<MWItemId.NONE: 0>"
+        }
+      },
+      "wave_instances": {
+        "S_MW_Weapon_Attach_021ab03e": {
+          "first_s": 0.437,
+          "last_s": 1.537,
+          "samples": 12,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Power_Up_Collect_4ff8241a": {
+          "first_s": 0.437,
+          "last_s": 1.337,
+          "samples": 10,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Hammer_Swing_b6b7f35e": {
+          "first_s": 1.137,
+          "last_s": 4.837,
+          "samples": 19,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Hammer_Impact_c37504b2": {
+          "first_s": 1.237,
+          "last_s": 6.237,
+          "samples": 58,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Weapon_Detach_85eb58b9": {
+          "first_s": 4.637,
+          "last_s": 5.937,
+          "samples": 14,
+          "peak_mixer_gain": 1.0
+        }
+      }
+    },
+    "item-audio-final-MINE_LAYER": {
+      "events": {
+        "setup": {
+          "world": "/Game/Developers/user/L_Dev_Drive_ItemPickup.L_Dev_Drive_ItemPickup",
+          "car": "BP_MWVehiclePawn_InvisiblePilot_C"
+        },
+        "pickup_overlap": {
+          "t": 0.4
+        },
+        "acquired": {
+          "t": 0.4
+        },
+        "input_use": {
+          "t": 1.109
+        },
+        "clear_arming_radius": {
+          "t": 1.309
+        },
+        "mine_overlap": {
+          "t": 3.637
+        },
+        "end": {
+          "t": 11.008,
+          "slot": "<MWItemId.NONE: 0>"
+        }
+      },
+      "wave_instances": {
+        "S_MW_Weapon_Attach_021ab03e": {
+          "first_s": 0.442,
+          "last_s": 1.551,
+          "samples": 12,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Power_Up_Collect_4ff8241a": {
+          "first_s": 0.442,
+          "last_s": 1.342,
+          "samples": 10,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Lay_Mine_f45de1b1": {
+          "first_s": 1.142,
+          "last_s": 2.77,
+          "samples": 17,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Weapon_Detach_85eb58b9": {
+          "first_s": 1.451,
+          "last_s": 2.77,
+          "samples": 14,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Mine_Armed_baabc1d9": {
+          "first_s": 1.864,
+          "last_s": 2.168,
+          "samples": 4,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Rocket_Explosion_3761bdb3": {
+          "first_s": 3.875,
+          "last_s": 7.675,
+          "samples": 39,
+          "peak_mixer_gain": 1.0
+        }
+      }
+    },
+    "item-audio-final-MORTAR_LAUNCHER": {
+      "events": {
+        "setup": {
+          "world": "/Game/Developers/user/L_Dev_Drive_ItemPickup.L_Dev_Drive_ItemPickup",
+          "car": "BP_MWVehiclePawn_InvisiblePilot_C"
+        },
+        "pickup_overlap": {
+          "t": 0.401
+        },
+        "acquired": {
+          "t": 0.401
+        },
+        "input_use": {
+          "t": 1.109
+        },
+        "end": {
+          "t": 11.017,
+          "slot": "<MWItemId.NONE: 0>"
+        }
+      },
+      "wave_instances": {
+        "S_MW_Weapon_Attach_021ab03e": {
+          "first_s": 0.442,
+          "last_s": 1.542,
+          "samples": 12,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Power_Up_Collect_4ff8241a": {
+          "first_s": 0.442,
+          "last_s": 1.342,
+          "samples": 10,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Mortar_Launch_771c9846": {
+          "first_s": 1.142,
+          "last_s": 3.143,
+          "samples": 21,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Weapon_Detach_85eb58b9": {
+          "first_s": 1.342,
+          "last_s": 2.642,
+          "samples": 14,
+          "peak_mixer_gain": 1.0
+        },
+        "S_MW_Mortar_Explosion_ae18ad1f": {
+          "first_s": 2.142,
+          "last_s": 7.145,
+          "samples": 51,
+          "peak_mixer_gain": 1.0
+        }
+      }
+    }
+  }
+}
