@@ -76,6 +76,10 @@ private:
 	void ServerConfirmTrack(int32 SessionId, int32 Revision, int32 OfferId, int32 RequestId);
 
 	UFUNCTION(Server, Reliable)
+	void ServerConfirmTrackWithHazard(int32 SessionId, int32 Revision, int32 OfferId, int32 RequestId, FMWCourseHazardChoice Choice);
+	void ConfirmTrackForServer(int32 SessionId, int32 Revision, int32 OfferId, int32 RequestId, const FMWCourseHazardChoice& Choice);
+
+	UFUNCTION(Server, Reliable)
 	void ServerRetryTrackSelection(int32 SessionId, int32 Revision);
 
 	UFUNCTION(Client, Reliable)

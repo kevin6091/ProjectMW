@@ -17,6 +17,8 @@
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
 #include "Gameplay/Construction/MWTrackPreview.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
+#include "Gameplay/Construction/MWCourseHazard.h"
+#include "UI/MWTrackSelectionWidget.h"
 #include "LogChannel.h"
 #include "Player/MWGameplayPlayerController.h"
 #include "System/GameState/MWGameplayGameState.h"
@@ -24,7 +26,7 @@
 
 const FVector AMWTrackSelectionBoard::SlotExtent(410.0, 460.0, 225.0);
 const FVector AMWTrackSelectionBoard::SelectionViewDirection(-1.0, 0.0, -1.8);
-const FVector AMWTrackSelectionBoard::SelectionExtent = SlotExtent + FVector(RowSpacing * (MWTrackSelection::Rows - 1) * 0.5,
+const FVector AMWTrackSelectionBoard::SelectionExtent = SlotExtent + FVector(RowSpacing * (DisplayRows - 1) * 0.5,
 	ColumnSpacing * (MWTrackSelection::Columns - 1) * 0.5, 0.0);
 
 void AMWTrackSelectionBoard::FrameBounds(FMinimalViewInfo& View, const FBox& Bounds, double Aspect, double ScreenFraction)
@@ -66,7 +68,7 @@ AMWTrackSelectionBoard::AMWTrackSelectionBoard()
 	SelectionBackdrop->SetCastShadow(false);
 	SelectionBackdrop->SetHiddenInGame(true);
 
-	for (int32 Index = 0; Index < MWTrackSelection::OfferCount; ++Index)
+	for (int32 Index = 0; Index < DisplayRows * MWTrackSelection::Columns; ++Index)
 	{
 		auto* Anchor = CreateDefaultSubobject<USceneComponent>(*FString::Printf(TEXT("Anchor%d"), Index));
 		Anchor->SetupAttachment(SelectionStage);
@@ -103,7 +105,7 @@ void AMWTrackSelectionBoard::BeginPlay()
 	{
 		const int32 Row = Index / MWTrackSelection::Columns;
 		const int32 Column = Index % MWTrackSelection::Columns;
-		const FVector Slot((Row - (MWTrackSelection::Rows - 1) * 0.5) * RowSpacing,
+		const FVector Slot((Row - (DisplayRows - 1) * 0.5) * RowSpacing,
 			((MWTrackSelection::Columns - 1) * 0.5 - Column) * ColumnSpacing, BoardHeight);
 		SlotAnchors[Index]->AttachToComponent(SelectionStage, FAttachmentTransformRules::KeepRelativeTransform);
 		SlotAnchors[Index]->SetRelativeLocation(Slot * LayoutScale);
@@ -434,7 +436,25 @@ bool AMWTrackSelectionBoard::BuildOffers(const FMWTrackSelectionSession& Session
 	const auto* Settings = GetDefault<UMWTrackPresentationSettings>();
 	auto* SurfaceMaterial = Settings->CandidateSurfaceMaterial.LoadSynchronous();
 	const TOptional<double> BackdropTop = GetBackdropTop();
-	for (const FMWTrackOffer& Offer : Session.Offers)
+	DisplayOffers = Session.Offers;
+	const auto& HazardSettings = *GetDefault<UMWCourseHazardSettings>();
+	const auto& Hazards = HazardSettings.Hazards;
+	for (int32 Index = 0; !Session.Offers.IsEmpty() && Index < FMath::Min(Hazards.Num(), MWTrackSelection::Columns); ++Index)
+	{
+		if (Hazards[Index].Id.IsNone() || Hazards[Index].Visual.IsNull()) continue;
+		const bool bHasSocket = Session.Offers.ContainsByPredicate([&](const FMWTrackOffer& Candidate)
+		{
+			const auto* Road = HazardSettings.FindRoad(Candidate.TrackClass);
+			return Road && Road->Slots.ContainsByPredicate([&](const auto& Slot)
+				{ return (Slot.Mask & Hazards[Index].FeatureMask) != 0; });
+		});
+		if (!bHasSocket) continue;
+		auto& Option = DisplayOffers.AddDefaulted_GetRef();
+		Option.BoardSlotIndex = MWTrackSelection::OfferCount + Index;
+		Option.OfferId = Option.BoardSlotIndex + 1;
+		Option.TrackClass = Hazards[Index].Visual;
+	}
+	for (const FMWTrackOffer& Offer : DisplayOffers)
 	{
 		if (Offer.ClaimedByMemberId != INDEX_NONE)
 		{
@@ -443,6 +463,7 @@ bool AMWTrackSelectionBoard::BuildOffers(const FMWTrackSelectionSession& Session
 		UClass* TrackClass = Offer.TrackClass.LoadSynchronous();
 		if (!TrackClass || !SlotAnchors.IsValidIndex(Offer.BoardSlotIndex) || !SlotHitAreas.IsValidIndex(Offer.BoardSlotIndex))
 		{
+			if (Offer.BoardSlotIndex >= MWTrackSelection::OfferCount) continue;
 			ClearOffers();
 			return false;
 		}
@@ -451,6 +472,7 @@ bool AMWTrackSelectionBoard::BuildOffers(const FMWTrackSelectionSession& Session
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		auto* Anchor = SlotAnchors[Offer.BoardSlotIndex].Get();
 		AActor* Track = GetWorld()->SpawnActor<AActor>(TrackClass, Anchor->GetComponentTransform(), Params);
+		if (!Track && Offer.BoardSlotIndex >= MWTrackSelection::OfferCount) continue;
 		if (!Track) { ClearOffers(); return false; }
 		Track->SetReplicates(false);
 		Track->SetActorTickEnabled(false);
@@ -460,7 +482,8 @@ bool AMWTrackSelectionBoard::BuildOffers(const FMWTrackSelectionSession& Session
 			Runtime->SetTrackPreview(*Track, true);
 		}
 		// 판정은 전시 영역의 Box에 맡기고 표면과 와이어프레임 전체를 전시 칸 중앙에 맞춘다.
-		const FBox VisualBounds = MWTrackPreview::ShowSelectionPreview(*Track, SurfaceMaterial);
+		const FBox VisualBounds = Offer.BoardSlotIndex >= MWTrackSelection::OfferCount
+			? Track->GetComponentsBoundingBox(true) : MWTrackPreview::ShowSelectionPreview(*Track, SurfaceMaterial);
 		if (!VisualBounds.IsValid)
 		{
 			UE_LOG(LogDefault, Warning, TEXT("%s에 전시할 메시가 없습니다."), *GetNameSafe(Track));
@@ -538,6 +561,10 @@ void AMWTrackSelectionBoard::CollectArrivalMaterials(const FMWTrackSelectionSess
 
 void AMWTrackSelectionBoard::ClearOffers()
 {
+	if (IsValid(HazardPreview)) HazardPreview->Destroy();
+	HazardPreview = nullptr;
+	SelectedHazard = NAME_None;
+	DisplayOffers.Reset();
 	for (const auto& Pair : Offers) if (IsValid(Pair.Value)) Pair.Value->Destroy();
 	Offers.Reset();
 	for (const auto& Hit : SlotHitAreas) Hit->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -580,10 +607,9 @@ int32 AMWTrackSelectionBoard::FindHoveredOffer() const
 
 	// 전시판의 후보 상자만 비교하므로 배경과 장식의 월드 충돌이 선택을 가로채지 않는다.
 	const FVector End = Start + Direction * Viewer->HitResultTraceDistance;
-	const FMWTrackSelectionSession Session = GS->GetConstructionComponent()->GetSelectionSession();
 	int32 BestOffer = INDEX_NONE;
 	float BestTime = TNumericLimits<float>::Max();
-	for (const FMWTrackOffer& Offer : Session.Offers)
+	for (const FMWTrackOffer& Offer : DisplayOffers)
 	{
 		if (Offer.ClaimedByMemberId != INDEX_NONE || !IsValid(Offers.FindRef(Offer.OfferId))
 			|| !SlotHitAreas.IsValidIndex(Offer.BoardSlotIndex))
@@ -669,10 +695,11 @@ void AMWTrackSelectionBoard::Tick(float DeltaSeconds)
 		const bool bConfirmed = PS && PS->GetPlayerConstructionComponent()->GetSelection().bConfirmed;
 		LocalHover = bConfirmed ? INDEX_NONE : FindHoveredOffer();
 		const double Now = GetWorld()->GetTimeSeconds();
-		if (SentHover != LocalHover && Now - LastHoverTime >= .1)
+		const int32 RoadHover = LocalHover > MWTrackSelection::OfferCount ? INDEX_NONE : LocalHover;
+		if (SentHover != RoadHover && Now - LastHoverTime >= .1)
 		{
-			Viewer->RequestTrackHover(SessionId, Revision, LocalHover);
-			SentHover = LocalHover;
+			Viewer->RequestTrackHover(SessionId, Revision, RoadHover);
+			SentHover = RoadHover;
 			LastHoverTime = Now;
 		}
 		// 포커스 전환은 송신 공백으로 처리한다. 실제 이탈은 활성 창의 숨김 표본으로 전달한다.
@@ -724,7 +751,9 @@ void AMWTrackSelectionBoard::RefreshOffers(const AMWGameplayGameState& GameState
 	}
 	CandidateYaw = FMath::Fmod(CandidateYaw + DeltaSeconds * FMath::Max(0.0, Settings->CandidateDegreesPerSecond), 360.0);
 	const FRotator Rotation(0.0, CandidateYaw, 0.0);
-	for (const FMWTrackOffer& Offer : Session.Offers)
+	for (int32 Index = 0; Index < Session.Offers.Num() && DisplayOffers.IsValidIndex(Index); ++Index)
+		DisplayOffers[Index].ClaimedByMemberId = Session.Offers[Index].ClaimedByMemberId;
+	for (const FMWTrackOffer& Offer : DisplayOffers)
 	{
 		AActor* Track = Offers.FindRef(Offer.OfferId);
 		if (!IsValid(Track) || !SlotHitAreas.IsValidIndex(Offer.BoardSlotIndex)) continue;
@@ -770,6 +799,7 @@ void AMWTrackSelectionBoard::RefreshOffers(const AMWGameplayGameState& GameState
 		}
 	}
 	HoveredOffers = MoveTemp(CurrentHover);
+	UpdateHazardPreview();
 }
 
 void AMWTrackSelectionBoard::EndPlay(const EEndPlayReason::Type Reason)
@@ -777,4 +807,90 @@ void AMWTrackSelectionBoard::EndPlay(const EEndPlayReason::Type Reason)
 	if (Viewer.IsValid()) Viewer->SetTrackSelectionBoard(nullptr);
 	ClearOffers();
 	Super::EndPlay(Reason);
+}
+
+FMWCourseHazardChoice AMWTrackSelectionBoard::GetHazardChoice(int32 OfferId) const
+{
+	FMWCourseHazardChoice Choice;
+	const AActor* Track = Offers.FindRef(OfferId);
+	if (SelectedHazard.IsNone() || !Viewer.IsValid() || !Track || OfferId > MWTrackSelection::OfferCount)
+		return Choice;
+	const auto& Settings = *GetDefault<UMWCourseHazardSettings>();
+	const auto* Road = Settings.FindRoad(TSoftClassPtr<AActor>(Track->GetClass()));
+	const auto* Def = Settings.FindHazard(SelectedHazard);
+	FVector2D Pointer;
+	FVector Start, Direction;
+	if (!Road || !Def || !MWCursorProjection::SampleViewportPointer(*Viewer, Pointer)
+		|| !Viewer->DeprojectScreenPositionToWorld(Pointer.X, Pointer.Y, Start, Direction)) return Choice;
+	const FTransform& Model = Track->GetActorTransform();
+	const FVector From = Model.InverseTransformPosition(Start);
+	const FVector To = Model.InverseTransformPosition(Start + Direction * Viewer->HitResultTraceDistance);
+	double Best = FMath::Square(Settings.SelectionRadius);
+	for (int32 Index = 0; Index < Road->Slots.Num(); ++Index)
+	{
+		const auto& Slot = Road->Slots[Index];
+		if (!(Slot.Mask & Def->FeatureMask)) continue;
+		const double Distance = FVector::DistSquared(Slot.Position, FMath::ClosestPointOnSegment(Slot.Position, From, To));
+		if (Distance < Best)
+		{
+			Choice.Id = SelectedHazard;
+			Choice.Slot = Index;
+			Best = Distance;
+		}
+	}
+	return Choice;
+}
+
+bool AMWTrackSelectionBoard::HandleHazardClick(int32 OfferId)
+{
+	if (!Viewer.IsValid()) return false;
+	const auto* PS = Viewer->GetPlayerState<AMWPlayerState>();
+	if (!PS || PS->GetPlayerConstructionComponent()->GetSelection().bConfirmed) return false;
+	auto* Widget = Cast<UMWTrackSelectionWidget>(Viewer->TrackSelectionWidget);
+	const auto& Settings = *GetDefault<UMWCourseHazardSettings>();
+	const int32 Index = OfferId - MWTrackSelection::OfferCount - 1;
+	if (Settings.Hazards.IsValidIndex(Index))
+	{
+		const auto& Def = Settings.Hazards[Index];
+		SelectedHazard = SelectedHazard == Def.Id ? NAME_None : Def.Id;
+		if (IsValid(HazardPreview)) HazardPreview->Destroy();
+		HazardPreview = nullptr;
+		if (Widget) Widget->SetHazardHint(SelectedHazard.IsNone() ? FText::GetEmpty() :
+			FText::Format(NSLOCTEXT("MWCourseHazard", "Aim", "{0} · 트랙 위에 설치물이 보이는 위치를 클릭하세요. 다시 누르면 해제합니다."), Def.DisplayName));
+		return true;
+	}
+	if (OfferId != INDEX_NONE && !SelectedHazard.IsNone() && GetHazardChoice(OfferId).Id.IsNone())
+	{
+		if (Widget) Widget->SetHazardHint(NSLOCTEXT("MWCourseHazard", "NoSocket",
+			"이 위치에는 설치할 수 없습니다. 설치물을 다시 누르면 트랙만 선택합니다."));
+		return true;
+	}
+	return false;
+}
+
+void AMWTrackSelectionBoard::UpdateHazardPreview()
+{
+	const auto Choice = GetHazardChoice(LocalHover);
+	if (Choice.Id.IsNone())
+	{
+		if (IsValid(HazardPreview)) HazardPreview->SetActorHiddenInGame(true);
+		return;
+	}
+	const auto& Settings = *GetDefault<UMWCourseHazardSettings>();
+	const AActor* Track = Offers.FindRef(LocalHover);
+	const auto& Slot = Settings.FindRoad(TSoftClassPtr<AActor>(Track->GetClass()))->Slots[Choice.Slot];
+	const FTransform World = FTransform(Slot.Rotation, Slot.Position) * Track->GetActorTransform();
+	if (!IsValid(HazardPreview))
+	{
+		FActorSpawnParameters Params;
+		Params.Owner = this;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		HazardPreview = GetWorld()->SpawnActor<AActor>(Settings.FindHazard(Choice.Id)->Visual.LoadSynchronous(), World, Params);
+		if (!HazardPreview) return;
+		HazardPreview->SetReplicates(false);
+		HazardPreview->SetActorEnableCollision(false);
+		HazardPreview->SetActorTickEnabled(false);
+	}
+	HazardPreview->SetActorHiddenInGame(false);
+	HazardPreview->SetActorTransform(World);
 }

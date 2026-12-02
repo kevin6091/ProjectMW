@@ -1,4 +1,5 @@
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
+#include "Gameplay/Construction/MWCourseHazard.h"
 
 #include "Gameplay/Construction/MWPlayerConstructionComponent.h"
 #include "Gameplay/Construction/MWTrackPlacementClearance.h"
@@ -409,12 +410,14 @@ void UMWTrackConstructionComponent::UpdateCursor(APlayerController* Requester,
 	}
 }
 
-FMWTrackSelectionReply UMWTrackConstructionComponent::ConfirmSelection(APlayerController* Requester, int32 SessionId, int32 Revision, int32 OfferId, int32 RequestId)
+FMWTrackSelectionReply UMWTrackConstructionComponent::ConfirmSelection(APlayerController* Requester, int32 SessionId, int32 Revision, int32 OfferId, int32 RequestId,
+	const FMWCourseHazardChoice& Hazard)
 {
 	FMWTrackSelectionReply Reply;
 	Reply.SelectionSessionId = SessionId;
 	Reply.OffersRevision = Revision;
 	Reply.OfferId = OfferId;
+	Reply.RequestedHazard = Hazard;
 	Reply.RequestId = RequestId;
 
 	UMWPlayerConstructionComponent* Player = FindPlayerConstruction(Requester);
@@ -435,7 +438,7 @@ FMWTrackSelectionReply UMWTrackConstructionComponent::ConfirmSelection(APlayerCo
 
 	if (Player->FindCachedReply(SessionId, RequestId, Cached))
 	{
-		if (Cached.OffersRevision == Revision && Cached.OfferId == OfferId)
+		if (Cached.OffersRevision == Revision && Cached.OfferId == OfferId && Cached.RequestedHazard == Hazard)
 			return Cached;
 		Reply.Reason = EMWTrackSelectionRejectReason::RequestConflict;
 		return Reply;
@@ -464,7 +467,7 @@ FMWTrackSelectionReply UMWTrackConstructionComponent::ConfirmSelection(APlayerCo
 	});
 	check(Offer);
 
-	if (Next.bConfirmed && Next.SelectedOfferId != OfferId)
+	if (Next.bConfirmed && (Next.SelectedOfferId != OfferId || !(Next.OptionalHazard == Hazard)))
 	{
 		Reply.Reason = EMWTrackSelectionRejectReason::AlreadyConfirmed;
 	}
@@ -479,6 +482,11 @@ FMWTrackSelectionReply UMWTrackConstructionComponent::ConfirmSelection(APlayerCo
 		Next.HoveredOfferId = OfferId;
 		Next.SelectedOfferId = OfferId;
 		Next.bConfirmed = true;
+		// 도로와 별도로 요청된 실제 카탈로그 슬롯만 인정한다. 무효인 선택물로 도로 확정을 막지 않는다.
+		if (bApplySelection && GetDefault<UMWCourseHazardSettings>()->Allows(Offer->TrackClass, Hazard.Id, Hazard.Slot))
+		{
+			Next.OptionalHazard = Hazard;
+		}
 	}
 
 	// 상태 변경 이벤트에서 재진입해도 중복 결과가 먼저 준비돼 있게 한다.

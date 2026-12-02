@@ -130,7 +130,9 @@ void AMWGameplayPlayerController::RequestConfirmTrack(int32 SessionId, int32 Rev
 		return;
 	}
 
-	ServerConfirmTrack(SessionId, Revision, OfferId, ++LastTrackSelectionRequestId);
+	const auto Choice = SelectionBoard.IsValid() ? SelectionBoard->GetHazardChoice(OfferId) : FMWCourseHazardChoice{};
+	if (!Choice.Id.IsNone()) ServerConfirmTrackWithHazard(SessionId, Revision, OfferId, ++LastTrackSelectionRequestId, Choice);
+	else ServerConfirmTrack(SessionId, Revision, OfferId, ++LastTrackSelectionRequestId);
 }
 
 void AMWGameplayPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -542,6 +544,18 @@ AMWVehiclePawn* AMWGameplayPlayerController::GetInputVehicle() const
 void AMWGameplayPlayerController::ServerConfirmTrack_Implementation(int32 SessionId, int32 Revision, int32 OfferId,
 	int32 RequestId)
 {
+	ConfirmTrackForServer(SessionId, Revision, OfferId, RequestId, {});
+}
+
+void AMWGameplayPlayerController::ServerConfirmTrackWithHazard_Implementation(int32 SessionId, int32 Revision, int32 OfferId,
+	int32 RequestId, FMWCourseHazardChoice Choice)
+{
+	ConfirmTrackForServer(SessionId, Revision, OfferId, RequestId, Choice);
+}
+
+void AMWGameplayPlayerController::ConfirmTrackForServer(int32 SessionId, int32 Revision, int32 OfferId,
+	int32 RequestId, const FMWCourseHazardChoice& Choice)
+{
 	FMWTrackSelectionReply Reply;
 	Reply.SelectionSessionId = SessionId;
 	Reply.OffersRevision = Revision;
@@ -553,7 +567,7 @@ void AMWGameplayPlayerController::ServerConfirmTrack_Implementation(int32 Sessio
 	{
 		if (UMWTrackConstructionComponent* Construction = GS->GetConstructionComponent())
 		{
-			Reply = Construction->ConfirmSelection(this, SessionId, Revision, OfferId, RequestId);
+			Reply = Construction->ConfirmSelection(this, SessionId, Revision, OfferId, RequestId, Choice);
 		}
 	}
 
@@ -609,7 +623,12 @@ void AMWGameplayPlayerController::HandleTrackSelectPressed()
 			return;
 		}
 	}
-	if (auto* Widget = Cast<UMWTrackSelectionWidget>(TrackSelectionWidget)) Widget->ConfirmOffer(SelectionBoard->FindHoveredOffer());
+	if (auto* Widget = Cast<UMWTrackSelectionWidget>(TrackSelectionWidget))
+	{
+		const int32 OfferId = SelectionBoard->FindHoveredOffer();
+		if (!SelectionBoard->HandleHazardClick(OfferId))
+			Widget->ConfirmOffer(OfferId);
+	}
 }
 
 void AMWGameplayPlayerController::ServerRetryTrackSelection_Implementation(int32 SessionId, int32 Revision)

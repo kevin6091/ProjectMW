@@ -1,4 +1,5 @@
 #include "UI/MWTrackSelectionWidget.h"
+#include "Gameplay/Construction/MWCourseHazard.h"
 
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -274,6 +275,7 @@ void UMWTrackSelectionWidget::Refresh()
 		bRequestPending = false;
 		AcknowledgedOffer = INDEX_NONE;
 		RequestError = FText::GetEmpty();
+		HazardHint = FText::GetEmpty();
 	}
 	DisplayedSession = Session;
 	const auto* PC = GetOwningPlayer<AMWGameplayPlayerController>();
@@ -286,6 +288,9 @@ void UMWTrackSelectionWidget::Refresh()
 
 	if (bOwnConfirmed) bRequestPending = false;
 	FString Status = Session.bIsOpen ? TEXT("좌클릭 · 트랙 선택") : TEXT("참가자 대기 중");
+	if (Session.bIsOpen && !bOwnConfirmed && Session.Offers.ContainsByPredicate([](const auto& Offer)
+		{ return GetDefault<UMWCourseHazardSettings>()->FindRoad(Offer.TrackClass) != nullptr; }))
+		Status = TEXT("좌클릭으로 트랙을 선택하세요. 설치물을 함께 놓으려면 먼저 고르세요.");
 	if (GS && GS->GetRoomPhase() == EMWRoomPhase::Failed)
 	{
 		Status = TEXT("게임을 계속 진행할 수 없습니다.");
@@ -301,7 +306,15 @@ void UMWTrackSelectionWidget::Refresh()
 	const FText StatusText = Session.bIsOpen && Session.bIsPlacementReselection && !bOwnConfirmed && AcknowledgedOffer == INDEX_NONE
 		? NSLOCTEXT("MWTrackSelection", "PlacementReselection", "배치할 수 있는 트랙이 없어 다시 선택합니다\n좌클릭으로 선택")
 		: FText::FromString(Status);
-	Text_SessionStatus->SetText(Session.bIsOpen && !RequestError.IsEmpty() ? RequestError : StatusText);
+	const bool bChoosing = Session.bIsOpen && !bOwnConfirmed && AcknowledgedOffer == INDEX_NONE;
+	Text_SessionStatus->SetText(bChoosing && !RequestError.IsEmpty() ? RequestError :
+		bChoosing && !HazardHint.IsEmpty() ? HazardHint : StatusText);
+}
+
+void UMWTrackSelectionWidget::SetHazardHint(const FText& Text)
+{
+	HazardHint = Text;
+	Refresh();
 }
 
 void UMWTrackSelectionWidget::ConfirmOffer(int32 OfferId)

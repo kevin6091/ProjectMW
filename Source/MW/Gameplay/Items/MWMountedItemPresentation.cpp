@@ -1,4 +1,5 @@
 #include "Gameplay/Items/MWMountedItemPresentation.h"
+#include "Gameplay/MWVisualSequence.h"
 
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
@@ -10,8 +11,6 @@
 #include "LevelSequenceActor.h"
 #include "LevelSequencePlayer.h"
 #include "MovieScene.h"
-#include "MovieSceneBinding.h"
-#include "MovieScenePossessable.h"
 #include "Sound/SoundBase.h"
 
 namespace
@@ -169,32 +168,7 @@ bool AMWMountedItemPresentation::PlaySequence(ULevelSequence& Sequence)
         return false;
     }
 
-    UMovieScene& Scene = *Sequence.GetMovieScene();
-    const TInlineComponentArray<USceneComponent*> Components(Visual.Get());
-    for (const FMovieSceneBinding& Binding : AsConst(Scene).GetBindings())
-    {
-        // 원본 시퀀스의 바인딩 이름을 실제 장착 부품과 맞춘다.
-        const FGuid Id = Binding.GetObjectGuid();
-        UObject* Target = Visual.Get();
-        const FMovieScenePossessable* Possessable = Scene.FindPossessable(Id);
-        if (Possessable && Possessable->GetParent().IsValid())
-        {
-            const FName ComponentName(*Possessable->GetName());
-            USceneComponent* const* Component = Components.FindByPredicate([ComponentName](const USceneComponent* Node)
-            {
-                return Node->GetFName() == ComponentName;
-            });
-            if (!Component)
-            {
-                UE_LOG(LogTemp, Warning, TEXT("[MWMountedItem] Missing component for %s in %s"),
-                    *ComponentName.ToString(), *Sequence.GetName());
-                return false;
-            }
-            Target = *Component;
-        }
-        SequenceActor->BindingOverrides->SetBinding(
-            UE::MovieScene::FFixedObjectBindingID(Id, MovieSceneSequenceID::Root), {Target});
-    }
+    if (!MWVisualSequence::BindActorParts(Sequence, *SequenceActor, *Visual)) return false;
 
     Player->Play();
     UE_LOG(LogTemp, Log, TEXT("[MWMountedItem] Playing %s"), *Sequence.GetName());

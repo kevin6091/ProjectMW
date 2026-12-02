@@ -12,7 +12,7 @@ bool UMWPlayerConstructionComponent::IsSameSelection(const FMWPlayerTrackSelecti
         && A.OffersRevision == B.OffersRevision
         && A.HoveredOfferId == B.HoveredOfferId
         && A.SelectedOfferId == B.SelectedOfferId
-        && A.bConfirmed == B.bConfirmed;
+        && A.bConfirmed == B.bConfirmed && A.OptionalHazard == B.OptionalHazard;
 }
 
 UMWPlayerConstructionComponent::UMWPlayerConstructionComponent()

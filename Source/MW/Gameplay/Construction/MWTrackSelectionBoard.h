@@ -26,6 +26,8 @@ public:
 	void RetryArrivalOffers() { ClearOffers(); }
 	void CollectArrivalMaterials(const FMWTrackSelectionSession& Session, TArray<UMaterialInterface*>& Materials, FString& Pending) const;
 	int32 FindHoveredOffer() const;
+	bool HandleHazardClick(int32 OfferId);
+	FMWCourseHazardChoice GetHazardChoice(int32 OfferId) const;
 	bool GetCursorPosition(FVector& OutPosition) const;
 	FVector GetBuildOrigin() const;
 	FVector ProjectSelectionCursor(const FVector& BoardWorldPosition) const;
@@ -55,6 +57,8 @@ private:
 	static constexpr double RowSpacing = 1260.0;
 	static constexpr double ColumnSpacing = 1120.0;
 	static constexpr double BoardHeight = 80.0;
+	// 도로 여섯 칸을 유지하고 마지막 한 줄에 선택 설치물만 따로 전시한다.
+	static constexpr int32 DisplayRows = MWTrackSelection::Rows + 1;
 	static const FVector SlotExtent;
 	static const FVector SelectionExtent;
 	static const FVector SelectionViewDirection;
@@ -71,6 +75,10 @@ private:
 	void UpdateSelectionStage(const FMWTrackPlacementSession& Course, const APlayerController& PC);
 	void RefreshOffers(const AMWGameplayGameState& GameState, const FMWTrackSelectionSession& Session, float DeltaSeconds);
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<AActor>> Offers;
+	TArray<FMWTrackOffer> DisplayOffers;
+	FName SelectedHazard;
+	UPROPERTY(Transient) TObjectPtr<AActor> HazardPreview;
+	void UpdateHazardPreview();
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FabricSections;
 	TArray<FVector> FabricRestLocations;
 	TWeakObjectPtr<AMWGameplayPlayerController> Viewer;

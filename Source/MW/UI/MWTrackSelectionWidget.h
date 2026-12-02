@@ -22,6 +22,7 @@ class MW_API UMWTrackSelectionWidget : public UUserWidget
 public:
 	void HandleSelectionReply(const FMWTrackSelectionReply& Reply);
 	void ConfirmOffer(int32 OfferId);
+	void SetHazardHint(const FText& Text);
 	void ShowPlacementStatus(const FText& Status);
 	void ShowPlacementEndpoint(const FVector* WorldPosition);
 	void PulsePlacementEndpoint(const FVector& WorldPosition);
@@ -51,6 +52,7 @@ private:
 	FTimerHandle BindRetryTimer;
 	FMWTrackSelectionSession DisplayedSession;
 	FText RequestError;
+	FText HazardHint;
 	bool bRequestPending = false;
 	bool bShowingPlacement = false;
 	TOptional<FVector> PlacementEndpoint;

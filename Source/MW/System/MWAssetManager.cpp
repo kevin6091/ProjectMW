@@ -3,6 +3,7 @@
 #if WITH_EDITOR
 #include "Data/MWItemDefinitionData.h"
 #include "Gameplay/Items/MWCoursePickupSettings.h"
+#include "Gameplay/Construction/MWCourseHazard.h"
 #include "Gameplay/Items/MWPlacedMine.h"
 #include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "UI/Gameplay/MWArrivalScreen.h"
@@ -29,6 +30,12 @@ void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetP
         if (!Name.IsNone()) PackagesToCook.AddUnique(Name);
     };
     AddPackage(Pickups.CollectSound.ToSoftObjectPath());
+    for (const auto& Hazard : GetDefault<UMWCourseHazardSettings>()->Hazards)
+    {
+        AddPackage(Hazard.Visual.ToSoftObjectPath());
+        AddPackage(Hazard.HitReaction.ToSoftObjectPath());
+        for (const auto& Sound : Hazard.HitSounds) AddPackage(Sound.ToSoftObjectPath());
+    }
     const auto* Mine = GetDefault<AMWPlacedMine>();
     AddPackage(Mine->MineVisualClass.ToSoftObjectPath());
     AddPackage(Mine->ExplosionEffect.ToSoftObjectPath());
