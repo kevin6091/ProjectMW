@@ -102,20 +102,23 @@ void AMWTrackSelectionBoard::BeginPlay()
 		const FVector Center = Bounds.GetCenter();
 		SelectionBackdrop->AddRelativeLocation(FVector(-Center.X, -Center.Y, Top - Bounds.Max.Z));
 	}
-	const auto& Style = *GetDefault<UMWTrackPresentationSettings>();
-	const FVector2D Cell = Style.SelectionArea / FVector2D(MWTrackSelection::Columns, MWTrackSelection::Rows);
 	for (int32 Index = 0; Index < SlotAnchors.Num(); ++Index)
 	{
-		// 원본 판을 바라보면 세 열이 깊이 방향, 두 행이 좌우 방향으로 보인다.
-		const int32 Column = Index % MWTrackSelection::Columns;
-		const int32 Row = Index / MWTrackSelection::Columns;
-		const FVector Slot((Column - (MWTrackSelection::Columns - 1) * 0.5) * Cell.X,
-			((MWTrackSelection::Rows - 1) * 0.5 - Row) * Cell.Y, BoardHeight);
 		SlotAnchors[Index]->AttachToComponent(SelectionStage, FAttachmentTransformRules::KeepRelativeTransform);
-		SlotAnchors[Index]->SetRelativeLocation(Slot * LayoutScale);
+		SlotAnchors[Index]->SetRelativeLocation(GetSlotPosition(Index));
 		SlotVisualPivots[Index]->AttachToComponent(SlotAnchors[Index], FAttachmentTransformRules::KeepRelativeTransform);
 	}
 	Camera->SetRelativeLocation(Camera->GetRelativeLocation() * LayoutScale);
+}
+
+FVector AMWTrackSelectionBoard::GetSlotPosition(int32 Index) const
+{
+	// 원본 판을 바라보면 세 열이 깊이 방향, 두 행이 좌우 방향으로 보인다.
+	const FVector2D Cell = GetDefault<UMWTrackPresentationSettings>()->SelectionArea / FVector2D(MWTrackSelection::Columns, MWTrackSelection::Rows);
+	const int32 Column = Index % MWTrackSelection::Columns;
+	const int32 Row = Index / MWTrackSelection::Columns;
+	return FVector((Column - (MWTrackSelection::Columns - 1) * 0.5) * Cell.X,
+		((MWTrackSelection::Rows - 1) * 0.5 - Row) * Cell.Y, BoardHeight) * LayoutScale;
 }
 
 void AMWTrackSelectionBoard::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
@@ -378,6 +381,8 @@ bool AMWTrackSelectionBoard::BuildOffers(const FMWTrackSelectionSession& Session
 	const auto* Settings = GetDefault<UMWTrackPresentationSettings>();
 	auto* SurfaceMaterial = Settings->CandidateSurfaceMaterial.LoadSynchronous();
 	const TOptional<double> BackdropTop = GetBackdropTop();
+	const UStaticMesh* BackdropMesh = SelectionBackdrop->GetStaticMesh();
+	const FBox BoardBounds = BackdropMesh ? BackdropMesh->GetBoundingBox().TransformBy(SelectionBackdrop->GetRelativeTransform()) : FBox(ForceInit);
 	for (const FMWTrackOffer& Offer : Session.Offers)
 	{
 		if (Offer.ClaimedByMemberId != INDEX_NONE)
@@ -420,6 +425,17 @@ bool AMWTrackSelectionBoard::BuildOffers(const FMWTrackSelectionSession& Session
 		const double RotationFit = NearestSlot / FMath::Max(2.0 * Extent.Size2D() * Settings->CandidateHoverPeakScale, UE_SMALL_NUMBER);
 		const double Scale = FMath::Min(TargetScale, RotationFit) * LayoutScale;
 		const FVector VisualOffset = VisualBounds.GetCenter() - Track->GetActorLocation();
+		FVector Slot = GetSlotPosition(Offer.BoardSlotIndex);
+		if (BoardBounds.IsValid)
+		{
+			// 가장자리 후보가 회전할 때 판 밖이나 화면 위로 잘리지 않게 회전 반경만큼 안쪽에 둔다.
+			const double Radius = Extent.Size2D() * Scale * Settings->CandidateHoverPeakScale;
+			const FVector Center = BoardBounds.GetCenter();
+			const FVector Room = (BoardBounds.GetExtent() - FVector(Radius)).ComponentMax(FVector::ZeroVector);
+			Slot.X = FMath::Clamp(Slot.X, Center.X - Room.X, Center.X + Room.X);
+			Slot.Y = FMath::Clamp(Slot.Y, Center.Y - Room.Y, Center.Y + Room.Y);
+		}
+		Anchor->SetRelativeLocation(Slot);
 		const double HalfHeight = Extent.Z * Scale;
 		double CenterHeight = 0.0;
 		double PivotHeight = 0.0;

@@ -61,6 +61,7 @@ private:
 	bool BuildOffers(const FMWTrackSelectionSession& Session);
 	void ClearOffers();
 	TOptional<double> GetBackdropTop() const;
+	FVector GetSlotPosition(int32 Index) const;
 	void FrameSelection(FMinimalViewInfo& View, const APlayerController* PC) const;
 	void UpdateSelectionStage(const FMWTrackPlacementSession& Course, const APlayerController& PC);
 	void RefreshOffers(const AMWGameplayGameState& GameState, const FMWTrackSelectionSession& Session, float DeltaSeconds);
