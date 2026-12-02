@@ -34,6 +34,8 @@
 #include "UI/Gameplay/MWGameplaySignWidget.h"
 #include "UI/Gameplay/MWMatchResultsWidget.h"
 #include "UI/Gameplay/MWRaceHUDWidget.h"
+#include "UI/Cursor/MWPointerCursor.h"
+#include "UI/Cursor/MWRemoteCursorOverlay.h"
 #include "UI/VehicleSelection/MWVehicleSelectionWidget.h"
 #include "UObject/Package.h"
 #include "Widgets/SNullWidget.h"
@@ -61,6 +63,7 @@ public:
     SLATE_ATTRIBUTE(EMWItemId, HeldItem)
     SLATE_ATTRIBUTE(bool, MatchResultsActive)
     SLATE_ARGUMENT(TSharedPtr<SWidget>, RaceHUD)
+    SLATE_ARGUMENT(UMWRemoteCursorOverlay*, RivalIndicators)
     SLATE_ARGUMENT(UUserWidget*, Panels)
     SLATE_END_ARGS()
 
@@ -71,6 +74,11 @@ public:
         PIEPreview = Args._PIEPreview;
         HeldItem = Args._HeldItem;
         MatchResultsActive = Args._MatchResultsActive;
+        RivalIndicators = Args._RivalIndicators;
+        if (const auto* Indicators = RivalIndicators.Get())
+        {
+            RivalPointerClass.Reset(Indicators->PointerWidgetClass.LoadSynchronous());
+        }
         const auto* Settings = GetDefault<UMWGameplayHUDSubsystem>();
         InitializeLayout(*Settings);
         UUserWidget* Panels = Args._Panels;
@@ -155,6 +163,7 @@ public:
         ChildSlot[SNew(SOverlay)
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Panels ? Panels->TakeWidget() : SNullWidget::NullWidget)]
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Args._RaceHUD.ToSharedRef(), HAlign_Right, VAlign_Bottom)]
+            + SOverlay::Slot()[RivalIndicators.IsValid() ? RivalIndicators->TakeWidget() : SNullWidget::NullWidget]
             + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
             [SNew(SBorder).Padding(28).BorderBackgroundColor(FLinearColor(0.025f, 0.035f, 0.05f, 0.94f))
                 .Visibility_Lambda([this] { return !PIEPreview.IsEnabled() && !ResultsText().IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
@@ -213,11 +222,12 @@ public:
     }
 
     // 표시 단계·룰렛 시간·차량 닉네임 정보를 갱신한다. 서버 경기 단계를 자체 변경하지 않는다.
-    virtual void Tick(const FGeometry& Geometry, double CurrentTime, float) override
+    virtual void Tick(const FGeometry& Geometry, double CurrentTime, float DeltaTime) override
     {
         const auto* PC = Controller.Get();
         const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
         const auto* Vehicle = PC ? PC->GetPawn<AMWVehiclePawn>() : nullptr;
+        UpdateRivalIndicators(Geometry, Controller.Get(), GS, DeltaTime);
         UpdateFinishDeadline(GS);
         const bool bItemPhase = PIEPreview.bItemSlot || (GS && GS->GetRoomPhase() == EMWRoomPhase::Racing);
         const bool bShowItemSlot = bItemPhase && Vehicle && Vehicle->GetItemComponent();
@@ -286,7 +296,7 @@ public:
             ? EMWWaitingBoardReadiness::Ready : EMWWaitingBoardReadiness::Pending;
     }
 
-    // 현재 카메라에 투영한 차량 이름과 선택 커서를 표시하고 화면 밖 대상은 제외한다.
+    // 차량 이름과 방향 표식은 카메라 투영 결과를 동일한 HUD 좌표계로 변환한다.
     virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
                           FSlateWindowElementList& DrawElements, int32 LayerId, const FWidgetStyle& Style,
                           bool bParentEnabled) const override
@@ -310,7 +320,8 @@ public:
             return TopLayer;
         const FVector2D PixelToOverlay = Geometry.GetLocalSize() / FVector2D(ViewportWidth, ViewportHeight);
         const auto FontMeasure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-        const double NameScale = FMath::Min(Geometry.GetLocalSize().X / 1920.0, Geometry.GetLocalSize().Y / 1080.0);
+        const FVector2D OverlaySize = Geometry.GetLocalSize();
+        const double NameScale = FMath::Min(OverlaySize.X / MWGameplayUI::DesignWidth, OverlaySize.Y / MWGameplayUI::DesignHeight);
         FSlateFontInfo NameFont = Art.Font(FMath::Max(11.0, 30.0 * NameScale));
         NameFont.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt(3.0 * NameScale));
         NameFont.OutlineSettings.OutlineColor = FLinearColor(.035f, .025f, .02f);
@@ -322,20 +333,15 @@ public:
 
             const FBoxSphereBounds& Bounds = Vehicle->GetRootComponent()->Bounds;
             // 차량 루트의 충돌 경계 위에 이름을 두고 화면 좌표로 투영해 카메라 거리 변화에 대응한다.
-            const FVector NameAnchor = Bounds.Origin + FVector::UpVector * (Bounds.BoxExtent.Z + 18.f);
+            const FVector NameAnchor = Bounds.Origin + FVector::UpVector * (Bounds.BoxExtent.Z + Bounds.SphereRadius * .12);
             FVector2D Position;
-            if (!PC->ProjectWorldLocationToScreen(NameAnchor, Position))
-            {
-                continue;
-            }
-
+            const bool bProjected = PC->ProjectWorldLocationToScreen(NameAnchor, Position);
             const FText Name = FText::AsCultureInvariant(State->GetPlayerName().ToUpper());
             const FVector2D Size = FontMeasure->Measure(Name, NameFont);
-            Position = Position * PixelToOverlay - FVector2D(Size.X * .5, Size.Y + 8.0 * NameScale);
-            if (!FSlateRect::DoRectanglesIntersect(FSlateRect(FVector2D::ZeroVector, Geometry.GetLocalSize()),
-                                                   FSlateRect(Position, Position + Size)))
+            if (!bProjected || Position.X < 0 || Position.Y < 0 || Position.X > ViewportWidth || Position.Y > ViewportHeight)
                 continue;
 
+            Position = Position * PixelToOverlay - FVector2D(Size.X * .5, Size.Y * 1.25);
             FSlateDrawElement::MakeText(DrawElements, TopLayer + 1,
                                         Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(Position)), Name,
                                         NameFont, ESlateDrawEffect::None, GetPlayerTint(State));
@@ -350,6 +356,92 @@ public:
     }
 
 private:
+    void UpdateRivalIndicators(const FGeometry& Geometry, APlayerController* PC,
+        const AMWGameplayGameState* GS, float DeltaTime)
+    {
+        UMWRemoteCursorOverlay* Indicators = RivalIndicators.Get();
+        if (!Indicators) return;
+        Indicators->BeginCursorFrame();
+
+        int32 Width = 0, Height = 0;
+        if (PC) PC->GetViewportSize(Width, Height);
+        const FVector2D Size = Geometry.GetLocalSize();
+        if (!PC || !GS || GS->GetRoomPhase() != EMWRoomPhase::Racing || Width <= 0 || Height <= 0 ||
+            Size.GetMin() <= 0 || !RivalPointerClass)
+        {
+            Indicators->EndCursorFrame();
+            return;
+        }
+
+        const auto* Settings = GetDefault<UMWGameplayHUDSubsystem>();
+        const double MarkerSize = Size.GetMin() * FMath::Clamp(Settings->RivalIndicatorSize, .04f, .24f);
+        const FVector2D Center = Size * .5;
+        const FVector2D HalfSafe = Center * (1.0 - FMath::Clamp(Settings->RivalIndicatorInset, .01f, .25f) * 2.0)
+            - FVector2D(MarkerSize * .5);
+        FVector Eye;
+        FRotator EyeRotation;
+        PC->GetPlayerViewPoint(Eye, EyeRotation);
+        TArray<FVector2D, TInlineAllocator<4>> UsedCenters;
+        const int32 Epoch = GS->GetProgressRef().RoundEpoch;
+        for (const APlayerState* Base : GS->PlayerArray)
+        {
+            const auto* Player = Cast<AMWPlayerState>(Base);
+            const auto* Vehicle = Player ? Player->GetPawn<AMWVehiclePawn>() : nullptr;
+            if (!Player || Player == PC->PlayerState || Player->IsInactive() || !IsValid(Vehicle) ||
+                Vehicle == PC->GetViewTarget() || Player->GetRoundStateRef().RoundEpoch != Epoch ||
+                Player->GetRoundStateRef().RaceStatus != EMWRaceStatus::Active)
+            {
+                continue;
+            }
+
+            FVector2D Pixels;
+            const FVector Location = Vehicle->GetActorLocation();
+            const bool bProjected = PC->ProjectWorldLocationToScreen(Location, Pixels);
+            if (bProjected && Pixels.X >= 0 && Pixels.X <= Width && Pixels.Y >= 0 && Pixels.Y <= Height)
+            {
+                continue;
+            }
+
+            const FVector ViewSpace = EyeRotation.UnrotateVector(Location - Eye);
+            FVector2D Direction = bProjected ? Pixels * Size / FVector2D(Width, Height) - Center
+                                             : FVector2D(ViewSpace.Y, -ViewSpace.Z);
+            Direction = Direction.GetSafeNormal();
+            if (Direction.IsNearlyZero()) Direction = FVector2D(0, 1);
+            const double EdgeDistance = 1.0 / FMath::Max(FMath::Abs(Direction.X) / HalfSafe.X, FMath::Abs(Direction.Y) / HalfSafe.Y);
+            FVector2D Position = Center + Direction * EdgeDistance;
+            for (int32 Attempt = 0; Attempt < UsedCenters.Num(); ++Attempt)
+            {
+                if (!UsedCenters.ContainsByPredicate([&](FVector2D Other)
+                    { return FVector2D::DistSquared(Other, Position) < FMath::Square(MarkerSize * .72); }))
+                {
+                    break;
+                }
+                Position -= Direction * MarkerSize * .72;
+            }
+            UsedCenters.Add(Position);
+
+            const int32 Member = Player->GetLobbyMemberId();
+            auto* Marker = Cast<UMWVehiclePlayerMarkerWidget>(Indicators->FindCursorVisual(Member));
+            if (!Marker)
+            {
+                Marker = CreateWidget<UMWVehiclePlayerMarkerWidget>(PC, RivalPointerClass.Get());
+                if (!Marker) continue;
+                Marker->TakeWidget();
+            }
+
+            const FGameplayTag VehicleId = Player->GetVehicleAssetID();
+            auto* Portrait = RivalPortraits.Find(VehicleId);
+            if (!Portrait)
+            {
+                const auto& Thumbnails = GetDefault<UMWVehicleSelectionWidget>()->DefaultVehicleThumbnails;
+                Portrait = &RivalPortraits.Emplace(VehicleId, Thumbnails.FindRef(VehicleId).LoadSynchronous());
+            }
+            Marker->SetRacePresentation(GetPlayerTint(Player), Portrait->Get(), Direction);
+            const FMWCursorVisualLayout Layout{FVector2D(MWPointerDesignSize), FVector2D(MarkerSize), Marker->GetRacePivot()};
+            Indicators->PresentCursor(Member, Epoch, Position, Marker, Layout, DeltaTime);
+        }
+        Indicators->EndCursorFrame();
+    }
     // 크기 설정은 생성 시 한 번 검증한다. 잘못된 입력은 기존 배치로 복구해 NaN·역전된 Clamp를 막는다.
     void InitializeLayout(const UMWGameplayHUDSubsystem& Settings)
     {
@@ -628,6 +720,9 @@ private:
     FMWItemSlotLayout ItemLayout;
     FMWWaitingBoardLayout BoardLayout;
     TWeakObjectPtr<APlayerController> Controller;
+    TWeakObjectPtr<UMWRemoteCursorOverlay> RivalIndicators;
+    TStrongObjectPtr<UClass> RivalPointerClass;
+    TMap<FGameplayTag, TStrongObjectPtr<UTexture2D>> RivalPortraits;
     TWeakObjectPtr<UWidget> WaitingBoard;
     TSharedPtr<SGridPanel> Roster;
     TWeakObjectPtr<UWidget> SelectSign;
@@ -742,6 +837,7 @@ void UMWGameplayHUDSubsystem::Tick(float DeltaTime)
     const auto* Settings = GetDefault<UMWGameplayHUDSubsystem>();
     UClass* WidgetClass = Settings->RaceHUDWidgetClass.LoadSynchronous();
     RaceHUDWidget = WidgetClass ? CreateWidget<UMWRaceHUDWidget>(PC, WidgetClass) : nullptr;
+    RivalIndicators = CreateWidget<UMWRemoteCursorOverlay>(PC, UMWRemoteCursorOverlay::StaticClass());
     if (!RaceHUDWidget)
     {
         UE_LOG(LogMWInGameUI, Error, TEXT("경기 HUD WBP를 만들 수 없습니다. RaceHUDWidgetClass 설정을 확인하세요."));
@@ -763,6 +859,7 @@ void UMWGameplayHUDSubsystem::Tick(float DeltaTime)
                       return HUD && IsValid(HUD->MatchResultsWidget);
                   })
                   .RaceHUD(RaceHUDWidget ? RaceHUDWidget->TakeWidget() : SNullWidget::NullWidget)
+                  .RivalIndicators(RivalIndicators)
                   .HeldItem_Lambda(
                       [WeakThis]
                       {
@@ -1010,5 +1107,6 @@ void UMWGameplayHUDSubsystem::RemoveOverlay()
     MatchPanels = nullptr;
     Overlay.Reset();
     RaceHUDWidget = nullptr;
+    RivalIndicators = nullptr;
     Viewport.Reset();
 }

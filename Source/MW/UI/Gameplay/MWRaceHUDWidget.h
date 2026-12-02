@@ -6,6 +6,7 @@
 #include "MWRaceHUDWidget.generated.h"
 
 class AMWVehiclePawn;
+class AMWGameplayGameState;
 class UImage;
 class UMaterialInstanceDynamic;
 class UMWGameplaySignWidget;
@@ -17,6 +18,10 @@ UCLASS(Abstract)
 class MW_API UMWRaceHUDWidget : public UUserWidget
 {
     GENERATED_BODY()
+
+public:
+    UFUNCTION(BlueprintPure, Category = "Race HUD")
+    int32 GetLiveRank() const { return LiveRank; }
 
 protected:
     virtual void NativePreConstruct() override;
@@ -75,9 +80,13 @@ private:
     void UpdatePhase(TOptional<EMWRoomPhase> Phase);
 
     void SampleSpeed(const AMWVehiclePawn* Vehicle, double CurrentTime);
+    void SampleLiveRank(const AMWGameplayGameState& State);
+    void AddLiveRankLabel();
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> DialMaterial;
+    UPROPERTY(Transient)
+    TObjectPtr<UTextBlock> RankLabel;
 
     TWeakObjectPtr<const AMWVehiclePawn> ObservedVehicle;
 
@@ -90,6 +99,8 @@ private:
     float DisplayedRatio = -1.f;
 
     int32 DisplayedSpeedKmh = INDEX_NONE;
+    int32 LiveRank = 0;
+    int32 DisplayedRank = 0;
 
     double NextSpeedSampleTime = 0.0;
 };
