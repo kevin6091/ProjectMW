@@ -1,11 +1,16 @@
 #include "Gameplay/Items/MWCoursePickupComponent.h"
 
+#include "CollisionShape.h"
+#include "Components/PrimitiveComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
 #include "Gameplay/Items/MWCoursePickupSettings.h"
 #include "Gameplay/Items/MWPickupBox.h"
+#include "Gameplay/Track/MWTrackRuntimeComponent.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
+#include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "LogChannel.h"
 
 bool UMWCoursePickupComponent::HasStationaryRoad(const FMWPlacedTrack& Track, const UMWTrackRuntimeSubsystem& Runtime,
@@ -25,20 +30,90 @@ bool UMWCoursePickupComponent::HasStationaryRoad(const FMWPlacedTrack& Track, co
         });
 }
 
-bool UMWCoursePickupComponent::FindRoadSurface(const AActor& Track, const FVector& Candidate,
-    const UMWCoursePickupSettings& Settings, FVector& OutPoint)
+bool UMWCoursePickupComponent::FindSupportedBoxPosition(const AActor& Track, const FVector& Candidate, const FQuat& Facing,
+    const FVector& Extent, const UMWCoursePickupSettings& Settings, FVector& OutPosition)
 {
+    const UWorld& World = *Track.GetWorld();
     const FVector Probe = FVector::UpVector * Settings.SurfaceSearchHeight;
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(MWPickupRoad), true);
-    FHitResult Hit;
-    // 이 조각의 충돌만 검사하므로 아래 지형이나 위로 교차하는 다른 도로에 얹히지 않는다.
-    if (!Track.ActorLineTraceSingle(Hit, Candidate + Probe, Candidate - Probe, ECC_Visibility, Query)
-        || Hit.ImpactNormal.Z < Settings.MinSurfaceUpDot)
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(MWPickupRoad), false);
+    const auto SampleRoad = [&](const FVector& Point, FCollisionQueryParams RoadQuery, FHitResult& Hit)
+    {
+        while (World.LineTraceSingleByChannel(Hit, Point + Probe, Point - Probe,
+            UMWVehicleMovementComponent::VehicleGroundChannel, RoadQuery) && Hit.IsValidBlockingHit())
+        {
+            const AActor* BlockingActor = Hit.GetActor();
+            if (BlockingActor == &Track)
+            {
+                return Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag)
+                    && Hit.ImpactNormal.Z >= Settings.MinSurfaceUpDot;
+            }
+            // 탐색 기둥에 걸린 위층 도로와 상자 부피의 실제 겹침은 별도로 검사한다.
+            // 아래층을 찾을 때도 지형·움직이는 차량을 통과하거나 다른 조각을 지지면으로 채택하지 않는다.
+            if (!BlockingActor || Hit.ImpactPoint.Z <= Point.Z
+                || !BlockingActor->FindComponentByClass<UMWTrackRuntimeComponent>())
+            {
+                return false;
+            }
+            RoadQuery.AddIgnoredActor(BlockingActor);
+        }
+        return false;
+    };
+
+    FHitResult CenterHit;
+    if (!SampleRoad(Candidate, Query, CenterHit)) return false;
+    const FVector Center = CenterHit.ImpactPoint;
+    if (Center.Z > Candidate.Z)
+    {
+        // 고정 태그는 아치와 난간에도 붙는다. 위 구조물 아래에 예상 높이와 더 가까운 노면이 있으면 이 차선을 비운다.
+        FCollisionQueryParams BelowQuery = Query;
+        BelowQuery.AddIgnoredComponent(CenterHit.GetComponent());
+        FHitResult Lower;
+        if (SampleRoad(Candidate, BelowQuery, Lower)
+            && FMath::Abs(Lower.ImpactPoint.Z - Candidate.Z) < Center.Z - Candidate.Z)
+        {
+            return false;
+        }
+    }
+    double HighestSupport = Center.Z;
+
+    // 중앙이 걸쳐 있는 난간·구멍 가장자리도 거르도록 획득 영역의 네 모서리와 네 변 중앙을 검사한다.
+    const double MinUp = Settings.MinSurfaceUpDot;
+    for (const int32 X : {-1, 0, 1})
+    {
+        for (const int32 Y : {-1, 0, 1})
+        {
+            if (X == 0 && Y == 0) continue;
+            const FVector Offset = Facing.RotateVector(FVector(X * Extent.X, Y * Extent.Y, 0.0));
+            FHitResult Edge;
+            if (!SampleRoad(Center + Offset, Query, Edge)) return false;
+            HighestSupport = FMath::Max(HighestSupport, Edge.ImpactPoint.Z);
+            // 높이 차가 허용 노면 경사보다 가파르면 서로 다른 단이나 아래쪽 도로에 걸친 위치다.
+            const double Rise = Edge.ImpactPoint.Z - Center.Z;
+            if (FMath::Square(Rise * MinUp) > Offset.SizeSquared2D() * (1.0 - MinUp * MinUp) + UE_KINDA_SMALL_NUMBER)
+            {
+                return false;
+            }
+        }
+    }
+    OutPosition = Center + FVector::UpVector * Settings.BoxOriginHeight;
+    // 경사 노면을 뺀 상자 윗공간에 다른 구조물의 충돌이 끼어 있는지 부피로 확인한다.
+    const double Top = OutPosition.Z + Extent.Z;
+    const double Bottom = FMath::Max(OutPosition.Z, HighestSupport + UE_KINDA_SMALL_NUMBER);
+    if (Top <= Bottom) return false;
+    const FVector ClearanceHalfSize(Extent.X, Extent.Y, (Top - Bottom) * 0.5);
+    const FVector ClearanceCenter(Center.X, Center.Y, Bottom + ClearanceHalfSize.Z);
+    if (World.OverlapBlockingTestByChannel(ClearanceCenter, Facing, UMWVehicleMovementComponent::VehicleGroundChannel,
+            FCollisionShape::MakeBox(ClearanceHalfSize), Query))
     {
         return false;
     }
-    OutPoint = Hit.ImpactPoint;
-    return true;
+    TArray<FOverlapResult> Overlaps;
+    World.OverlapMultiByObjectType(Overlaps, OutPosition, Facing, FCollisionObjectQueryParams(ECC_WorldDynamic),
+        FCollisionShape::MakeBox(Extent), Query);
+    return !Overlaps.ContainsByPredicate([](const FOverlapResult& Hit)
+    {
+        return Cast<AMWPickupBox>(Hit.GetActor()) != nullptr;
+    });
 }
 
 void UMWCoursePickupComponent::Prepare(const FMWTrackPlacementSession& Course,
@@ -49,6 +124,7 @@ void UMWCoursePickupComponent::Prepare(const FMWTrackPlacementSession& Course,
     const auto& Settings = *GetDefault<UMWCoursePickupSettings>();
     if (!World || !GetOwner()->HasAuthority() || !Settings.bEnabled || Course.bIsOpen || Course.PlacedTracks.Num() < 2
         || !FMath::IsFinite(Settings.SurfaceSearchHeight) || Settings.SurfaceSearchHeight <= 0
+        || !FMath::IsFinite(Settings.MinSurfaceUpDot) || Settings.MinSurfaceUpDot < 0.0 || Settings.MinSurfaceUpDot > 1.0
         || Settings.LaneOffsets.IsEmpty() || Settings.ItemPool.IsEmpty())
     {
         return;
@@ -61,6 +137,7 @@ void UMWCoursePickupComponent::Prepare(const FMWTrackPlacementSession& Course,
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     Params.bDeferConstruction = true;
 
+    const FVector BoxExtent = GetDefault<AMWPickupBox>()->GetCourseTriggerExtent(Settings);
     TArray<FVector> RowCenters;
     const auto SpawnRow = [&](AActor& Track, const FVector& Center, const FVector& Forward)
     {
@@ -72,21 +149,22 @@ void UMWCoursePickupComponent::Prepare(const FMWTrackPlacementSession& Course,
             return;
         }
 
+        const FRotator Facing = Direction.Rotation();
+        const FQuat Rotation = Facing.Quaternion();
         const FVector Right = FVector::CrossProduct(FVector::UpVector, Direction);
         const int32 Before = Boxes.Num();
         for (double Offset : Settings.LaneOffsets)
         {
-            FVector RoadPoint;
+            FVector BoxPosition;
             if (!FMath::IsFinite(Offset)
-                || !FindRoadSurface(Track, Center + Right * Offset, Settings, RoadPoint))
+                || !FindSupportedBoxPosition(Track, Center + Right * Offset, Rotation, BoxExtent, Settings, BoxPosition))
             {
                 continue;
             }
-            const FVector BoxPosition = RoadPoint + FVector::UpVector * Settings.BoxOriginHeight;
-            if (AMWPickupBox* Box = World->SpawnActor<AMWPickupBox>(BoxPosition, Direction.Rotation(), Params))
+            if (AMWPickupBox* Box = World->SpawnActor<AMWPickupBox>(BoxPosition, Facing, Params))
             {
                 Box->ConfigureForCourse(Settings);
-                Box->FinishSpawning(FTransform(Direction.Rotation(), BoxPosition));
+                Box->FinishSpawning(FTransform(Rotation, BoxPosition));
                 Boxes.Add(Box);
                 UE_LOG(LogMWServer, Log, TEXT("[MWCoursePickup] session=%d box=%s track=%s lane=%.1f location=%s"),
                     Course.SessionId, *Box->GetName(), *Track.GetName(), Offset, *BoxPosition.ToCompactString());

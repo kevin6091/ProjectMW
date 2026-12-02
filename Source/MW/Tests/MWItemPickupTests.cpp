@@ -14,12 +14,14 @@
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Gameplay/Items/MWCoursePickupComponent.h"
 #include "Gameplay/Items/MWCoursePickupSettings.h"
 #include "Gameplay/Items/MWItemBallisticProjectile.h"
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "Gameplay/Items/MWPickupBox.h"
 #include "Gameplay/Items/MWPlacedMine.h"
+#include "Gameplay/Track/MWTrackRuntimeComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -32,6 +34,53 @@
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWMountedItemCatalog, "MW.Items.MountedPresentationCatalog",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWCoursePickupSupportedFloor, "MW.Items.CoursePickupSupportedFloor",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMWCoursePickupSupportedFloor::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    World->InitializeActorsForPlay(FURL());
+    const auto AddDeck = [World](double Top)
+    {
+        AActor* Track = World->SpawnActor<AActor>();
+        auto* Surface = NewObject<UBoxComponent>(Track);
+        Track->SetRootComponent(Surface);
+        Surface->SetBoxExtent(FVector(300, 300, 5));
+        Surface->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Surface->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Surface->SetCollisionResponseToChannel(UMWVehicleMovementComponent::VehicleGroundChannel, ECR_Block);
+        Surface->ComponentTags.Add(UMWTrackRuntimeComponent::FixedRoadTag);
+        Surface->SetWorldLocation(FVector(0, 0, Top - 5));
+        Surface->RegisterComponent();
+        auto* Runtime = NewObject<UMWTrackRuntimeComponent>(Track);
+        Track->AddInstanceComponent(Runtime);
+        Runtime->RegisterComponent();
+        return Track;
+    };
+    AActor* Lower = AddDeck(0.0);
+    AActor* Upper = AddDeck(250.0);
+    const auto* Settings = GetDefault<UMWCoursePickupSettings>();
+    const FVector Extent(55, 55, 70);
+    FVector Result = FVector::ZeroVector;
+    TestTrue(TEXT("Clear upper deck permits a pickup on the requested lower road"),
+        UMWCoursePickupComponent::FindSupportedBoxPosition(*Lower, FVector::ZeroVector, FQuat::Identity, Extent, *Settings, Result));
+    TestTrue(TEXT("Lower pickup uses its own surface"), FMath::IsNearlyEqual(Result.Z, Settings->BoxOriginHeight));
+    TestTrue(TEXT("Upper pickup stays on its own deck"),
+        UMWCoursePickupComponent::FindSupportedBoxPosition(*Upper, FVector(0, 0, 250), FQuat::Identity, Extent, *Settings, Result)
+        && FMath::IsNearlyEqual(Result.Z, 250.0 + Settings->BoxOriginHeight));
+    Upper->SetActorLocation(FVector(0, 0, Settings->BoxOriginHeight + Extent.Z * 0.5));
+    TestFalse(TEXT("Upper deck intersecting the pickup volume blocks the lower lane"),
+        UMWCoursePickupComponent::FindSupportedBoxPosition(*Lower, FVector::ZeroVector, FQuat::Identity, Extent, *Settings, Result));
+    Upper->SetActorLocation(FVector(0, 0, 245));
+    TestFalse(TEXT("Lane hanging over the road edge is rejected"),
+        UMWCoursePickupComponent::FindSupportedBoxPosition(*Lower, FVector(295, 0, 0), FQuat::Identity, Extent, *Settings, Result));
+    World->DestroyWorld(false);
+    GEngine->DestroyWorldContext(World);
+    return true;
+}
 
 bool FMWMountedItemCatalog::RunTest(const FString& Parameters)
 {

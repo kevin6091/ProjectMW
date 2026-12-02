@@ -26,6 +26,8 @@ class MW_API UMWVehicleMovementComponent : public UPawnMovementComponent
 	GENERATED_BODY()
 
 public:
+	static constexpr ECollisionChannel VehicleGroundChannel = ECC_GameTraceChannel1;
+
 	UMWVehicleMovementComponent();
 
 	void SetDriveInput(const FMWVehicleDriveInput& NewInput);
@@ -81,7 +83,6 @@ private:
 	friend class FMWDriveNearVehicleContactTest;
 #endif
 
-	static constexpr ECollisionChannel VehicleGroundChannel = ECC_GameTraceChannel1;
 	static constexpr float MaxImpactYawRate = 150.f;
 	static constexpr float ImpactYawDamping = MWVehicleImpactYawDamping;
 	static constexpr double ImpactYawScale = 0.35;
