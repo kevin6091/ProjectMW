@@ -27,6 +27,9 @@ struct FMWTrackDefinition
 	UPROPERTY(EditAnywhere, Category = "Track")
 	TArray<FMWTrackMotionData> Motions;
 
+	UPROPERTY(EditAnywhere, Category = "Track|Door")
+	FMWTrackDoorTiming DoorTiming;
+
 	UPROPERTY(EditAnywhere, Category = "Track")
 	TArray<FTransform> RespawnPoints;
 

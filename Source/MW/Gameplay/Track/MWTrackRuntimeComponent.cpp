@@ -12,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
+#include "Kismet/GameplayStatics.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "Gameplay/Track/MWTrackRuntimeSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -64,6 +65,7 @@ void UMWTrackRuntimeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProper
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(UMWTrackRuntimeComponent, LiftActiveAt);
     DOREPLIFETIME(UMWTrackRuntimeComponent, bLiftButtonPressed);
+    DOREPLIFETIME(UMWTrackRuntimeComponent, SeeSawTurn);
 }
 
 // 탑승 관계·생성 컴포넌트·교통·음향을 정리해 이전 트랙 참조가 남지 않게 한다.
@@ -120,6 +122,10 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
             {
                 Visual->SetMobility(EComponentMobility::Movable);
                 Entry.Parts.Add({Visual, Visual->GetRelativeTransform()});
+                if (Motion.Type == EMWTrackMotion::TimedDoor && Visual->ComponentHasTag(Motion.LitRendererTag))
+                {
+                    Entry.LitDoor = Visual;
+                }
             }
         }
     }
@@ -131,7 +137,12 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
             if (Motions.IsValidIndex(Shape.MotionIndex))
             {
                 FMotion& Motion = Motions[Shape.MotionIndex];
-                if (Motion.Data.Type == EMWTrackMotion::LiftButton && Shape.Trigger == EMWTrackTrigger::None)
+                if (Motion.Data.Type == EMWTrackMotion::TimedDoor && Shape.Trigger == EMWTrackTrigger::None)
+                {
+                    // 원본은 접지용 상자를 회전시키지 않고 개폐 클립의 이벤트 시각에 끄고 켠다.
+                    Motion.DoorFloor = Component;
+                }
+                else if (Motion.Data.Type == EMWTrackMotion::LiftButton && Shape.Trigger == EMWTrackTrigger::None)
                 {
                     // 이 접지면은 완전히 내려간 버튼의 높이에서만 켜고 버튼 이동을 따라가지 않는다.
                     LiftButtonSurface = Component;
@@ -145,6 +156,10 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
             if (Shape.Trigger == EMWTrackTrigger::LiftRide)
             {
                 LiftRide = Component;
+            }
+            else if (Shape.Trigger == EMWTrackTrigger::SeeSawRide)
+            {
+                SeeSawRide = Component;
             }
             else if (Shape.Trigger == EMWTrackTrigger::LiftButton)
             {
@@ -322,7 +337,8 @@ UPrimitiveComponent* UMWTrackRuntimeComponent::CreateShape(const FMWTrackShapeDa
         SetTriggerCollision(*Component);
         Component->ComponentTags.Add(TriggerTag);
         Triggers.Add(Component, &Shape);
-        if (Shape.Trigger == EMWTrackTrigger::Roller || Shape.Trigger == EMWTrackTrigger::LiftRide)
+        if (Shape.Trigger == EMWTrackTrigger::Roller || Shape.Trigger == EMWTrackTrigger::LiftRide ||
+            Shape.Trigger == EMWTrackTrigger::SeeSawRide)
         {
             RiderTriggers.Add(Component).Shape = &Shape;
             Component->OnComponentEndOverlap.AddDynamic(this, &UMWTrackRuntimeComponent::OnRiderEndOverlap);
@@ -360,6 +376,7 @@ void UMWTrackRuntimeComponent::SetPreview(bool bInPreview)
     }
     if (bPreview)
     {
+        LastDoorEvent = INDEX_NONE;
         if (UPrimitiveComponent* Surface = LiftButtonSurface.Get())
         {
             Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -613,7 +630,16 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha, float 
     {
         const FMWTrackMotionData& Data = Motion.Data;
         double Degrees = 0;
-        if (Data.Type == EMWTrackMotion::LiftButton)
+        if (Data.Type == EMWTrackMotion::TimedDoor)
+        {
+            continue;
+        }
+        if (Data.Type == EMWTrackMotion::SeeSaw)
+        {
+            if (GetOwner()->HasAuthority()) UpdateSeeSaw(Data, Time, DeltaTime);
+            Degrees = SeeSawTurn.AngleAt(Time, Data);
+        }
+        else if (Data.Type == EMWTrackMotion::LiftButton)
         {
             LiftButtonDepth = FMath::FInterpConstantTo(LiftButtonDepth, bLiftButtonPressed ? Data.Amount : 0.f,
                                                        DeltaTime, Data.Rate);
@@ -670,6 +696,122 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha, float 
                 }
             }
             Part.Component->SetRelativeTransform(Pose);
+        }
+    }
+}
+
+namespace
+{
+float GetUnloadedSeeSawAngle(double Time, const FMWTrackMotionData& Data)
+{
+    return Data.RestAngle > 0.f ? Data.RestAngle * FMath::Sin(Time * Data.RestTurnRate / Data.RestAngle) : 0.f;
+}
+}
+
+float FMWSeeSawTurn::AngleAt(double ServerTime, const FMWTrackMotionData& Data) const
+{
+    if (bFreeSwing) return GetUnloadedSeeSawAngle(ServerTime, Data);
+    const float Travel = Rate * static_cast<float>(FMath::Max(0.0, ServerTime - StartedAt));
+    return StartAngle + FMath::Clamp(TargetAngle - StartAngle, -Travel, Travel);
+}
+
+void UMWTrackRuntimeComponent::UpdateSeeSaw(const FMWTrackMotionData& Data, double Time, float DeltaTime)
+{
+    const FRiderTrigger* Trigger = RiderTriggers.Find(SeeSawRide);
+    if (!Trigger || Trigger->Shape->Amount <= 0.f) return;
+
+    const float Current = SeeSawTurn.AngleAt(Time, Data);
+    const FTransform Track = GetOwner()->GetActorTransform();
+    const FQuat Tilt(Data.Axis, FMath::DegreesToRadians(Current));
+    const FVector LoweredSide = Tilt.RotateVector(FVector::CrossProduct(Data.Axis, FVector::UpVector));
+    double Leverage = 0.0;
+    for (const TWeakObjectPtr<AMWVehiclePawn>& Rider : Trigger->Riders)
+    {
+        const AMWVehiclePawn* Vehicle = Rider.Get();
+        if (!Vehicle || !CastChecked<UMWVehicleMovementComponent>(Vehicle->GetMovementComponent())->IsGrounded()) continue;
+        const FVector Local = Track.InverseTransformPosition(Vehicle->GetActorLocation());
+        const double Distance = FVector::DotProduct(Local - Data.Pivot.GetLocation(), LoweredSide);
+        Leverage += FMath::Clamp(Distance / Trigger->Shape->Amount, -1.0, 1.0);
+    }
+
+    // 양쪽에 선 차량은 축으로부터의 거리만큼 서로 상쇄한다. 공중에 뜬 차는 하중에서 제외한다.
+    const bool bLoaded = !FMath::IsNearlyZero(Leverage);
+    if (!bLoaded && SeeSawTurn.bFreeSwing) return;
+    const float Target = bLoaded ? FMath::Sign(Leverage) * Data.Amount : GetUnloadedSeeSawAngle(Time, Data);
+    const float DistanceOutsideRest = FMath::GetMappedRangeValueClamped(
+        FVector2D(Data.RestAngle, Data.Amount), FVector2D(0.0, 1.0), FMath::Abs(Current));
+    const float Rate = bLoaded ? FMath::Abs(Leverage) * Data.Rate :
+                                FMath::Lerp(Data.RestTurnRate, Data.Rate, DistanceOutsideRest);
+    const bool bFree = !bLoaded && FMath::Abs(Current - Target) <= Rate * DeltaTime;
+    if (SeeSawTurn.bFreeSwing == bFree && SeeSawTurn.TargetAngle == Target && FMath::IsNearlyEqual(SeeSawTurn.Rate, Rate)) return;
+    const bool bChangeDirection = SeeSawTurn.bFreeSwing != bFree || SeeSawTurn.TargetAngle * Target < 0.f;
+    SeeSawTurn.StartAngle = Current;
+    SeeSawTurn.StartedAt = Time;
+    SeeSawTurn.TargetAngle = Target;
+    SeeSawTurn.Rate = Rate;
+    SeeSawTurn.bFreeSwing = bFree;
+    if (bChangeDirection) GetOwner()->ForceNetUpdate();
+}
+
+void UMWTrackRuntimeComponent::UpdateTimedDoors(double Time)
+{
+    const FMWTrackDoorTiming& Timing = Piece.DoorTiming;
+    if (Timing.WarningCount <= 0 || Timing.WarningInterval <= 0.f || Timing.SwingSeconds <= 0.f) return;
+
+    // 대기 종료 뒤 한 박을 기다려 첫 경고를 내고 마지막 박에서 두 행의 역할을 바꾼다.
+    const double FirstWarning = Timing.WaitSeconds + Timing.WarningInterval;
+    const double HalfCycle = FirstWarning + Timing.WarningCount * Timing.WarningInterval;
+    if (HalfCycle <= 0.0) return;
+    const int64 Cycle = FMath::FloorToInt64(Time / HalfCycle);
+    const double Phase = FMath::Fmod(Time, HalfCycle);
+    const bool bWarning = Phase >= FirstWarning;
+    const double WarningTime = Phase - FirstWarning;
+    const bool bFlash = bWarning && FMath::Fmod(WarningTime, static_cast<double>(Timing.WarningInterval)) < Timing.WarningLightSeconds;
+    const int32 Warning = bWarning ? FMath::Min(Timing.WarningCount, 1 + FMath::FloorToInt(WarningTime / Timing.WarningInterval)) : 0;
+    const int64 Event = Cycle * (Timing.WarningCount + 1LL) + Warning;
+    const bool bNewEvent = LastDoorEvent != INDEX_NONE && Event > LastDoorEvent && GetNetMode() != NM_DedicatedServer;
+    LastDoorEvent = Event;
+    const float Swing = FMath::SmoothStep(0.f, 1.f, static_cast<float>(Phase / Timing.SwingSeconds));
+    FBox Hinges(ForceInit);
+
+    for (const FMotion& Motion : Motions)
+    {
+        if (Motion.Data.Type != EMWTrackMotion::TimedDoor) continue;
+        const bool bOpen = Motion.Data.bInitiallyOpen != ((Cycle & 1) != 0);
+        const bool bLit = bFlash && !bOpen;
+        const FQuat Rotation(Motion.Data.Axis, FMath::DegreesToRadians(Motion.Data.Amount * (bOpen ? Swing : 1.f - Swing)));
+        for (const FMovedPart& Part : Motion.Parts)
+        {
+            if (USceneComponent* Hinge = Part.Component.Get())
+            {
+                Hinge->SetRelativeRotation(Rotation * Part.Rest.GetRotation());
+                const bool bShow = (Hinge == Motion.LitDoor.Get()) == bLit;
+                if (Hinge->IsVisible() != bShow || Hinge->bHiddenInGame == bShow)
+                {
+                    Hinge->SetVisibility(bShow);
+                    Hinge->SetHiddenInGame(!bShow);
+                }
+            }
+        }
+        if (UPrimitiveComponent* Floor = Motion.DoorFloor.Get())
+        {
+            const ECollisionEnabled::Type Mode = bOpen && Phase >= Timing.ReleaseFloorSeconds
+                ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryOnly;
+            if (Floor->GetCollisionEnabled() != Mode) Floor->SetCollisionEnabled(Mode);
+        }
+        if (bNewEvent) Hinges += Motion.Data.Pivot.GetLocation();
+    }
+    if (bNewEvent && Hinges.IsValid)
+    {
+        const FVector Center = GetOwner()->GetActorTransform().TransformPosition(Hinges.GetCenter());
+        if (Warning > 0)
+        {
+            UGameplayStatics::PlaySoundAtLocation(this, Timing.WarningSound, Center);
+        }
+        else
+        {
+            UGameplayStatics::PlaySoundAtLocation(this, Timing.SwitchSound, Center);
+            UGameplayStatics::PlaySoundAtLocation(this, Timing.DoorSound, Center);
         }
     }
 }
@@ -917,6 +1059,7 @@ void UMWTrackRuntimeComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
     }
     UpdateLift(Time);
     ApplyMotions(Time, GateAlpha, DeltaTime);
+    UpdateTimedDoors(Time);
     ApplyRollers();
     UpdateStartSignals();
 }

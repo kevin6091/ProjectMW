@@ -25,7 +25,8 @@ enum class EMWTrackTrigger : uint8
     LiftRide,
     Checkpoint,
     Finish,
-    Start
+    Start,
+    SeeSawRide
 };
 
 UENUM(BlueprintType)
@@ -36,7 +37,9 @@ enum class EMWTrackMotion : uint8
     Barrier,
     TrafficGate,
     LiftButton,
-    Shuttle
+    Shuttle,
+    SeeSaw,
+    TimedDoor
 };
 
 UENUM(BlueprintType)
@@ -119,6 +122,52 @@ struct FMWTrackMotionData
     // 측면 추진기는 발판이 해당 방향으로 이동한 시간만큼만 회전한다.
     UPROPERTY(EditAnywhere, Category = "Track", meta = (EditCondition = "bFollowsPlatform"))
     EMWPlatformRotation PlatformRotation = EMWPlatformRotation::Continuous;
+
+    UPROPERTY(EditAnywhere, Category = "Track|SeeSaw", meta = (Units = "Degrees"))
+    float RestAngle = 0.f;
+
+    UPROPERTY(EditAnywhere, Category = "Track|SeeSaw")
+    float RestTurnRate = 0.f;
+
+    // 같은 행의 두 힌지와 바닥은 서버 시각으로 같은 개폐 단계를 사용한다.
+    UPROPERTY(EditAnywhere, Category = "Track|Door")
+    bool bInitiallyOpen = false;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door")
+    FName LitRendererTag;
+};
+
+USTRUCT(BlueprintType)
+struct FMWTrackDoorTiming
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door", meta = (ClampMin = "0"))
+    int32 WarningCount = 0;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door", meta = (Units = "s"))
+    float WaitSeconds = 0.f;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door", meta = (Units = "s"))
+    float WarningInterval = 0.f;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door", meta = (Units = "s"))
+    float WarningLightSeconds = 0.f;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door", meta = (Units = "s"))
+    float SwingSeconds = 0.f;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door", meta = (Units = "s"))
+    float ReleaseFloorSeconds = 0.f;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door")
+    TObjectPtr<class USoundBase> WarningSound;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door")
+    TObjectPtr<class USoundBase> SwitchSound;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Door")
+    TObjectPtr<class USoundBase> DoorSound;
 };
 
 // 원본 기차 부품의 메시와 트랙 기준 상대 변환을 보관한다.

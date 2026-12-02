@@ -13,6 +13,30 @@ class UBoxComponent;
 class UChildActorComponent;
 class UMaterialInstanceDynamic;
 
+// 서버가 하중에 따른 회전 구간을 보낸다. 빈 발판이 정지 진폭에 들어오면 모든 창이 같은 시계를 읽는다.
+USTRUCT()
+struct FMWSeeSawTurn
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    double StartedAt = 0.0;
+
+    UPROPERTY()
+    float StartAngle = 0.f;
+
+    UPROPERTY()
+    float TargetAngle = 0.f;
+
+    UPROPERTY()
+    float Rate = 0.f;
+
+    UPROPERTY()
+    bool bFreeSwing = true;
+
+    float AngleAt(double ServerTime, const FMWTrackMotionData& Data) const;
+};
+
 // 트랙과 수명을 같이하는 복구 기믹이다. 미리보기와 실제 경기 동작을 구분한다.
 UCLASS()
 class UMWTrackRuntimeComponent : public UActorComponent
@@ -72,6 +96,8 @@ private:
         FMWTrackMotionData Data;
 
         TArray<FMovedPart> Parts;
+        TWeakObjectPtr<UStaticMeshComponent> LitDoor;
+        TWeakObjectPtr<UPrimitiveComponent> DoorFloor;
     };
 
     struct FRiderTrigger
@@ -143,6 +169,9 @@ private:
 
     // 원본 축·기준 자세·진행 시간으로 복구 트랙 부품을 움직인다.
     void ApplyMotions(double Time, float GateAlpha, float DeltaTime);
+
+    void UpdateSeeSaw(const FMWTrackMotionData& Data, double Time, float DeltaTime);
+    void UpdateTimedDoors(double Time);
 
     // 실제 롤러에 닿은 차량에 기존 표면 속도 API로 이동 효과를 전달한다.
     void ApplyRollers();
@@ -226,6 +255,12 @@ private:
     FVector PlatformOffset = FVector::ZeroVector;
     double OutboundTravelSeconds = 0.0;
     double InboundTravelSeconds = 0.0;
+
+    UPROPERTY(Replicated)
+    FMWSeeSawTurn SeeSawTurn;
+
+    TWeakObjectPtr<UPrimitiveComponent> SeeSawRide;
+    int64 LastDoorEvent = INDEX_NONE;
 
     bool bPreview = false;
 };
