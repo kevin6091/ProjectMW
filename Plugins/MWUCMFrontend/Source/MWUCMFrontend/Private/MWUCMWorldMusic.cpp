@@ -31,6 +31,7 @@ void UMWUCMWorldMusic::OnWorldBeginPlay(UWorld& World)
         return;
     }
 
+    RacingTracks.RemoveAll([](const TSoftObjectPtr<USoundBase>& Track) { return Track.IsNull(); });
     World.GameStateSetEvent.AddUObject(this, &ThisClass::HandleGameStateSet);
     if (auto* GameInstance = World.GetGameInstance<UMWGameInstance>())
     {
@@ -66,6 +67,11 @@ void UMWUCMWorldMusic::BindGameState(AGameStateBase* State)
         Gameplay->OnGameplayStateChanged.RemoveDynamic(this, &ThisClass::RefreshMusic);
     }
 
+    if (BoundState.Get() != State)
+    {
+        RacingTrackIndex = INDEX_NONE;
+        MusicRoundEpoch = INDEX_NONE;
+    }
     BoundState = State;
     if (auto* Lobby = Cast<AMWLobbyGameState>(State))
     {
@@ -200,6 +206,29 @@ TSoftObjectPtr<USoundWave> UMWUCMWorldMusic::GetDesiredTrack() const
     return {};
 }
 
+void UMWUCMWorldMusic::AdvanceRacingTrack()
+{
+    RacingTrackIndex = RacingTracks.IsEmpty() ? INDEX_NONE : (RacingTrackIndex + 1) % RacingTracks.Num();
+}
+
+void UMWUCMWorldMusic::HandleRaceMusicEnded(bool bPlayed)
+{
+    const auto* State = Cast<AMWGameplayGameState>(BoundState.Get());
+    if (GetWorld()->bIsTearingDown || bFrontendMusicActive || !State || State->GetRoomPhase() != EMWRoomPhase::Racing
+        || MusicRoundEpoch != State->GetProgressRef().RoundEpoch || !RacingTracks.IsValidIndex(RacingTrackIndex))
+    {
+        return;
+    }
+    if (!bPlayed)
+    {
+        // 잘못된 항목만 이 월드에서 제외한다. 모두 제외되면 기존 테마로 돌아간다.
+        RacingTracks.RemoveAt(RacingTrackIndex);
+        --RacingTrackIndex;
+    }
+    AdvanceRacingTrack();
+    RefreshMusic();
+}
+
 // 로컬 표시 준비와 곡 설정을 확인한 뒤 게임 인스턴스의 지속 음악 서비스에 요청한다.
 void UMWUCMWorldMusic::RefreshMusic()
 {
@@ -209,7 +238,24 @@ void UMWUCMWorldMusic::RefreshMusic()
         return;
     }
 
-    const FSoftObjectPath Track = GetDesiredTrack().ToSoftObjectPath();
+    const auto* Gameplay = Cast<AMWGameplayGameState>(BoundState.Get());
+    const bool bUsePlaylist = !bFrontendMusicActive && !RacingTracks.IsEmpty()
+        && Gameplay && Gameplay->GetRoomPhase() == EMWRoomPhase::Racing;
+    if (bUsePlaylist)
+    {
+        const int32 Epoch = Gameplay->GetProgressRef().RoundEpoch;
+        if (MusicRoundEpoch != Epoch)
+        {
+            AdvanceRacingTrack();
+            MusicRoundEpoch = Epoch;
+        }
+    }
+    else
+    {
+        MusicRoundEpoch = INDEX_NONE;
+    }
+    const FSoftObjectPath Track = bUsePlaylist ? RacingTracks[RacingTrackIndex].ToSoftObjectPath()
+        : GetDesiredTrack().ToSoftObjectPath();
     auto& Timers = World->GetTimerManager();
     const auto* GameInstance = World->GetGameInstance();
     const auto* LocalPlayer = GameInstance ? GameInstance->GetFirstLocalPlayerController(World) : nullptr;
@@ -232,6 +278,8 @@ void UMWUCMWorldMusic::RefreshMusic()
 
     if (auto* Playback = GetWorld()->GetGameInstance()->GetSubsystem<UMWUCMContinuousMusic>())
     {
-        Playback->RequestTrack(World, TSoftObjectPtr<USoundWave>(Track), MusicVolume);
+        const float Volume = bUsePlaylist ? RacingMusicVolume : MusicVolume;
+        Playback->RequestTrack(World, Track, Volume, bUsePlaylist
+            ? FMWRaceMusicEnded::CreateUObject(this, &ThisClass::HandleRaceMusicEnded) : FMWRaceMusicEnded{});
     }
 }

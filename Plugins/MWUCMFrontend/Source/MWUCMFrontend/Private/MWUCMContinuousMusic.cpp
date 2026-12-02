@@ -8,12 +8,12 @@
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
-#include "Sound/SoundWave.h"
+#include "Sound/SoundBase.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMWContinuousMusic, Log, All);
 
 // 같은 곡의 재생 위치는 유지하고 새 곡만 비동기로 요청한다. 다른 게임 인스턴스의 월드는 받지 않는다.
-void UMWUCMContinuousMusic::RequestTrack(UWorld* World, TSoftObjectPtr<USoundWave> Track, float Volume)
+void UMWUCMContinuousMusic::RequestTrack(UWorld* World, FSoftObjectPath Track, float Volume, FMWRaceMusicEnded OnEnded)
 {
     if (!IsValid(World) || World->bIsTearingDown || World->GetGameInstance() != GetGameInstance() ||
         World->GetNetMode() == NM_DedicatedServer || Track.IsNull())
@@ -21,17 +21,18 @@ void UMWUCMContinuousMusic::RequestTrack(UWorld* World, TSoftObjectPtr<USoundWav
         return;
     }
 
-    const FSoftObjectPath Path = Track.ToSoftObjectPath();
+    const bool bSameMode = WhenTrackEnds.IsBound() == OnEnded.IsBound();
+    WhenTrackEnds = MoveTemp(OnEnded);
     const bool bNewWorld = RequestWorld.Get() != World;
     RequestWorld = World;
     RequestedVolume = Volume;
     // 같은 곡의 반복 요청은 재생 위치를 초기화하지 않는다. 로비 진입과 메뉴 복귀도 여기에 해당한다.
-    if (Path == RequestedTrack && (PendingLoad || (IsValid(PlayingMusic) && PlayingMusic->IsPlaying())))
+    if (Track == RequestedTrack && bSameMode && (PendingLoad || (IsValid(PlayingMusic) && PlayingMusic->IsPlaying())))
     {
         if (bNewWorld && IsValid(PlayingMusic))
         {
             UE_LOG(LogMWContinuousMusic, Display, TEXT("Continue track=%s component=%s playing=%d world=%s"),
-                   *Path.ToString(), *PlayingMusic->GetPathName(), PlayingMusic->IsPlaying(), *World->GetName());
+                   *Track.ToString(), *PlayingMusic->GetPathName(), PlayingMusic->IsPlaying(), *World->GetName());
         }
         return;
     }
@@ -41,27 +42,34 @@ void UMWUCMContinuousMusic::RequestTrack(UWorld* World, TSoftObjectPtr<USoundWav
         PendingLoad->CancelHandle();
     }
     PendingLoad.Reset();
-    RequestedTrack = Path;
+    RequestedTrack = Track;
     PendingLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(
-        Path, FStreamableDelegate::CreateUObject(this, &ThisClass::StartLoadedTrack, Path));
+        Track, FStreamableDelegate::CreateUObject(this, &ThisClass::StartLoadedTrack, Track, ++RequestSerial));
 }
 
 // 오래된 로드 완료를 무시하고 다음 곡 생성 성공 뒤에만 현재 곡을 줄인다.
-void UMWUCMContinuousMusic::StartLoadedTrack(FSoftObjectPath Track)
+void UMWUCMContinuousMusic::StartLoadedTrack(FSoftObjectPath Track, uint64 Serial)
 {
     // 이전 비동기 요청이 늦게 끝나도 새로 요청한 곡을 덮어쓰지 않게 한다.
-    if (Track != RequestedTrack)
+    if (Serial != RequestSerial || Track != RequestedTrack)
     {
         return;
     }
     PendingLoad.Reset();
-    UWorld* World = GetGameInstance()->GetWorld();
-    USoundWave* Sound = Cast<USoundWave>(Track.ResolveObject());
-    if (!IsValid(World) || World->bIsTearingDown || !Sound)
+    UWorld* World = RequestWorld.Get();
+    if (!IsValid(World) || World->bIsTearingDown || World != GetGameInstance()->GetWorld())
     {
-        // 월드 준비 전이거나 로드가 실패하면 다음 요청에서 재시도한다. 그동안 기존 곡은 유지한다.
         RequestedTrack.Reset();
-        UE_LOG(LogMWContinuousMusic, Warning, TEXT("Unable to start requested track %s"), *Track.ToString());
+        return;
+    }
+    USoundBase* Sound = Cast<USoundBase>(Track.ResolveObject());
+    if (!Sound || (WhenTrackEnds.IsBound() && Sound->IsLooping()))
+    {
+        // 끝이 없거나 누락된 주행 곡은 건너뛰고, 테마·메뉴 음악의 기존 반복 설정은 존중한다.
+        UE_LOG(LogMWContinuousMusic, Warning, TEXT("Unavailable or looping playlist track %s"), *Track.ToString());
+        RequestedTrack.Reset();
+        FMWRaceMusicEnded Ended = MoveTemp(WhenTrackEnds);
+        Ended.ExecuteIfBound(false);
         return;
     }
 
@@ -75,18 +83,39 @@ void UMWUCMContinuousMusic::StartLoadedTrack(FSoftObjectPath Track)
     // 다음 곡 생성이 성공한 뒤에만 이전 곡을 줄여 로딩 중 무음 구간을 만들지 않는다.
     if (IsValid(PlayingMusic))
     {
+        PlayingMusic->OnAudioFinishedNative.RemoveAll(this);
         PlayingMusic->FadeOut(MusicFadeSeconds, 0.f);
     }
     PlayingMusic = NextMusic;
+    PlayingMusic->OnAudioFinishedNative.AddUObject(this, &ThisClass::HandleAudioFinished, Track);
     PlayingMusic->FadeIn(MusicFadeSeconds, RequestedVolume);
     UE_LOG(LogMWContinuousMusic, Display, TEXT("Start track=%s component=%s world=%s"), *Track.ToString(),
            *PlayingMusic->GetPathName(), *World->GetName());
 }
 
+void UMWUCMContinuousMusic::HandleAudioFinished(UAudioComponent* Finished, FSoftObjectPath PlayingTrack)
+{
+    if (Finished != PlayingMusic)
+    {
+        return;
+    }
+    PlayingMusic = nullptr;
+    if (PendingLoad || RequestedTrack != PlayingTrack || !RequestWorld.IsValid()
+        || RequestWorld->bIsTearingDown || RequestWorld.Get() != GetGameInstance()->GetWorld())
+    {
+        return;
+    }
+    RequestedTrack.Reset();
+    FMWRaceMusicEnded Ended = MoveTemp(WhenTrackEnds);
+    Ended.ExecuteIfBound(true);
+}
+
 // 맵 종료가 아닌 게임 인스턴스 종료에서 마지막 음악과 대기 로드를 정리한다.
 void UMWUCMContinuousMusic::Deinitialize()
 {
-    // 레벨 종료가 아닌 게임 인스턴스 종료에서 로드 요청과 마지막 음악을 정리한다.
+    // 종료·페이드로 발생한 알림이 다음 곡을 요청하지 않게 한다.
+    ++RequestSerial;
+    WhenTrackEnds.Unbind();
     if (PendingLoad)
     {
         PendingLoad->CancelHandle();
@@ -94,6 +123,7 @@ void UMWUCMContinuousMusic::Deinitialize()
     PendingLoad.Reset();
     if (IsValid(PlayingMusic))
     {
+        PlayingMusic->OnAudioFinishedNative.RemoveAll(this);
         PlayingMusic->Stop();
     }
     PlayingMusic = nullptr;

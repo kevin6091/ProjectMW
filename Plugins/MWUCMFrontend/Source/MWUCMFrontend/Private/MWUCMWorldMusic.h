@@ -6,6 +6,7 @@
 #include "MWUCMWorldMusic.generated.h"
 
 class AGameStateBase;
+class USoundBase;
 class USoundWave;
 struct FStreamableHandle;
 
@@ -63,6 +64,21 @@ private:
 
     UPROPERTY(Config)
     TArray<FMWUCMThemeMusic> ThemeTracks;
+
+    // 유한한 SoundWave·SoundCue를 연주 순서대로 지정한다. 빈 배열이면 테마 곡을 사용한다.
+    UPROPERTY(Config, EditDefaultsOnly, Category = "Music")
+    TArray<TSoftObjectPtr<USoundBase>> RacingTracks;
+
+    // 주행 음악과 내 차 엔진 사이의 균형을 메뉴·테마 음악과 별도로 조절한다.
+    UPROPERTY(Config, EditDefaultsOnly, Category = "Music", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float RacingMusicVolume = 0.26f;
+
+    // 같은 라운드에서 복제가 반복돼도 재시작하지 않는다. 다음 라운드는 직전 곡 다음부터 시작한다.
+    int32 RacingTrackIndex = INDEX_NONE;
+    int32 MusicRoundEpoch = INDEX_NONE;
+
+    void AdvanceRacingTrack();
+    void HandleRaceMusicEnded(bool bPlayed);
 
     UPROPERTY(Config)
     float MusicVolume = 0.35f;
