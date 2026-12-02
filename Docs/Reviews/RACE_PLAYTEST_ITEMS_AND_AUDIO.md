@@ -53,7 +53,34 @@ UE 5.8의 Niagara 스프라이트 렌더러는 컴포넌트의 로컬 트랜스�
 
 ## 에셋 인계
 
-로컬 에셋 인계 대상은 19개다. 기존 변경 14개는 `DA_Item_{Booster,GrowPotion,Hammer,MineLayer,MortarLauncher}`, `WBP_MatchResults`, `FXS_MW_Speed_Boost_d1206123`, `Content/Shared/Audio/Racing`의 SoundWave 6개와 `SW_MW_EngineExhaustDrive`다. 후속 작업에서 Niagara 시스템 3개, `Content/Levels/L_Dev_Drive.umap`, `Content/UI/Common/Slate/ItemSlotGlass.svg`를 더했다. 에셋 기준 UVCS는 cs:115이며, 이 목록의 새 바이너리와 SVG 전달은 미완료다. 새 엔진음의 루프와 PlayWhenSilent, 음악의 유한 재생과 원본 파일 MD5는 임포트 직후 확인했다. 팀원이 잠근 `DA_TrackRuntime`은 이번 인계 범위 밖이다. 변경된 주요 로컬 파일의 SHA-256은 아래와 같다.
+UVCS cs:116을 받은 직후 작업본 19개의 SHA-256이 동기화 전과 일치했다. 실제 변경이 있는 18개는 cs:117~122에 기능별로 체크인했다. 슬롯 SVG는 이미 cs:57 서버 원본과 동일한 바이트였다. 팀원은 UVCS `/main`의 cs:122 이상을 받으면 두 팀원 파일과 19개 인계 파일을 모두 받을 수 있다. [경로별 리비전과 서버 SHA-256](Evidence/RacePlaytest/uvcs-cs122-sha256.json)
+
+| 변경 세트 | 파일 |
+|---|---|
+| cs:116 | 팀원 변경 `BP_Track_WoodFinish`, `DA_TrackRuntime` |
+| cs:117 | 아이템 정의 5개와 망치·지뢰·박격포 Niagara 3개 |
+| cs:118 | `WBP_MatchResults` |
+| cs:119 | `L_Dev_Drive` |
+| cs:120 | 가속 패드 Niagara |
+| cs:121 | 차량 배기음 SoundWave |
+| cs:122 | 주행 음악 SoundWave 6개 |
+| cs:57 | 기존 `ItemSlotGlass.svg` |
+
+서버 리비전을 별도 위치에 받아 작업본 19개 및 팀원 변경 2개의 SHA-256이 각각 작업공간 파일과 일치하는 것을 확인했다. 로컬 재현 시 저장소 루트에서 아래 명령으로 파일 경로별 해시를 대조할 수 있다.
+
+```powershell
+$assets = Get-Content Docs/Reviews/Evidence/RacePlaytest/uvcs-cs122-sha256.json -Raw | ConvertFrom-Json
+$differences = foreach ($asset in $assets) {
+    if (!(Test-Path -LiteralPath $asset.path -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $asset.path -Algorithm SHA256).Hash -ne $asset.sha256) {
+        $asset.path
+    }
+}
+if ($differences) { throw "SHA-256 불일치: $($differences -join ', ')" }
+"일치한 파일: $($assets.Count)"
+```
+
+새 엔진음의 루프와 PlayWhenSilent, 음악의 유한 재생과 원본 파일 MD5는 임포트 직후 확인했다. 초기 로컬 측정 기록은 아래와 같다.
 
 | 에셋 | SHA-256 |
 |---|---|

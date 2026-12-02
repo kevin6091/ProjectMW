@@ -1,6 +1,6 @@
 # 경기 변경 최종 PR 준비
 
-대상은 PR #51의 `fix/race-playtest → main`이다. 비교한 Git `origin/main`은 `c45a8d7`이다. 원격 PR은 Draft이며 마지막 게시 커밋은 `574dcc7`이다.
+대상은 PR #51의 `fix/race-playtest → main`이다. 비교한 Git `origin/main`은 `c45a8d7`이다. Draft 상태에서 검토한다. 빌드와 PIE에 사용한 코드 커밋은 `e672abf`다.
 
 ## 이번 변경
 
@@ -24,8 +24,15 @@
 | 장착물의 표시 차체 보간 연결 | 과거 `dc2c7ed`는 장착물 부모를 `DrivePresentation`으로 옮긴다. 현재 장착물 교체 검증은 기존 `CollisionRoot` 기준이다. 이 변경을 포함하려면 장착 시퀀스와 원격 보간을 함께 재검증해야 한다. |
 | 투명 차량 전용 부스터·스키드마크 | `fix/item-ui-polish`의 `b201e1a`, `415c1af`는 현재 범위에 없다. 전용 차량 BP의 UVCS 인계도 이번 목록 밖이다. |
 
+## cs:122 서버본 3인 PIE
+
+- 제목 화면에서 로컬 방을 열고 세 명이 트랙을 선택·배치했다. 변경된 결승 구간을 포함한 설원 코스에서 세 창의 출발선과 주행 HUD를 확인했다.
+- 첫 완주 후 세 창에 같은 서버 종료 시각을 받은 ‘완주 마감 10초’가 표시됐다. 7라운드째 목표 점수 4,000을 넘기며 최종 시상에 들어갔고 세 창 모두 순위와 점수 4,200·3,000·2,400을 동일하게 기록했다. Cua Driver로 클라이언트의 ‘방 나가기’와 호스트의 ‘방 종료’를 눌러 세 창이 타이틀로 돌아가는 것을 확인했다.
+- 여섯 곡의 주행 음악이 각각 세 월드에서 재생됐다. 세 창의 차량은 새 배기음 에셋을 재생했고 움직일 때 피치가 변했다.
+- 방 설정, 트랙 배치와 체크포인트·완주 도달에는 테스트 보조 스크립트를 사용했다. 마감과 순위는 실제 게임 로직이 처리했다. [출발·시상 세 창 캡처](Evidence/RacePlaytest/cs122-start-and-standings.jpg) · [PIE 이벤트 로그 발췌](Evidence/RacePlaytest/cs122-pie-events.json)
+
 ## UVCS 인계와 병합 조건
 
-- 최초 PIE의 콘텐츠 기준은 cs:115다. 서버 최신은 cs:116이며 변경 경로는 `Content/Gameplay/Tracks/BP_Track_WoodFinish.uasset`와 `Content/Gameplay/Tracks/Data/DA_TrackRuntime.uasset` 두 개다. PR #51의 로컬 변경 19개와 같은 파일이 없다.
-- 로컬 변경에는 원본 슬롯 SVG, 주행맵, 아이템 정의와 Niagara, 결과 위젯, 오디오가 포함된다. 프로젝트의 Content 관리 기준에 따라 UVCS 변경 세트와 서버 원본 수신 후 실제 경기 재현이 필요하다. [에셋 목록과 해시](RACE_PLAYTEST_ITEMS_AND_AUDIO.md#에셋-인계)
-- cs:116의 결승선과 변경된 후보 풀이 적용된 경기에서 출발·주행·완주를 확인하고, 그 기준으로 독립 리뷰 후 병합한다.
+- 작업공간을 cs:116으로 업데이트해 팀원의 `BP_Track_WoodFinish`, `DA_TrackRuntime`을 받았다. 업데이트 전후 작업본 19개의 SHA-256이 일치했고, 19개 모두 서버 원본과 대조했다.
+- 18개는 기능별로 cs:117~122에 체크인했다. 슬롯 SVG는 기존 cs:57과 동일해 그대로 인계한다. 팀원은 UVCS cs:122를 받아 파일별 서버 해시를 대조할 수 있다. [변경 세트와 팀원 해시 확인 절차](RACE_PLAYTEST_ITEMS_AND_AUDIO.md#에셋-인계)
+- Git `origin/main` `c45a8d7`과 시험 병합에서 충돌이 없었다. 팀원 독립 리뷰와 병합 담당자 확인을 남겨 둔다.

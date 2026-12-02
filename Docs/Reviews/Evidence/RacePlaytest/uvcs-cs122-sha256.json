@@ -1,0 +1,128 @@
+[
+  {
+    "path": "Content/Gameplay/Items/Art/Niagara/FXS_MW_HammerStrike.uasset",
+    "changeset": 117,
+    "sha256": "54DE088A2FD576CC3C4F35EB1A081EBEA793F7DD6E8E7DE1EE4D87E3FFB77C3A",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Items/Art/Niagara/FXS_MW_MineBlast.uasset",
+    "changeset": 117,
+    "sha256": "7D48B81066B9A3389EC5AA3801D210721CED86DA1F941D9DCCCFB7C7396AFF37",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Items/Art/Niagara/FXS_MW_MortarBlast.uasset",
+    "changeset": 117,
+    "sha256": "9AAB9DF2349DF7671830163E259E46FD18D8C0B1B1CEF42BB55C11C4E8B33BD3",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Items/Data/DA_Item_Booster.uasset",
+    "changeset": 117,
+    "sha256": "95446B6A10817E574E68CCA877CD3182C228C239DC130825C60AD9A5AE7A3D75",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Items/Data/DA_Item_GrowPotion.uasset",
+    "changeset": 117,
+    "sha256": "D052972CB34CDDDA4773D5A47A88EDA96AAA32E0CC71FC5A2F33568EA32E0B6C",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Items/Data/DA_Item_Hammer.uasset",
+    "changeset": 117,
+    "sha256": "A8C5EFC1099C0B1E6734CE5DF9AFA2983C68F93206800D855FE1DAE2BACCF1C1",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Items/Data/DA_Item_MineLayer.uasset",
+    "changeset": 117,
+    "sha256": "BD5CB56B18AFACA207E2EB03AD2AEDF29E7133492E692EC7BD5CAD62E363A319",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Items/Data/DA_Item_MortarLauncher.uasset",
+    "changeset": 117,
+    "sha256": "7DE50A3376DABE44B7F60DFADE5B04DA16536AC714446704D601F4B8192E59A7",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Tracks/BP_Track_WoodFinish.uasset",
+    "changeset": 116,
+    "sha256": "1B034320915075C3E6627EAB625B9865BB66198BEC1053A7E0A0826F82DFC2D3",
+    "localWork": false
+  },
+  {
+    "path": "Content/Gameplay/Tracks/Data/DA_TrackRuntime.uasset",
+    "changeset": 116,
+    "sha256": "6A4BA2EA095C6044D566311AF43FA4C53C3F69D8DFCCECC2A9E748F0B4F640C5",
+    "localWork": false
+  },
+  {
+    "path": "Content/Gameplay/Utilities/Art/Niagara/FXS_MW_Speed_Boost_d1206123.uasset",
+    "changeset": 120,
+    "sha256": "C10480E93BFA96DE4FA76DDEA21304D4F5D9A2D3BECE60886DC7B31ABE037F22",
+    "localWork": true
+  },
+  {
+    "path": "Content/Gameplay/Vehicles/Art/EngineAudio/SW_MW_EngineExhaustDrive.uasset",
+    "changeset": 121,
+    "sha256": "379AE20D6D51DAD2918D1C9B8FFFD2060D5831132B885D514E02B03DA2D5C1F8",
+    "localWork": true
+  },
+  {
+    "path": "Content/Levels/L_Dev_Drive.umap",
+    "changeset": 119,
+    "sha256": "1BB5ABAC5CCC39C3403870A24C486D9C0E98F2AF31CBE9295966DEF1A06D6278",
+    "localWork": true
+  },
+  {
+    "path": "Content/Shared/Audio/Racing/SW_Race_DejaVu.uasset",
+    "changeset": 122,
+    "sha256": "C86D2FFFD42BC2385CC3D58EBF60307BCE49367584930844732339D2040CAE44",
+    "localWork": true
+  },
+  {
+    "path": "Content/Shared/Audio/Racing/SW_Race_DontStopTheMusic.uasset",
+    "changeset": 122,
+    "sha256": "CD983F933B71C458A8D0D452634E9A87837BD3214E2340F7CA8345C77B81B165",
+    "localWork": true
+  },
+  {
+    "path": "Content/Shared/Audio/Racing/SW_Race_GasGasGas.uasset",
+    "changeset": 122,
+    "sha256": "2F6A9A6EF796AAB5A0A3DCCEF13AE18D2060EED860DD7859E76E361C3115CFB9",
+    "localWork": true
+  },
+  {
+    "path": "Content/Shared/Audio/Racing/SW_Race_NoOneSleepInTokyo.uasset",
+    "changeset": 122,
+    "sha256": "8CAD922D611F2C4704B5A881AE4098E6DC2126D6C006E6B7C0CA9DC0E1941248",
+    "localWork": true
+  },
+  {
+    "path": "Content/Shared/Audio/Racing/SW_Race_RunningInThe90s.uasset",
+    "changeset": 122,
+    "sha256": "E8CF9D7C901A2E8EA808437155B92190442862EC3EAD5FAD4343EF016370BAFC",
+    "localWork": true
+  },
+  {
+    "path": "Content/Shared/Audio/Racing/SW_Race_SpaceBoy.uasset",
+    "changeset": 122,
+    "sha256": "463B7EFCD5585B90AB91862DCCDA217DC4330E8B989992BC33A68FB2433FE38B",
+    "localWork": true
+  },
+  {
+    "path": "Content/UI/Common/Slate/ItemSlotGlass.svg",
+    "changeset": 57,
+    "sha256": "38E78E7B97CD9D5BD60900DD44DC87610705E26FD6ABF0B8E4B4CA5881AE6726",
+    "localWork": true
+  },
+  {
+    "path": "Content/UI/Results/WBP_MatchResults.uasset",
+    "changeset": 118,
+    "sha256": "B91F746CD3879D279B215F95AD63A2E99972F89CB91551BBDFF8516E5ACF7B5A",
+    "localWork": true
+  }
+]
