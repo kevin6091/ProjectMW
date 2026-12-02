@@ -6,9 +6,40 @@
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 #include "System/GameState/MWGameplayGameState.h"
+
+void AMWVehiclePawn::NotifyCollisionAudio(float ImpactSpeed)
+{
+    const auto* Driver = Cast<APlayerController>(GetController());
+    const auto* State = GetWorld()->GetGameState<AMWGameplayGameState>();
+    const auto& Settings = *GetDefault<UMWVehicleEngineAudioSettings>();
+    if (!HasAuthority() || !Driver || !State || State->GetRoomPhase() != EMWRoomPhase::Racing ||
+        Settings.CollisionSound.IsNull() || ImpactSpeed < Settings.MinimumCollisionAudioSpeed)
+    {
+        return;
+    }
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now >= NextCollisionAudioTime)
+    {
+        NextCollisionAudioTime = Now + Settings.CollisionAudioCooldown;
+        const float FullSpeed = FMath::Max(Settings.MinimumCollisionAudioSpeed + 1.f, Settings.FullCollisionAudioSpeed);
+        const float Volume = FMath::GetMappedRangeValueClamped(
+            FVector2f(Settings.MinimumCollisionAudioSpeed, FullSpeed), FVector2f(.35f, 1.f), ImpactSpeed);
+        ClientPlayCollisionAudio(Volume);
+    }
+}
+
+void AMWVehiclePawn::ClientPlayCollisionAudio_Implementation(float Volume)
+{
+    const auto* Driver = Cast<APlayerController>(GetController());
+    if (Driver && Driver->IsLocalController() && Driver->GetViewTarget() == this)
+    {
+        UGameplayStatics::PlaySound2D(this, GetDefault<UMWVehicleEngineAudioSettings>()->CollisionSound.LoadSynchronous(), Volume);
+    }
+}
 
 void AMWVehiclePawn::UpdateEngineAudio(float DeltaSeconds)
 {

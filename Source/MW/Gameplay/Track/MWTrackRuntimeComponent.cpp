@@ -1517,12 +1517,14 @@ void UMWTrackRuntimeComponent::UpdateStartSignals()
         LitRed = RedCount - FMath::FloorToInt(FMath::Clamp(Remaining / Settings->StartSignalStepSeconds, 0.0,
             static_cast<double>(RedCount)));
     }
+    bool bSignalLit = false;
     for (int32 Index = 0; Index < StartSignals.Num(); ++Index)
     {
         FStartSignalRow& Row = StartSignals[Index];
         const bool bLit = Index < RedCount ? Index < LitRed : Phase == EMWRoomPhase::Racing;
         if (Row.bLit == bLit) continue;
         Row.bLit = bLit;
+        bSignalLit |= bLit;
         if (auto* Material = Row.Material.Get())
         {
             const float Scale = bLit ? 1.f : Settings->UnlitSignalColorScale;
@@ -1532,6 +1534,16 @@ void UMWTrackRuntimeComponent::UpdateStartSignals()
             Material->SetScalarParameterValue(Settings->SignalIntensityParameter, bLit ? Row.LitIntensity : 0.f);
         }
     }
+    // 현재 행에 맞춰 한 번 재생하고 경기 도중 뒤늦게 로드한 초록 행은 조용히 표시한다.
+    if (bSignalLit && Phase == EMWRoomPhase::Countdown)
+    {
+        UGameplayStatics::PlaySound2D(this, Settings->CountdownSound.LoadSynchronous());
+    }
+    else if (bSignalLit && Phase == EMWRoomPhase::Racing && bWasShowingCountdown)
+    {
+        UGameplayStatics::PlaySound2D(this, Settings->GoSound.LoadSynchronous());
+    }
+    bWasShowingCountdown = Phase == EMWRoomPhase::Countdown;
 }
 
 // 실제 롤러에 닿은 차량에 기존 표면 속도 API로 이동 효과를 전달한다.

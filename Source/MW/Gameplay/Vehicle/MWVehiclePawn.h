@@ -411,6 +411,12 @@ private:
 	bool GetContactPrediction(const AMWVehiclePawn* Other, double ServerTime, FMWVehicleContactSample& OutContact,
 		bool bUseContactMotion = false) const;
 	void NotifyDriveContact(AMWVehiclePawn* Other, const FVector& Normal);
+	void NotifyCollisionAudio(float ImpactSpeed);
+
+	UFUNCTION(Client, Unreliable)
+	void ClientPlayCollisionAudio(float Volume);
+
+	double NextCollisionAudioTime = 0.0;
 	void UpdateDrivePresentation(float DeltaTime);
 	void UpdateNearbyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime);
 	void SmoothProxyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime);

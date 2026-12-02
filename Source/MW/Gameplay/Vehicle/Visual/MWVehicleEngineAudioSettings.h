@@ -5,6 +5,7 @@
 #include "MWVehicleEngineAudioSettings.generated.h"
 
 class USoundWave;
+class USoundBase;
 
 // 차량 전체의 기본 배기음 크기와 감쇠 거리를 경기 설정에서 조정한다.
 UCLASS(Config = Game, DefaultConfig)
@@ -39,4 +40,16 @@ public:
 
     UPROPERTY(Config)
     float FalloffDistance = 2500.0f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Collision")
+    TSoftObjectPtr<USoundBase> CollisionSound;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Collision", meta = (Units = "cm/s", ClampMin = "0"))
+    float MinimumCollisionAudioSpeed = 300.f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Collision", meta = (Units = "cm/s", ClampMin = "1"))
+    float FullCollisionAudioSpeed = 1600.f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Collision", meta = (Units = "s", ClampMin = "0"))
+    float CollisionAudioCooldown = .18f;
 };

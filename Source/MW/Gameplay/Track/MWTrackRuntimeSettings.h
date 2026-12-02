@@ -5,6 +5,7 @@
 #include "MWTrackRuntimeSettings.generated.h"
 
 class AActor;
+class USoundBase;
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "MW Track Runtime"))
 class MW_API UMWTrackRuntimeSettings : public UDeveloperSettings
@@ -41,6 +42,12 @@ public:
 
     UPROPERTY(Config, EditAnywhere, Category = "Start Signal", meta = (ClampMin = "0", ClampMax = "1"))
     float UnlitSignalColorScale = 0.12f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Start Signal")
+    TSoftObjectPtr<USoundBase> CountdownSound;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Start Signal")
+    TSoftObjectPtr<USoundBase> GoSound;
 
     // 시작 그리드의 로컬 축으로 카메라와 초점을 지정한다.
     UPROPERTY(Config, EditAnywhere, Category = "Start Camera")

@@ -25,10 +25,15 @@ void UMWUCMContinuousMusic::RequestTrack(UWorld* World, FSoftObjectPath Track, f
     WhenTrackEnds = MoveTemp(OnEnded);
     const bool bNewWorld = RequestWorld.Get() != World;
     RequestWorld = World;
+    const bool bVolumeChanged = !FMath::IsNearlyEqual(RequestedVolume, Volume);
     RequestedVolume = Volume;
     // 같은 곡의 반복 요청은 재생 위치를 초기화하지 않는다. 로비 진입과 메뉴 복귀도 여기에 해당한다.
     if (Track == RequestedTrack && bSameMode && (PendingLoad || (IsValid(PlayingMusic) && PlayingMusic->IsPlaying())))
     {
+        if (bVolumeChanged && IsValid(PlayingMusic))
+        {
+            PlayingMusic->AdjustVolume(MusicFadeSeconds, RequestedVolume);
+        }
         if (bNewWorld && IsValid(PlayingMusic))
         {
             UE_LOG(LogMWContinuousMusic, Display, TEXT("Continue track=%s component=%s playing=%d world=%s"),

@@ -1338,6 +1338,7 @@ void UMWVehicleMovementComponent::ApplyTrackHazardImpact(const FVector& DeltaVel
 	++Vehicle->TrackHazardImpactId;
 	Vehicle->bContactSnapshotPending = true;
 	Vehicle->FollowTrackImpactWithCamera();
+	Vehicle->NotifyCollisionAudio(DeltaVelocity.Size());
 }
 
 void UMWVehicleMovementComponent::ApplyExternalVelocityChange(const FVector& DeltaVelocity)
@@ -1441,6 +1442,13 @@ void UMWVehicleMovementComponent::ResolveContactVelocity(const FHitResult& Hit)
 
 	// 접근 속도를 없애는 양에 반발 속도를 더한다. 접선 방향 속도는 유지한다.
 	const FVector DeltaVelocity = -ResponseNormal * IntoSurfaceSpeed * (1.0 + Restitution);
+	if (!bSupportContact && !Cast<AMWVehiclePawn>(Hit.GetActor()))
+	{
+		if (AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(PawnOwner); Vehicle && Vehicle->HasAuthority())
+		{
+			Vehicle->NotifyCollisionAudio(-IntoSurfaceSpeed);
+		}
+	}
 
 	// 접지 검사 사이에서 충돌 보정이 접지를 해제하는 경우도 추적한다.
 	// Hit.Normal과 ImpactNormal이 다를 수 있으므로 둘을 구분해 기록한다.
@@ -2518,6 +2526,9 @@ bool UMWVehicleMovementComponent::TryResolveVehicleContact(const FHitResult& Hit
 		return true;
 	}
 
+	const float ClosingSpeed = -FVector::DotProduct(Velocity - Other->Velocity, Normal);
+	OwnPawn->NotifyCollisionAudio(ClosingSpeed);
+	OtherPawn->NotifyCollisionAudio(ClosingSpeed);
 	ApplyExternalVelocityChange(Response.DeltaA);
 	Other->ApplyExternalVelocityChange(Response.DeltaB);
 	if (const UBoxComponent* OtherBox = Cast<UBoxComponent>(Other->UpdatedPrimitive))
