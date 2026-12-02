@@ -263,7 +263,7 @@ private:
 
 	void MoveVehicle(float DeltaTime, TArrayView<const FMWVehicleContactSample> PredictedContacts, FMWVehiclePredictedImpact* OutImpact);
 	bool MoveWithWorldCollision(const FVector& Delta, float DeltaTime, const FVector& SurfaceVelocity);
-	bool TryMoveOutOfNearVehicleContact(const FHitResult& Hit, const FVector& MoveDelta, FVector& OutEscapeDelta);
+	bool TryMoveOutOfNearContact(const FHitResult& Hit, const FVector& MoveDelta, FVector& OutEscapeDelta);
 
 	bool TryResolveVehicleContact(const FHitResult& Hit);
 
