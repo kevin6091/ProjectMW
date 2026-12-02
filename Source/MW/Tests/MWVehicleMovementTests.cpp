@@ -1022,6 +1022,26 @@ bool FMWRaceDriveNetworkTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Proxy restores collision at the new authoritative pose"), Pawn->GetActorLocation().Equals(PreparedSnapshot.Location, 0.1));
 	Pawn->TickProxyDrive(1.f / 60.f);
 	TestTrue(TEXT("Proxy presentation never returns to the old finish pose"), Pawn->GetActorLocation().Equals(PreparedSnapshot.Location, 0.1));
+	// 정지 재생 시간이 뒤처져도 같은 ACK의 트랙 피격은 받은 프레임에 반영한다.
+	FMWVehicleDriveSnapshot TrackImpact = PreparedSnapshot;
+	++TrackImpact.Revision;
+	++TrackImpact.TrackHazardImpactId;
+	TrackImpact.ServerTimeSeconds = PreparedSnapshot.ServerTimeSeconds + 0.25;
+	TrackImpact.Velocity = FVector(600, 0, 1000);
+	Pawn->ProxyPlaybackTime = TrackImpact.ServerTimeSeconds + Pawn->SnapshotInterval;
+	Pawn->ServerDriveSnapshot = TrackImpact;
+	const FMWVehicleDriveSnapshot ImpactPresentation = Pawn->GetProxyDrivePresentation(1.f / 60.f);
+	TestTrue(TEXT("Track impact immediately applies its pose and velocity without extrapolating the new velocity into the past"),
+		Pawn->ProxySnapshots.Num() == 1 && Pawn->ProxyPlaybackTime == TrackImpact.ServerTimeSeconds
+		&& ImpactPresentation.Location == TrackImpact.Location && ImpactPresentation.Velocity == TrackImpact.Velocity
+		&& !Pawn->bHasProxyPresentation);
+	Pawn->bHasProxyPresentation = true;
+	++TrackImpact.Revision;
+	TrackImpact.ServerTimeSeconds += Pawn->SnapshotInterval;
+	Pawn->ServerDriveSnapshot = TrackImpact;
+	Pawn->GetProxyDrivePresentation(1.f / 60.f);
+	TestTrue(TEXT("Following snapshots with the same impact ID resume regular buffering"),
+		Pawn->ProxySnapshots.Num() == 2 && Pawn->bHasProxyPresentation);
 	Pawn->SetPlayerState(Player);
 	Pawn->SetRole(ROLE_Authority);
 
@@ -1855,6 +1875,7 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		Sent.StreamId = 11;
 		Sent.Revision = 23;
 		Sent.LastProcessedMoveId = 7;
+		Sent.TrackHazardImpactId = bAllowed ? 302u : 0u;
 		Sent.bDriveAllowed = bAllowed;
 		Sent.bFinishCollisionDisabled = !bAllowed;
 		Sent.bRolloverRecovering = bAllowed;
@@ -1893,6 +1914,7 @@ bool FMWRaceDriveSnapshotTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Round epoch is transmitted with the stream"), Received.RoundEpoch, Sent.RoundEpoch);
 		TestEqual(TEXT("Stream survives serialization"), Received.StreamId, Sent.StreamId);
 		TestEqual(TEXT("ACK survives serialization"), Received.LastProcessedMoveId, Sent.LastProcessedMoveId);
+		TestEqual(TEXT("Track hazard impact ID shares the authoritative snapshot"), Received.TrackHazardImpactId, Sent.TrackHazardImpactId);
 		TestTrue(TEXT("Drive snapshots transmit and clear item hit state"),
 			Received.ItemControlLockRemaining == Sent.ItemControlLockRemaining && Received.ItemSpinYawRate == Sent.ItemSpinYawRate);
 		TestTrue(TEXT("Drive snapshots transmit both body multipliers and clear them on reset"),

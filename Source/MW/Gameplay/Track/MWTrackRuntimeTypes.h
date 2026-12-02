@@ -181,6 +181,19 @@ struct FMWTrackDoorTiming
     TObjectPtr<class USoundBase> DoorSound;
 };
 
+// 장애물 접촉 시 진행 방향과 수직 방향에 더할 속도의 상한이다.
+USTRUCT()
+struct FMWTrackHazardImpact
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "Track", meta = (Units = "cm/s", ClampMin = "0"))
+    float MaxForwardSpeed = 0.f;
+
+    UPROPERTY(EditAnywhere, Category = "Track", meta = (Units = "cm/s", ClampMin = "0"))
+    float UpwardSpeed = 0.f;
+};
+
 // 원본 기차 부품의 메시와 트랙 기준 상대 변환을 보관한다.
 USTRUCT(BlueprintType)
 struct FMWTrackTrainPart
@@ -233,4 +246,11 @@ struct FMWTrackTrafficModelData
 
     UPROPERTY(EditAnywhere, Category = "Track")
     int32 Weight = 0;
+
+    // 차종의 앞 방향과 바닥 기준점을 차선 좌표계의 +X 전방·Z=0 바닥에 맞춘다.
+    UPROPERTY(EditAnywhere, Category = "Track")
+    FTransform VisualToLane;
+
+    UPROPERTY(EditAnywhere, Category = "Track")
+    bool bUseAuthoredPose = false;
 };

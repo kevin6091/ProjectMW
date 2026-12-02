@@ -257,6 +257,7 @@ private:
 	bool IsNewerSequence(uint32 Candidate, uint32 Previous);
 	bool NeedsDriveCorrection(const FMWVehicleDriveSnapshot& Prediction, const FMWVehicleDriveSnapshot& Server);
 	bool IsValidDriveInput(const FMWVehicleDriveInput& Input);
+	void FollowTrackImpactWithCamera();
 
     bool bRespawningAtCheckpoint = false;
 	double NextRaceFailureCheck = 0.0;
@@ -388,6 +389,7 @@ private:
 	bool bWasPredicting = false;
 	bool bPredictionBufferFull = false;
 	bool bContactSnapshotPending = false;
+	uint32 TrackHazardImpactId = 0;
 	float ContactPresentationWeight = 0.f;
 	float ContactPresentationTime = 0.f;
 	FVector ContactPresentationNormal = FVector::ZeroVector;
@@ -426,7 +428,7 @@ private:
 	};
 	FBodyTransition BodyTransition;
 	void PublishDriveSnapshot(bool bNewStream = false);
-	void ReconcilePredictedDrive();
+	void ReconcilePredictedDrive(TOptional<FVector>& PreviousTrackImpactPresentation);
 	void SimulatePredictedMove(FPredictedMove& Move, bool bReplaying = false);
 	void SmoothDrivePresentation(float DeltaTime);
 	FTransform GetLocalDrivePresentation() const;
