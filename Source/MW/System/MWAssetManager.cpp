@@ -27,6 +27,7 @@ void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetP
         const FName Name = Path.GetLongPackageFName();
         if (!Name.IsNone()) PackagesToCook.AddUnique(Name);
     };
+    AddPackage(Pickups.CollectSound.ToSoftObjectPath());
     const auto* Mine = GetDefault<AMWPlacedMine>();
     AddPackage(Mine->MineVisualClass.ToSoftObjectPath());
     AddPackage(Mine->ExplosionEffect.ToSoftObjectPath());

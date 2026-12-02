@@ -77,7 +77,7 @@ bool UMWItemComponent::LaunchBallisticProjectile(AMWVehiclePawn& Vehicle, const 
         return false;
     }
 
-    Projectile->Initialize(Definition.Ballistic, MoveTemp(Path));
+    Projectile->Initialize(Definition, MoveTemp(Path));
     Projectile->FinishSpawning(LaunchTransform);
     ActiveProjectiles.RemoveAllSwap([](const auto& Entry) { return !Entry.IsValid(); });
     ActiveProjectiles.Add(Projectile);

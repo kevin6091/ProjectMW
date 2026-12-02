@@ -9,9 +9,11 @@
 #include "Engine/World.h"
 #include "Gameplay/Items/MWCoursePickupSettings.h"
 #include "Gameplay/Items/MWItemComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "LogChannel.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
 AMWPickupBox::AMWPickupBox()
@@ -205,6 +207,12 @@ void AMWPickupBox::UpdateAvailability()
         UpdateIdlePresentation();
         SetActorTickEnabled(true);
         return;
+    }
+
+    // 이미 소모된 상자를 처음 받은 경우는 BeginPlay에서 숨기므로 획득 소리를 다시 재생하지 않는다.
+    if (USoundBase* Sound = GetDefault<UMWCoursePickupSettings>()->CollectSound.LoadSynchronous())
+    {
+        UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
     }
 
     // 메시 하나로 구성된 테스트 상자는 열림 자세 없이 기존처럼 즉시 숨긴다.

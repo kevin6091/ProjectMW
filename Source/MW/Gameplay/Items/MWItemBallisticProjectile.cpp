@@ -6,6 +6,8 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 AMWItemBallisticProjectile::AMWItemBallisticProjectile()
 {
@@ -23,9 +25,14 @@ AMWItemBallisticProjectile::AMWItemBallisticProjectile()
     Mesh->SetIsReplicated(true);
 }
 
-void AMWItemBallisticProjectile::Initialize(const FMWItemBallisticData& Data, FPredictProjectilePathResult&& InFlightPath)
+void AMWItemBallisticProjectile::Initialize(const UMWItemDefinitionData& Item, FPredictProjectilePathResult&& InFlightPath)
 {
+    const FMWItemBallisticData& Data = Item.Ballistic;
     FlightPath = MoveTemp(InFlightPath);
+    if (!Item.Presentation.ImpactSound.IsNull())
+    {
+        ImpactSoundItem = Item.ItemId;
+    }
     ImpactRadius = Data.ImpactRadius;
     KnockbackSpeed = Data.KnockbackSpeed;
     ControlLockDuration = Data.ControlLockDuration;
@@ -88,5 +95,27 @@ void AMWItemBallisticProjectile::ResolveImpact(const FVector& ImpactPoint)
         const FVector Away = (Vehicle->GetActorLocation() - ImpactPoint).GetSafeNormal();
         const FVector Knockback = (Away.IsNearlyZero() ? FVector::UpVector : Away) * KnockbackSpeed;
         Vehicle->ApplyItemHit(Knockback, ControlLockDuration);
+    }
+
+    if (ImpactSoundItem != EMWItemId::None)
+    {
+        // 차량이 없는 착탄도 실제 착탄 위치에서 각 참가자에게 한 번 들린다.
+        MulticastPlayImpactSound(ImpactPoint, ImpactSoundItem);
+    }
+}
+
+void AMWItemBallisticProjectile::MulticastPlayImpactSound_Implementation(FVector_NetQuantize10 ImpactPoint,
+                                                                         EMWItemId ItemId)
+{
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+    if (const UMWItemDefinitionData* Item = UMWItemDefinitionData::FindById(ItemId))
+    {
+        if (USoundBase* Sound = Item->Presentation.ImpactSound.LoadSynchronous())
+        {
+            UGameplayStatics::PlaySoundAtLocation(this, Sound, ImpactPoint);
+        }
     }
 }
