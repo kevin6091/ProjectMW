@@ -96,6 +96,7 @@ private:
         FMWTrackMotionData Data;
 
         TArray<FMovedPart> Parts;
+        TArray<FMovedPart> Counterweights;
         TWeakObjectPtr<UStaticMeshComponent> LitDoor;
         TWeakObjectPtr<UPrimitiveComponent> DoorFloor;
     };

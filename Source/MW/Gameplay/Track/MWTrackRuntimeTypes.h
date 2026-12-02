@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Curves/CurveFloat.h"
 #include "MWTrackRuntimeTypes.generated.h"
 
 class AActor;
@@ -39,7 +40,8 @@ enum class EMWTrackMotion : uint8
     LiftButton,
     Shuttle,
     SeeSaw,
-    TimedDoor
+    TimedDoor,
+    LoopingRotation
 };
 
 UENUM(BlueprintType)
@@ -125,6 +127,15 @@ struct FMWTrackMotionData
 
     UPROPERTY(EditAnywhere, Category = "Track|SeeSaw", meta = (Units = "Degrees"))
     float RestAngle = 0.f;
+
+    UPROPERTY(EditAnywhere, Category = "Track|SeeSaw")
+    TArray<FName> CounterweightTags;
+
+    UPROPERTY(EditAnywhere, Category = "Track|SeeSaw")
+    FTransform CounterweightPivot;
+
+    UPROPERTY(EditAnywhere, Category = "Track|Animation")
+    FRuntimeFloatCurve LoopAngle;
 
     UPROPERTY(EditAnywhere, Category = "Track|SeeSaw")
     float RestTurnRate = 0.f;

@@ -16,6 +16,7 @@
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
 #include "Gameplay/Track/MWTrackRuntimeSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
 #include "System/GameState/MWGameplayGameState.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
@@ -114,6 +115,12 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
         Entry.Data = Motion;
         for (UStaticMeshComponent* Visual : Visuals)
         {
+            if (Motion.Type == EMWTrackMotion::SeeSaw && Motion.CounterweightTags.ContainsByPredicate(
+                    [Visual](FName Tag) { return Visual->ComponentHasTag(Tag); }))
+            {
+                Visual->SetMobility(EComponentMobility::Movable);
+                Entry.Counterweights.Add({Visual, Visual->GetRelativeTransform()});
+            }
             if (Motion.RendererTags.ContainsByPredicate(
                     [Visual](FName Tag)
                     {
@@ -358,6 +365,16 @@ void UMWTrackRuntimeComponent::SetPreview(bool bInPreview)
     if (!bConfigured)
     {
         return;
+    }
+    // BP에 배치한 경기용 입자는 설치한 조각에서만 켠다. 전시 조각은 비활성 템플릿 그대로 둔다.
+    static const FName CourseParticleTag(TEXT("MWTrackCourseParticles"));
+    TInlineComponentArray<UNiagaraComponent*> Particles(GetOwner());
+    for (UNiagaraComponent* Particle : Particles)
+    {
+        if (!Particle->ComponentHasTag(CourseParticleTag)) continue;
+        const bool bPlay = !bPreview && GetNetMode() != NM_DedicatedServer;
+        if (bPlay && !Particle->IsActive()) Particle->Activate();
+        else if (!bPlay && Particle->IsActive()) Particle->DeactivateImmediate();
     }
     const ECollisionEnabled::Type Collision = bPreview ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryOnly;
     for (const TWeakObjectPtr<UPrimitiveComponent>& Road : RoadCollision)
@@ -638,6 +655,17 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha, float 
         {
             if (GetOwner()->HasAuthority()) UpdateSeeSaw(Data, Time, DeltaTime);
             Degrees = SeeSawTurn.AngleAt(Time, Data);
+            // 상판의 기울기를 하부 장식의 선회로 바꾼다. 고정 기둥 충돌은 이 목록에 포함하지 않는다.
+            const FVector Base = Data.CounterweightPivot.GetTranslation();
+            const FQuat BaseTurn(Data.CounterweightPivot.GetUnitAxis(EAxis::Z), FMath::DegreesToRadians(-Degrees));
+            for (const FMovedPart& Part : Motion.Counterweights)
+            {
+                if (USceneComponent* Visual = Part.Component.Get())
+                {
+                    Visual->SetRelativeLocationAndRotation(Base + BaseTurn.RotateVector(Part.Rest.GetTranslation() - Base),
+                                                           BaseTurn * Part.Rest.GetRotation());
+                }
+            }
         }
         else if (Data.Type == EMWTrackMotion::LiftButton)
         {
@@ -661,6 +689,16 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha, float 
             if (Data.PlatformRotation == EMWPlatformRotation::Outbound) RotationTime = OutboundTravelSeconds;
             if (Data.PlatformRotation == EMWPlatformRotation::Inbound) RotationTime = InboundTravelSeconds;
             Degrees = FMath::Fmod(RotationTime * Data.Rate, 360.0);
+        }
+        else if (Data.Type == EMWTrackMotion::LoopingRotation)
+        {
+            const FRichCurve* Curve = Data.LoopAngle.GetRichCurveConst();
+            float First, Last;
+            Curve->GetTimeRange(First, Last);
+            if (Last > First)
+            {
+                Degrees = Curve->Eval(First + FMath::Fmod(Time, static_cast<double>(Last - First)));
+            }
         }
         else if (Data.Type == EMWTrackMotion::TrafficGate && TrafficLaneStates.IsValidIndex(Data.TrafficLaneIndex))
         {
