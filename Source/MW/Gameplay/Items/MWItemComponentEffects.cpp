@@ -8,6 +8,23 @@
 #include "Math/RotationMatrix.h"
 #include "TimerManager.h"
 
+namespace
+{
+TOptional<FTransform> FindMinePlacement(const AMWVehiclePawn& Vehicle, const FMWItemMineData& Mine)
+{
+    const auto* Hull = Cast<UBoxComponent>(Vehicle.GetRootComponent());
+    if (!Hull) return {};
+
+    const double RearDistance = Hull->GetScaledBoxExtent().X + Mine.TriggerRadius + Mine.PlacementClearance;
+    const FVector Rear = Hull->GetComponentLocation() - Hull->GetForwardVector() * RearDistance;
+    FHitResult Ground;
+    // 차량 위의 교차 도로가 아닌 배출점 아래의 노면에 설치한다.
+    if (!Vehicle.FindDrivingSurface(Rear, Mine.GroundSearchDistance, Ground, false)) return {};
+
+    return FTransform(FRotationMatrix::MakeFromZX(Ground.ImpactNormal, Hull->GetForwardVector()).ToQuat(), Ground.ImpactPoint);
+}
+}
+
 bool UMWItemComponent::BeginGrowth(AMWVehiclePawn& Vehicle, const FMWItemGrowthData& Growth)
 {
     FTimerManager& Timers = GetWorld()->GetTimerManager();
@@ -42,29 +59,22 @@ void UMWItemComponent::EndGrowth()
 
 bool UMWItemComponent::QueueMinePlacement(const AMWVehiclePawn& Vehicle, const FMWItemMineData& Mine)
 {
-    const auto* Hull = Cast<UBoxComponent>(Vehicle.GetRootComponent());
-    if (!Hull || !GetDefault<AMWPlacedMine>()->MineVisualClass.LoadSynchronous())
+    const TOptional<FTransform> InitialPlacement = FindMinePlacement(Vehicle, Mine);
+    if (!InitialPlacement || !GetDefault<AMWPlacedMine>()->MineVisualClass.LoadSynchronous())
     {
         return false;
     }
 
-    const FVector Placement = Hull->GetComponentLocation()
-        - Hull->GetForwardVector() * (Hull->GetScaledBoxExtent().X + Mine.PlacementClearance);
-    FHitResult Ground;
-    if (!Vehicle.FindDrivingSurface(Placement, Mine.GroundSearchDistance, Ground))
-    {
-        return false;
-    }
-
-    // 사용 순간의 노면 위치와 경사를 보관한다. 연출 도중 차량이 움직여도 설치 위치는 그 자리에 남는다.
-    const FTransform Transform(FRotationMatrix::MakeFromZX(Ground.ImpactNormal, Hull->GetForwardVector()).ToQuat(), Ground.ImpactPoint);
     GetWorld()->GetTimerManager().SetTimer(MinePlacementTimer,
-        FTimerDelegate::CreateWeakLambda(this, [this, Mine, Transform]
+        FTimerDelegate::CreateWeakLambda(this, [this, Mine, Initial = *InitialPlacement]
         {
-            if (!IsItemPlayAllowed())
+            const auto* OwnerVehicle = Cast<AMWVehiclePawn>(GetOwner());
+            if (!OwnerVehicle || !IsItemPlayAllowed())
             {
                 return;
             }
+            // 애니메이션이 지뢰를 놓는 시점의 차체와 노면을 사용한다. 그 사이 노면을 벗어나면 승인한 위치에 둔다.
+            const FTransform Transform = FindMinePlacement(*OwnerVehicle, Mine).Get(Initial);
             if (auto* Placed = GetWorld()->SpawnActorDeferred<AMWPlacedMine>(AMWPlacedMine::StaticClass(), Transform,
                 GetOwner(), nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
             {

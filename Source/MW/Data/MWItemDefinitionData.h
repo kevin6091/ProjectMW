@@ -104,7 +104,7 @@ struct FMWItemMineData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0.01", Units = "s"))
 	float Lifetime = 30.f;
 
-	// 현재 크기의 차량 충돌체 뒤쪽 끝에서 노면 탐색 기준점까지의 거리다.
+	// 현재 크기의 차량 충돌체 뒤쪽 끝과 설치된 지뢰 감지 영역 사이에 두는 간격이다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "1", Units = "cm"))
 	float PlacementClearance = 65.f;
 

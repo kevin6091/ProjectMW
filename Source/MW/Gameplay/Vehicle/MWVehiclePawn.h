@@ -97,7 +97,7 @@ public:
 	void ApplyTrackLiftDelta(const FVector& Delta);
     bool SetBodyMultipliers(float Size, float Mass, float TransitionDuration = 0.f);
     float GetBodySizeMultiplier() const { return BodySizeMultiplier; }
-    bool FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit) const;
+    bool FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit, bool bSearchAbove = true) const;
 
     UFUNCTION(BlueprintPure, Category = "MW|Drive")
     bool IsItemControlLocked() const;

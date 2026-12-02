@@ -49,10 +49,11 @@ void AMWPlacedMine::BeginPlay()
                 MineVisual->SetActorEnableCollision(false);
                 // 원본 BP의 피벗이 메시에서 떨어져 있어 표시의 바닥 중앙을 접촉 지점에 맞춘다.
                 const FBox Bounds = MineVisual->CalculateComponentsBoundingBoxInLocalSpace(true);
+                Visual->SetRelativeScale3D(FVector(PlacedVisualScale));
                 if (Bounds.IsValid)
                 {
                     const FVector Center = Bounds.GetCenter();
-                    Visual->SetRelativeLocation(-FVector(Center.X, Center.Y, Bounds.Min.Z));
+                    Visual->SetRelativeLocation(-FVector(Center.X, Center.Y, Bounds.Min.Z) * PlacedVisualScale);
                 }
             }
         }

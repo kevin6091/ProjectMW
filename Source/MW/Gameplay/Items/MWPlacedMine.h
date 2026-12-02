@@ -22,6 +22,9 @@ public:
     UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Mine")
     TSoftClassPtr<AActor> MineVisualClass;
 
+    UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Mine", meta = (ClampMin = "0.01"))
+    float PlacedVisualScale = 1.f;
+
     UPROPERTY(Config, EditDefaultsOnly, Category = "MW|Mine")
     TSoftObjectPtr<UNiagaraSystem> ExplosionEffect;
 

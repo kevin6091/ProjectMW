@@ -476,6 +476,15 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     Floor->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Floor->RegisterComponent();
     FloorActor->SetActorLocation(EffectsOrigin - FVector(0.0, 0.0, 70.0));
+    AActor* UpperRoadActor = World->SpawnActor<AActor>();
+    UBoxComponent* UpperRoad = NewObject<UBoxComponent>(UpperRoadActor);
+    UpperRoadActor->SetRootComponent(UpperRoad);
+    UpperRoad->InitBoxExtent(FVector(1000.0, 1000.0, 10.0));
+    UpperRoad->SetCollisionObjectType(ECC_WorldStatic);
+    UpperRoad->SetCollisionResponseToAllChannels(ECR_Block);
+    UpperRoad->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    UpperRoad->RegisterComponent();
+    UpperRoadActor->SetActorLocation(EffectsOrigin + FVector(0.0, 0.0, Mine->Mine.GroundSearchDistance * .5));
     auto* Opponent = SpawnTarget(FVector(0.0, 2600.0, 0.0));
     const FVector OpponentStart = Opponent->GetActorLocation();
     for (AMWVehiclePawn* Target : {Opponent, Vehicle})
@@ -488,6 +497,10 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
         }
         Items->RequestUseItem();
         TestEqual(TEXT("Valid placement consumes the mine"), Items->GetCurrentItemId(), EMWItemId::None);
+        MoveTo(EffectsOrigin + FVector(400.0, 0.0, 0.0));
+        const auto* Hull = CastChecked<UBoxComponent>(Vehicle->GetRootComponent());
+        const FVector Rear = Hull->GetComponentLocation() - Hull->GetForwardVector()
+            * (Hull->GetScaledBoxExtent().X + Mine->Mine.TriggerRadius + Mine->Mine.PlacementClearance);
         AdvanceTimers(Mine->Mine.PlacementDelay + .01f);
         TActorIterator<AMWPlacedMine> PlacedMine(World);
         if (!TestTrue(TEXT("A mine is placed on the road"), static_cast<bool>(PlacedMine)))
@@ -496,10 +509,12 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
         }
         const TWeakObjectPtr<AMWPlacedMine> Placed(*PlacedMine);
         const FVector MineLocation = Placed->GetActorLocation();
+        TestTrue(TEXT("The mine uses the vehicle pose at the release frame"), MineLocation.Equals(
+            FVector(Rear.X, Rear.Y, FloorActor->GetActorLocation().Z + Floor->GetScaledBoxExtent().Z), 1.0));
 
-        // 설치 차량을 먼저 떨어뜨려 놓고 활성화된 지뢰에 다시 접근시킨다.
-        MoveTo(EffectsOrigin + FVector(400.0, 0.0, 0.0));
+        // 가만히 있는 설치 차량은 폭발시키지 않는다. 이후 다시 밟으면 기존대로 피격된다.
         AdvanceTimers(Mine->Mine.ArmingDelay + .01f);
+        TestTrue(TEXT("Arming does not hit the parked placer"), Placed.IsValid());
         const double BeforeHitZ = Target->GetVelocity().Z;
         Target->SetActorLocation(MineLocation + FVector(0.0, 0.0, BaseExtent.Z + 5.0));
         TestFalse(Target == Vehicle ? TEXT("The placer can detonate its own mine") : TEXT("An opponent can detonate the mine"),
@@ -510,6 +525,7 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
         Target->GetMovementComponent()->StopMovementImmediately();
         Opponent->SetActorLocation(OpponentStart);
     }
+    UpperRoadActor->Destroy();
 
     // 발사 후 차량이 착탄 범위에 진입해도 실제 착탄 시점에 맞아야 한다.
     Items->ResetItemState();
