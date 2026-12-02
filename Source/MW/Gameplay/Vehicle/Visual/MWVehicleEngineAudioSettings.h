@@ -17,7 +17,11 @@ public:
     TSoftObjectPtr<USoundWave> Loop;
 
     UPROPERTY(Config)
-    FVector2D PitchRange = FVector2D(0.82, 1.70);
+    FVector2D PitchRange = FVector2D(0.82, 2.00);
+
+    // 현재 화면에서 직접 운전하는 차량의 정차·전부하 게인이다. 관전·원격은 기존 공간음 범위를 사용한다.
+    UPROPERTY(Config, meta = (ClampMin = "0"))
+    FVector2D DriverVolumeRange = FVector2D(0.32, 0.85);
 
     UPROPERTY(Config)
     FVector2D VolumeRange = FVector2D(0.10, 0.38);

@@ -205,6 +205,9 @@ private:
     void UpdateExhaustEffect();
     void StopExhaustEffect();
 
+    // 소유권이나 관전 시점이 바뀌어도 같은 보이스의 게인을 이어서 전환한다.
+    float EngineDriverMix = 0.f;
+
     // 경기 내의 차량마다 로컬 청취용 루프 한 개를 보관한다.
     UPROPERTY(Transient)
     TObjectPtr<UAudioComponent> EngineAudio;
