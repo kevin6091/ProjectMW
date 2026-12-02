@@ -251,6 +251,40 @@ bool FMWDriveControlsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWTrackBoostDriveTest, "MW.Vehicle.TrackBoostAtFullThrottle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FMWTrackBoostDriveTest::RunTest(const FString& Parameters)
+{
+	const FMWVehicleDriveConfig Config;
+	MWVehicleTests::FScene Scene(Config);
+	constexpr float Strength = 0.25f;
+	constexpr float StepSeconds = 0.1f;
+	constexpr float Duration = 1.f;
+	Scene.Input(1);
+	Scene.Step(StepSeconds);
+	const float UnboostedSpeed = Scene.Movement->Velocity.X;
+	Scene.Reset();
+	Scene.Input(1);
+	Scene.Movement->ApplyTrackBoost(Strength, Duration);
+	Scene.Step(StepSeconds);
+	TestTrue(TEXT("Pad increases acceleration at full throttle"), Scene.Movement->Velocity.X > UnboostedSpeed);
+	TestEqual(TEXT("Pad raises the vehicle's forward limit"), Scene.Movement->GetMaxSpeed(), Config.MaxForwardSpeed * (1.f + Strength));
+	Scene.Movement->Velocity = FVector(Config.MaxForwardSpeed, 0, 0);
+	Scene.Step(StepSeconds);
+	TestTrue(TEXT("A vehicle already at its normal limit gains speed"), Scene.Movement->Velocity.X > Config.MaxForwardSpeed);
+	Scene.Movement->Velocity = FVector(-Config.MaxReverseSpeed, 0, 0);
+	TestEqual(TEXT("Pad does not raise the reverse limit"), Scene.Movement->GetMaxSpeed(), Config.MaxReverseSpeed);
+	Scene.Movement->OnTeleported();
+	TestFalse(TEXT("Recovery clears the pad effect"), Scene.Movement->IsTrackBoostActive());
+	Scene.Movement->ApplyTrackBoost(Strength, Duration);
+	for (int32 Step = 0; Step <= FMath::CeilToInt(Duration / StepSeconds); ++Step)
+	{
+		Scene.World->Tick(LEVELTICK_TimeOnly, StepSeconds);
+	}
+	TestFalse(TEXT("Pad expires on the world clock"), Scene.Movement->IsTrackBoostActive());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWVehicleItemHitTest, "MW.Vehicle.ItemHitControl",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FMWVehicleItemHitTest::RunTest(const FString& Parameters)

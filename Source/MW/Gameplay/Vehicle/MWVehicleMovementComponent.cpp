@@ -458,10 +458,13 @@ void UMWVehicleMovementComponent::ApplyDriveSnapshot(const FMWVehicleDriveSnapsh
 	UpdateComponentVelocity();
 }
 
-// 기존 트랙 효과의 수명과 발판 틱 순서만 연결한다. main의 주행·접지 함수는 유지한다.
-void UMWVehicleMovementComponent::ApplyTrackBoost(float MinimumThrottle, float Duration)
+void UMWVehicleMovementComponent::ApplyTrackBoost(float Strength, float Duration)
 {
-	TrackMinimumThrottle = FMath::Clamp(MinimumThrottle, 0.f, 1.f);
+	if (!GetWorld() || !FMath::IsFinite(Strength) || Strength <= 0.f || !FMath::IsFinite(Duration) || Duration <= 0.f)
+	{
+		return;
+	}
+	TrackBoostStrength = FMath::Min(Strength, 1.f);
 	TrackBoostEndTime = GetWorld()->GetTimeSeconds() + Duration;
 }
 
@@ -510,6 +513,11 @@ void UMWVehicleMovementComponent::EndPlay(const EEndPlayReason::Type EndPlayReas
 bool UMWVehicleMovementComponent::IsTrackBoostActive() const
 {
 	return GetWorld() && GetWorld()->GetTimeSeconds() < TrackBoostEndTime;
+}
+
+float UMWVehicleMovementComponent::GetActiveTrackBoostStrength() const
+{
+	return IsTrackBoostActive() ? TrackBoostStrength : 0.f;
 }
 
 const UMWItemComponent* UMWVehicleMovementComponent::GetActiveItemBooster() const
@@ -697,10 +705,11 @@ float UMWVehicleMovementComponent::GetMaxSpeed() const
 
 	const float ForwardSpeed = FVector::DotProduct(Velocity, UpdatedComponent->GetForwardVector());
 	const float ForwardSpeedLimit = FMath::Max(DriveConfig.MaxForwardSpeed, 0.f);
-	// 후진 제한은 그대로 두고 기존 전진 부스터 배율만 적용한다.
+	// 가속판과 장착 부스터가 겹치면 강한 쪽만 쓰고, 후진 제한은 기존 차량 값을 사용한다.
 	const UMWItemComponent* Booster = GetActiveItemBooster();
-	const float BoostedForwardSpeedLimit =
-		Booster ? ForwardSpeedLimit * Booster->GetBoosterSpeedMultiplier() : ForwardSpeedLimit;
+	const float SpeedMultiplier = FMath::Max(1.f + GetActiveTrackBoostStrength(),
+		Booster ? Booster->GetBoosterSpeedMultiplier() : 1.f);
+	const float BoostedForwardSpeedLimit = ForwardSpeedLimit * SpeedMultiplier;
 	const float Threshold = FMath::Max(DriveConfig.DirectionChangeSpeedThreshold, 0.f);
 	const float ReverseSpeedLimit = FMath::Min(ForwardSpeedLimit, FMath::Max(DriveConfig.MaxReverseSpeed, 0.f));
 
@@ -800,7 +809,7 @@ void UMWVehicleMovementComponent::ResolveDriveControl(float& OutThrottle, float&
 		return;
 	}
 
-	const float MinimumThrottle = GetActiveItemBooster() ? 1.f : IsTrackBoostActive() ? TrackMinimumThrottle : 0.f;
+	const float MinimumThrottle = GetActiveItemBooster() ? 1.f : GetActiveTrackBoostStrength();
 	const float ForwardRequest = FMath::Max(DriveInput.Throttle, MinimumThrottle);
 	const float ReverseRequest = DriveInput.Reverse;
 
@@ -1034,7 +1043,9 @@ void UMWVehicleMovementComponent::UpdateDriveVelocity(float DeltaTime)
 		DriveSpeedLimit = GetMaxSpeed();
 
 		const UMWItemComponent* Booster = EffectiveThrottle > 0.f ? GetActiveItemBooster() : nullptr;
-		const double EngineSpeedIncrease = DriveConfig.DriveAcceleration * (Booster ? Booster->GetBoosterAccelerationMultiplier() : 1.f) * FMath::Abs(EffectiveThrottle) * DeltaTime;
+		const float TrackAcceleration = EffectiveThrottle > 0.f ? 1.f + GetActiveTrackBoostStrength() : 1.f;
+		const float AccelerationMultiplier = FMath::Max(TrackAcceleration, Booster ? Booster->GetBoosterAccelerationMultiplier() : 1.f);
+		const double EngineSpeedIncrease = DriveConfig.DriveAcceleration * AccelerationMultiplier * FMath::Abs(EffectiveThrottle) * DeltaTime;
 
 		const double RemainingSpeed = FMath::Max(DriveSpeedLimit - SpeedInRequestedDirection, 0.0);
 		RequestedDriveSpeedIncrease = FMath::Min(EngineSpeedIncrease, RemainingSpeed);
