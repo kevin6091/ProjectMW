@@ -1,0 +1,43 @@
+﻿track,construction_selection,view,sample_seconds,shortened_by_round_end,traffic_slots,lane_slot_models,road_speed_min_cm_s,road_speed_max_cm_s,min_heading_dot,max_curve_radius_error_cm,car_road_hit_lengths_cm,train_mesh_parts,train_rail_count,active_train_samples,inactive_train_samples,observed_train_rail_indices,measured_barrier_angles_deg
+Crossing_Traffic_Dual,True,server,12.027,False,2,1/0=CarA|2/1=CarB,6500.64,6500.697,1.0,,595.907|595.907,0,0,,,,
+Crossing_Traffic_Dual,True,client1,12.021,False,2,1/0=CarA|2/1=CarB,6500.843,6501.058,1.0,,595.907|595.907,0,0,,,,
+Crossing_Traffic_Dual,True,client2,12.021,False,2,1/0=CarA|2/1=CarB,6500.843,6501.058,1.0,,595.907|595.907,0,0,,,,
+Crossing_Traffic_Quad,False,server,12.027,False,4,1/0=CarB|2/1=CarB|3/2=CarB|4/3=CarB,6500.142,6500.869,1.0,,595.907|595.907|595.907|595.907,0,0,,,,
+Crossing_Traffic_Quad,False,client1,12.021,False,4,1/0=CarB|2/1=CarB|3/2=CarB|4/3=CarB,6500.205,6501.034,1.0,,595.907|595.907|595.907|595.907,0,0,,,,
+Crossing_Traffic_Quad,False,client2,12.021,False,4,1/0=CarB|2/1=CarB|3/2=CarB|4/3=CarB,6500.205,6501.034,1.0,,595.907|595.907|595.907|595.907,0,0,,,,
+Crossing_Train_Dual,True,server,12.028,False,0,,,,,,,1,2,130,112,"[0, 1]","[70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0]"
+Crossing_Train_Dual,True,client1,12.028,False,0,,,,,,,1,2,128,114,"[0, 1]","[70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0]"
+Crossing_Train_Dual,True,client2,12.028,False,0,,,,,,,1,2,128,114,"[0, 1]","[70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0]"
+Crossing_Train_Quad,False,server,12.028,False,0,,,,,,,1,4,78,164,"[2, 3]","[70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0]"
+Crossing_Train_Quad,False,client1,12.028,False,0,,,,,,,1,4,77,165,"[2, 3]","[70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0]"
+Crossing_Train_Quad,False,client2,12.028,False,0,,,,,,,1,4,77,165,"[2, 3]","[70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0]"
+DualCarriageway_Left,True,server,12.029,False,2,1/0=CarA|2/1=CarA,6500.453,6500.528,1.0,,595.907|595.907,0,0,,,,
+DualCarriageway_Left,True,client1,12.032,False,2,1/0=CarA|2/1=CarA,6500.213,6500.648,1.0,,595.907|595.907,0,0,,,,
+DualCarriageway_Left,True,client2,12.032,False,2,1/0=CarA|2/1=CarA,6500.213,6500.648,1.0,,595.907|595.907,0,0,,,,
+DualCarriageway_Right,False,server,17.007,False,2,1/0=CarB|2/1=Truck,6500.076,6500.553,1.0,,595.907|1560.0,0,0,,,,
+DualCarriageway_Right,False,client1,17.013,False,2,1/0=CarB|2/1=Truck,6500.123,6500.377,1.0,,595.907|1560.0,0,0,,,,
+DualCarriageway_Right,False,client2,17.013,False,2,1/0=CarB|2/1=Truck,6500.123,6500.377,1.0,,595.907|1560.0,0,0,,,,
+Motorway_LeftToRight,True,server,17.007,False,4,1/0=Truck|2/1=CarA|3/2=Truck|4/3=Truck,6500.076,6500.588,1.0,,1560.0|595.907|1560.0|1560.0,0,0,,,,
+Motorway_LeftToRight,True,client1,17.013,False,4,1/0=Truck|2/1=CarA|3/2=Truck|4/3=Truck,6500.039,6500.742,1.0,,1560.0|595.907|1560.0|1560.0,0,0,,,,
+Motorway_LeftToRight,True,client2,17.013,False,4,1/0=Truck|2/1=CarA|3/2=Truck|4/3=Truck,6500.039,6500.742,1.0,,1560.0|595.907|1560.0|1560.0,0,0,,,,
+Motorway_LeftToRight_Hole,True,server,17.007,False,2,1/0=CarA|2/1=Truck,6500.003,6500.526,1.0,,595.907|1560.0,0,0,,,,
+Motorway_LeftToRight_Hole,True,client1,17.013,False,2,1/0=CarA|2/1=Truck,6500.0,6500.185,1.0,,595.907|1560.0,0,0,,,,
+Motorway_LeftToRight_Hole,True,client2,17.013,False,2,1/0=CarA|2/1=Truck,6500.0,6500.185,1.0,,595.907|1560.0,0,0,,,,
+Motorway_RightToLeft,False,server,17.007,False,4,1/0=CarB|2/1=SchoolBus|3/2=CarB|4/3=CarB,6500.003,6500.603,1.0,,595.907|1300.0|595.907|595.907,0,0,,,,
+Motorway_RightToLeft,False,client1,17.013,False,4,1/0=CarB|2/1=SchoolBus|3/2=CarB|4/3=CarB,6500.0,6500.314,1.0,,595.907|1300.0|595.907|595.907,0,0,,,,
+Motorway_RightToLeft,False,client2,17.013,False,4,1/0=CarB|2/1=SchoolBus|3/2=CarB|4/3=CarB,6500.0,6500.314,1.0,,595.907|1300.0|595.907|595.907,0,0,,,,
+Motorway_RightToLeft_Hole,False,server,12.029,False,2,1/0=CarA|2/1=CarA,6500.497,6500.681,1.0,,595.907|595.907,0,0,,,,
+Motorway_RightToLeft_Hole,False,client1,12.032,False,2,1/0=CarA|2/1=CarA,6500.556,6500.648,1.0,,595.907|595.907,0,0,,,,
+Motorway_RightToLeft_Hole,False,client2,12.032,False,2,1/0=CarA|2/1=CarA,6500.556,6500.648,1.0,,595.907|595.907,0,0,,,,
+Roundabout_Left_Large,False,server,12.029,False,11,1/0=CarB|1/1=CarA|1/2=SchoolBus|2/3=CarB|2/4=CarA|2/5=CarA|2/6=CarA|2/7=SchoolBus|2/8=CarB|2/9=CarA|2/10=CarA,3748.782,3749.894,1.0,0.0,595.907|595.907|2494.914|595.907|595.907|595.907|595.907|2494.914|595.907|595.907|595.907,0,0,,,,
+Roundabout_Left_Large,False,client1,12.032,False,11,1/0=CarB|1/1=CarA|1/2=SchoolBus|2/3=CarB|2/4=CarA|2/5=CarA|2/6=CarA|2/7=SchoolBus|2/8=CarB|2/9=CarA|2/10=CarA,3748.74,3749.838,1.0,0.048,595.907|595.907|2494.914|595.907|595.907|595.907|595.907|2494.914|595.907|595.907|595.907,0,0,,,,
+Roundabout_Left_Large,False,client2,12.032,False,11,1/0=CarB|1/1=CarA|1/2=SchoolBus|2/3=CarB|2/4=CarA|2/5=CarA|2/6=CarA|2/7=SchoolBus|2/8=CarB|2/9=CarA|2/10=CarA,3748.74,3749.838,1.0,0.048,595.907|595.907|2494.914|595.907|595.907|595.907|595.907|2494.914|595.907|595.907|595.907,0,0,,,,
+Roundabout_Left_Small,True,server,12.029,False,3,1/0=CarB|1/1=CarB|1/2=SchoolBus,3748.327,3748.335,1.0,0.0,595.907|595.907|2494.914,0,0,,,,
+Roundabout_Left_Small,True,client1,12.032,False,3,1/0=CarB|1/1=CarB|1/2=SchoolBus,3748.284,3748.285,1.0,0.048,595.907|595.907|2494.914,0,0,,,,
+Roundabout_Left_Small,True,client2,12.032,False,3,1/0=CarB|1/1=CarB|1/2=SchoolBus,3748.284,3748.285,1.0,0.048,595.907|595.907|2494.914,0,0,,,,
+Roundabout_Right_Large,False,server,1.105,True,11,1/0=CarA|1/1=CarB|1/2=CarA|2/3=SchoolBus|2/4=CarB|2/5=CarA|2/6=CarA|2/7=CarB|2/8=CarA|2/9=CarA|2/10=CarA,3748.771,3749.864,1.0,0.0,595.907|595.907|595.907|2494.914|595.907|595.907|595.907|595.907|595.907|595.907|595.907,0,0,,,,
+Roundabout_Right_Large,False,client1,1.105,True,11,1/0=CarA|1/1=CarB|1/2=CarA|2/3=SchoolBus|2/4=CarB|2/5=CarA|2/6=CarA|2/7=CarB|2/8=CarA|2/9=CarA|2/10=CarA,3749.13,3749.933,1.0,0.048,595.907|595.907|595.907|2494.914|595.907|595.907|595.907|595.907|595.907|595.907|595.907,0,0,,,,
+Roundabout_Right_Large,False,client2,1.105,True,11,1/0=CarA|1/1=CarB|1/2=CarA|2/3=SchoolBus|2/4=CarB|2/5=CarA|2/6=CarA|2/7=CarB|2/8=CarA|2/9=CarA|2/10=CarA,3749.13,3749.933,1.0,0.048,595.907|595.907|595.907|2494.914|595.907|595.907|595.907|595.907|595.907|595.907|595.907,0,0,,,,
+Roundabout_Right_Small,False,server,1.105,True,3,1/0=CarA|1/1=CarA|1/2=CarA,3748.395,3748.407,1.0,0.0,595.907|595.907|595.907,0,0,,,,
+Roundabout_Right_Small,False,client1,1.105,True,3,1/0=CarA|1/1=CarA|1/2=CarA,3748.835,3748.845,1.0,0.048,595.907|595.907|595.907,0,0,,,,
+Roundabout_Right_Small,False,client2,1.105,True,3,1/0=CarA|1/1=CarA|1/2=CarA,3748.835,3748.845,1.0,0.048,595.907|595.907|595.907,0,0,,,,

@@ -700,7 +700,7 @@ double UMWTrackRuntimeComponent::GetTrafficGateOpenAmount(const FMotion& Motion)
                     (Slot.Entry.HalfLength - FMath::Min(0.0, Slot.RearDistance)) / Lane.Speed;
             }
         }
-        const double Period = Slot.DriveSeconds + FMath::Max(0.f, Lane.SpawnDelay);
+        const double Period = Slot.PeriodSeconds;
         const double RelativePhase = FMath::Fmod(Slot.Phase - HoldStart, Period);
         const double SinceFrontCrosses = RelativePhase < 0.0 ? RelativePhase + Period : RelativePhase;
         const double CrossingDuration = HoldEnd - HoldStart;
@@ -1178,12 +1178,13 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
                         // 축소한 지붕까지 문 아래로 내려간 뒤 표시를 시작하거나 끝낸다.
                         Portal.Depth = FMath::Max(0.0, FittedBounds.Max.Z - FVector::DotProduct(ToCenter, Up) +
                             FVector::DotProduct(HalfOpening, Up.GetAbs()));
-                        Portal.LiftSeconds = Portal.Depth / Lane.Speed;
+                        // 낮고 긴 차량도 차체 한 대가 문을 빠져나가는 동안 상승·하강이 보이도록 한다.
+                        Portal.LiftSeconds = FMath::Max(Portal.Depth, FittedBounds.GetSize().X) / Lane.Speed;
                         return Portal;
                     };
                     const FTrafficPortal Entry = ReadPortal(EntryOpening);
                     const FTrafficPortal Exit = ReadPortal(ExitOpening);
-                    if (Entry.LiftSeconds > 0.0 && Exit.LiftSeconds > 0.0 && Exit.Distance > Entry.Distance)
+                    if (Entry.Depth > 0.0 && Exit.Depth > 0.0 && Exit.Distance > Entry.Distance)
                     {
                         EntryPortal = Entry;
                         ExitPortal = Exit;
@@ -1222,26 +1223,30 @@ void UMWTrackRuntimeComponent::ConfigureTraffic()
             if (Lane.Radius > 0.f)
             {
                 // 순환 차선은 한 바퀴의 호 길이를 사용해 차를 숨기거나 재배치하지 않는다.
-                Slot.DriveSeconds = UE_DOUBLE_TWO_PI * Lane.Radius / Lane.Speed;
-                Slot.OffsetSeconds = Slot.DriveSeconds * Index / Lane.Slots;
+                Slot.RouteSeconds = UE_DOUBLE_TWO_PI * Lane.Radius / Lane.Speed;
+                Slot.OffsetSeconds = Slot.RouteSeconds * Index / Lane.Slots;
+                Slot.PeriodSeconds = Slot.RouteSeconds;
             }
             else
             {
                 // 직선 차선의 입출구에서 앞뒤 차체 전체가 통과한 후 표시를 바꾼다.
                 Slot.StartDistance = EntryDistance - FMath::Max(0.0, Slot.FrontDistance);
                 const double EndDistance = ExitDistance - FMath::Min(0.0, Slot.RearDistance);
-                Slot.DriveSeconds = (EndDistance - Slot.StartDistance) / Lane.Speed;
+                Slot.RouteSeconds = (EndDistance - Slot.StartDistance) / Lane.Speed;
                 Slot.OffsetSeconds = LaneIndex * 0.75;
                 if (EntryPortal.LiftSeconds > 0.0)
                 {
                     Slot.Entry = EntryPortal;
                     Slot.Exit = ExitPortal;
                     Slot.StartDistance = EntryPortal.Distance;
-                    Slot.DriveSeconds = EntryPortal.LiftSeconds +
-                        (ExitPortal.Distance - EntryPortal.Distance) / Lane.Speed + ExitPortal.LiftSeconds;
+                    Slot.RouteSeconds = (ExitPortal.Distance - EntryPortal.Distance) / Lane.Speed;
                 }
+                // 늘어난 출입 시간은 기존 숨김 대기에서 먼저 써서 같은 차선의 다음 출현 간격을 유지한다.
+                Slot.PeriodSeconds = Slot.RouteSeconds + (Slot.Entry.Depth + Slot.Exit.Depth) / Lane.Speed
+                    + FMath::Max(0.f, Lane.SpawnDelay);
             }
-            Slot.RouteSeconds = Slot.DriveSeconds - Slot.Entry.LiftSeconds - Slot.Exit.LiftSeconds;
+            Slot.DriveSeconds = Slot.Entry.LiftSeconds + Slot.RouteSeconds + Slot.Exit.LiftSeconds;
+            Slot.PeriodSeconds = FMath::Max(Slot.PeriodSeconds, Slot.DriveSeconds);
         }
     }
 }
@@ -1276,8 +1281,7 @@ void UMWTrackRuntimeComponent::UpdateTraffic(double Time)
         const FMWTrackTrafficLaneData& Lane = Piece.TrafficLanes[Slot.LaneIndex];
         const bool bCircular = Lane.Radius > 0.f;
         const double PreviousPhase = Slot.Phase;
-        const double Period = Slot.DriveSeconds + (bCircular ? 0.0 : FMath::Max(0.f, Lane.SpawnDelay));
-        Slot.Phase = FMath::Fmod(TrafficTime + Slot.OffsetSeconds, Period);
+        Slot.Phase = FMath::Fmod(TrafficTime + Slot.OffsetSeconds, Slot.PeriodSeconds);
         const double Phase = Slot.Phase;
         if (Phase >= Slot.DriveSeconds)
         {

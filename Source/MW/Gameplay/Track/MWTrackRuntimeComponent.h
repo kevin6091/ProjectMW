@@ -137,6 +137,7 @@ private:
         double StartDistance = 0;
         double DriveSeconds = 0;
         double RouteSeconds = 0;
+        double PeriodSeconds = 0;
         double RoadScale = 1.0;
         FTrafficPortal Entry;
         FTrafficPortal Exit;
