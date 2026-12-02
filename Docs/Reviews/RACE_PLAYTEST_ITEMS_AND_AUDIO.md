@@ -21,6 +21,20 @@ UE 5.8 자동화에서 `MW.Items`, `MW.Vehicle.TrackBoostAtFullThrottle`, `MW.Ve
 
 지뢰와 망치도 세 창에서 각각 한 번씩 발동했고 같은 효과 스케일을 기록했다. 지뢰 폭발의 바운드는 세 축 각각 450cm, 망치 타격은 6,971.4cm였다. 이 수치는 Niagara 바운드이며 개별 입자의 화면 외곽과는 차이가 있다. 망치는 차체 앞면 기준 타격 중심을 유지하면서 반경을 넓히므로 차체 옆이나 뒤까지 타격 원이 닿을 수 있다.
 
+### 스프라이트 실측과 슬롯 복구
+
+UE 5.8의 Niagara 스프라이트 렌더러는 컴포넌트의 로컬 트랜스폼을 입자 위치에 적용하고, 사각형의 크기는 `Particles.SpriteSize`에서 읽는다. 앞선 측정은 컴포넌트 바운드여서 입자 자체의 확대를 검증하지 못했다. 기존 Niagara 시스템 3개에서 `Initialize Particle`의 스프라이트 크기만 수정했다. 저장 전후 같은 시간 표본에서 Sim Cache가 실제로 내보낸 총 22개 레이어의 가로·세로가 각각 3배였다.
+
+| 시스템 | 레이어 수 | 섬광 가로·세로 | 충격파 링 가로·세로 |
+|---|---:|---:|---:|
+| `FXS_MW_MortarBlast` | 9 | 125 → 375cm | 270 → 810cm |
+| `FXS_MW_HammerStrike` | 6 | 54 → 162cm | 160 → 480cm |
+| `FXS_MW_MineBlast` | 7 | 104 → 312cm | 215 → 645cm |
+
+셰이크와 히트스톱은 `feature/item-niagara`의 `ed3d5fa`와 `fix/item-vfx-integration`의 `dc5dbaa`에서 `afe4b1d`로 이미 이식했다. 장착 아이템 사용 5종과 박격포·망치·지뢰에 맞은 차주의 카메라에 연결된다. 히트스톱은 차주 카메라 추적의 짧은 정지다. 박격포와 망치 피격은 세 창에서 타격 효과를 관측했고 대상 차주에서 카메라 정지 표본을 확인했다.
+
+흰 사각형은 빈 슬롯의 SVG가 UVCS 작업본에 없는 상황에서 유리 브러시가 그려지며 재현됐다. `cacae54`의 절대 경로 처리를 이식하고, 기존 `ItemSlotGlass.svg`를 보존본에서 원래 경로로 복구했다. `MWItemGlassWidget`은 WBP에서 지정한 재질, 읽을 수 있는 SVG, 반투명 기본 슬롯 순서로 선택한다. 슬롯 크기와 아이콘 호스트는 기존 `WBP_MatchPanels`가 소유한다. 설원 일반 경기에서 원격 차주가 코스의 박격포 상자를 주행 중 획득하고 복원한 유리판에 아이콘이 표시되는 것을 Cua Driver로 확인했다. [입자 실측](Evidence/RacePlaytest/niagara-sprite-size.json) · [개발맵의 수정 전 흰 슬롯](Evidence/RacePlaytest/item-slot-missing-before.png) · [SVG 누락 시 복구 화면](../../Saved/RacePlaytest20261202/item-slot-after-P2.png) · [일반 경기에서 복원한 슬롯과 박격포 아이콘](Evidence/RacePlaytest/item-slot-restored-with-mortar.png)
+
 부스터 사용 중 지뢰를 획득한 호스트와 박격포 사용 중 부스터를 획득한 원격 차주 모두 교체까지 확인했다. 획득 후 각각 약 2.69초, 0.86초 동안 기존 장착물이 표시됐다. 세 창 모두 프레임당 장착물이 최대 한 개였고 다음 모델도 해당 차량의 실제 충돌 루트에 붙었다. 최초 시험은 과거 루트 이름을 기대해 실패했으며 재시험은 각 월드에서 실제 루트 객체를 조회했다. [장착물 교체 측정](../../Saved/RacePlaytest20261202/mount-handoff-verified.json)
 
 ### 일반 경기와 방 종료
@@ -31,16 +45,27 @@ UE 5.8 자동화에서 `MW.Items`, `MW.Vehicle.TrackBoostAtFullThrottle`, `MW.Ve
 
 [경기 전환과 오디오 로그](../../Saved/RacePlaytest20261202/normal-race-events.jsonl) · [호스트 최종 순위](../../Saved/RacePlaytest20261202/x3-standings-Host-1.png) · [원격 1 최종 순위](../../Saved/RacePlaytest20261202/x3-standings-P2-1.png) · [원격 2 최종 순위](../../Saved/RacePlaytest20261202/x3-standings-P3-1.png)
 
+### 주행맵 테스트 벽
+
+`/Game/Levels/L_Dev_Drive`에서 중심 높이 120cm, 길이 100m인 기본 큐브 벽 `Cube`, `Cube2`, `Cube3`, `Cube4` 네 개를 제거했다. 각 액터의 충돌도 함께 사라진다. 저장 전후 다른 정적 메시 액터 목록을 대조했다. 변경본을 읽은 새 3인 PIE에서는 세 창 모두 이 네 액터가 없는 경기 월드에서 Racing에 진입했고 차량이 실제 출발선 높이인 Z 6,049~6,094cm에 있었다. [제거한 액터와 치수](../../Saved/RacePlaytest20261202/drive-arena-removed.json) · [세 창의 주행 좌표와 벽 조회](Evidence/RacePlaytest/racing-without-test-walls.json)
+
 음악 여섯 곡은 각각 스테레오 48kHz, −16 LUFS이며 총 26분 15.968초다. 엔진은 2초 모노 반복음이다. 최종 피치로 합성한 여섯 곡의 고부하 표본에서 엔진이 음악보다 7.3~8.5 LU 컸고 혼합 최대치는 −8.3 dBTP였다. 이 수치는 3인 게임 출력 녹음과 구별한다.
 
 ## 에셋 인계
 
-로컬 에셋 변경은 14개다. 기존 7개는 `DA_Item_{Booster,GrowPotion,Hammer,MineLayer,MortarLauncher}`, `WBP_MatchResults`, `FXS_MW_Speed_Boost_d1206123`이다. 신규 7개는 `Content/Shared/Audio/Racing`의 SoundWave 6개와 `SW_MW_EngineExhaustDrive`다. 새 엔진음의 루프와 PlayWhenSilent, 음악의 유한 재생과 원본 파일 MD5를 임포트 직후 확인했다. 팀원이 같은 결과를 내려면 Git 코드와 이 에셋들이 함께 필요하다. 팀원이 잠근 `DA_TrackRuntime`은 이번 인계에 포함되지 않는다. 세 아이템의 최종 로컬 파일 SHA-256은 아래와 같다.
+로컬 에셋 인계 대상은 19개다. 기존 변경 14개는 `DA_Item_{Booster,GrowPotion,Hammer,MineLayer,MortarLauncher}`, `WBP_MatchResults`, `FXS_MW_Speed_Boost_d1206123`, `Content/Shared/Audio/Racing`의 SoundWave 6개와 `SW_MW_EngineExhaustDrive`다. 후속 작업에서 Niagara 시스템 3개, `Content/Levels/L_Dev_Drive.umap`, `Content/UI/Common/Slate/ItemSlotGlass.svg`를 더했다. 에셋 기준 UVCS는 cs:115이며, 이 목록의 새 바이너리와 SVG 전달은 미완료다. 새 엔진음의 루프와 PlayWhenSilent, 음악의 유한 재생과 원본 파일 MD5는 임포트 직후 확인했다. 팀원이 잠근 `DA_TrackRuntime`은 이번 인계 범위 밖이다. 변경된 주요 로컬 파일의 SHA-256은 아래와 같다.
 
 | 에셋 | SHA-256 |
 |---|---|
 | `DA_Item_Hammer.uasset` | `a8c5efc1099c0b1e6734ce5df9afa2983c68f93206800d855fe1dae2baccf1c1` |
 | `DA_Item_MineLayer.uasset` | `bd5cb56b18afaca207e2eb03ad2aedf29e7133492e692ec7bd5cad62e363a319` |
 | `DA_Item_MortarLauncher.uasset` | `7de50a3376dabe44b7f60dfade5b04da16536ac714446704d601f4b8192e59a7` |
+| `FXS_MW_HammerStrike.uasset` | `54de088a2fd576cc3c4f35eb1a081ebea793f7dd6e8e7de1ee4d87e3ffb77c3a` |
+| `FXS_MW_MineBlast.uasset` | `7d48b81066b9a3389ec5aa3801d210721ced86da1f941d9dcccfb7c7396aff37` |
+| `FXS_MW_MortarBlast.uasset` | `9aab9df2349df7671830163e259e46fd18d8c0b1b1cef42bb55c11c4e8b33bd3` |
+| `L_Dev_Drive.umap` | `1bb5abac5ccc39c3403870a24c486d9c0e98f2af31cbe9295966def1a06d6278` |
+| `ItemSlotGlass.svg` | `38e78e7b97cd9d5bd60900dd44dc87610705e26fd6abf0b8e4b4ca5881ae6726` |
 
 로컬 원시 기록은 `Saved/RacePlaytest20261202`에 있다. 3배 조정 후 Win64 Development Editor 빌드는 `TripledBuild.log`에서 47.89초 만에 성공했다. 초기 에셋 작성 기록은 `AssetEdits.log`, 세 아이템의 저장 로그는 `ImpactX3.log`다. `impact-x3-before.json`, `impact-x3-apply.json`, `impact-x3-after.json`에 조정 전 값, 저장한 에셋 3개, 저장 후 읽은 값이 각각 남아 있다. 최신 자동화 상세는 `x3-automation/index.json`, PIE 피격과 바운드는 `x3-mortar-results.json`, `x3-mine-hammer-results.json`, `x3-observed-scales.json`에서 확인할 수 있다. 음원 해시와 길이는 `audio-verified.json`에 있다.
+
+슬롯 복구 후 Editor 빌드는 `SpriteBuild.log`에서 성공했다. 같은 9건을 최종 코드에서 재실행해 모두 통과했다. 자세한 결과는 `final-item-wall-automation/index.json`이다. 후속 3인 PIE의 로그는 `FinalItemWallPIE.log`, 원격 차주의 실제 상자 획득은 `restored-slot-run/events.jsonl`에 있다. 새 시스템으로 다시 실행한 박격포·망치·지뢰의 세 월드 기록은 `final-mortar-network.json`과 `final-hammer-mine-network.json`이다.

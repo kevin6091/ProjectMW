@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+      "walls": [],
+      "pawn_xyz_cm": [
+        -2620.0009206390373,
+        -549.9989064550175,
+        6093.4999884441495
+      ]
+    },
+    {
+      "world": "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive",
+      "walls": [],
+      "pawn_xyz_cm": [
+        -2620.0,
+        450.0,
+        6049.482225442
+      ]
+    },
+    {
+      "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+      "walls": [],
+      "pawn_xyz_cm": [
+        -2619.9928473527107,
+        1450.0000000007008,
+        6065.858368904044
+      ]
+    }
+  ],
+  "passed": true
+}

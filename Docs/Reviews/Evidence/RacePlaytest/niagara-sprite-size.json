@@ -1,0 +1,371 @@
+{
+  "FXS_MW_MortarBlast": {
+    "inputs_before": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 125.000,125.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 6.000,18.000",
+      "Aftercloud rapid Constants.Aftercloud.InitializeParticle.Sprite Size = 27.000,34.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 270.000,270.000",
+      "FallingEmbers rapid Constants.FallingEmbers.InitializeParticle.Sprite Size = 6.000,13.000",
+      "FireCore rapid Constants.FireCore.InitializeParticle.Sprite Size = 98.000,108.000",
+      "RollingSmoke rapid Constants.RollingSmoke.InitializeParticle.Sprite Size = 65.000,73.000",
+      "SurfaceImpact rapid Constants.SurfaceImpact.InitializeParticle.Sprite Size = 148.000,148.000",
+      "HeavyDebris rapid Constants.HeavyDebris.InitializeParticle.Sprite Size = 12.000,21.000"
+    ],
+    "particles_before": {
+      "Flash": [
+        [
+          125.0,
+          125.0
+        ]
+      ],
+      "Fragments": [
+        [
+          6.0,
+          18.0
+        ]
+      ],
+      "Aftercloud": [
+        [
+          27.0,
+          34.0
+        ]
+      ],
+      "PressureRing": [
+        [
+          270.0,
+          270.0
+        ]
+      ],
+      "FallingEmbers": [
+        [
+          6.0,
+          13.0
+        ]
+      ],
+      "FireCore": [
+        [
+          98.0,
+          108.0
+        ]
+      ],
+      "RollingSmoke": [
+        [
+          65.0,
+          73.0
+        ]
+      ],
+      "SurfaceImpact": [
+        [
+          148.0,
+          148.0
+        ]
+      ],
+      "HeavyDebris": [
+        [
+          12.0,
+          21.0
+        ]
+      ]
+    },
+    "write": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 125.000,125.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 6.000,18.000",
+      "Aftercloud rapid Constants.Aftercloud.InitializeParticle.Sprite Size = 27.000,34.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 270.000,270.000",
+      "FallingEmbers rapid Constants.FallingEmbers.InitializeParticle.Sprite Size = 6.000,13.000",
+      "FireCore rapid Constants.FireCore.InitializeParticle.Sprite Size = 98.000,108.000",
+      "RollingSmoke rapid Constants.RollingSmoke.InitializeParticle.Sprite Size = 65.000,73.000",
+      "SurfaceImpact rapid Constants.SurfaceImpact.InitializeParticle.Sprite Size = 148.000,148.000",
+      "HeavyDebris rapid Constants.HeavyDebris.InitializeParticle.Sprite Size = 12.000,21.000",
+      "APPLIED"
+    ],
+    "inputs_after": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 375.000,375.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 18.000,54.000",
+      "Aftercloud rapid Constants.Aftercloud.InitializeParticle.Sprite Size = 81.000,102.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 810.000,810.000",
+      "FallingEmbers rapid Constants.FallingEmbers.InitializeParticle.Sprite Size = 18.000,39.000",
+      "FireCore rapid Constants.FireCore.InitializeParticle.Sprite Size = 294.000,324.000",
+      "RollingSmoke rapid Constants.RollingSmoke.InitializeParticle.Sprite Size = 195.000,219.000",
+      "SurfaceImpact rapid Constants.SurfaceImpact.InitializeParticle.Sprite Size = 444.000,444.000",
+      "HeavyDebris rapid Constants.HeavyDebris.InitializeParticle.Sprite Size = 36.000,63.000"
+    ],
+    "particles_after": {
+      "Flash": [
+        [
+          375.0,
+          375.0
+        ]
+      ],
+      "Fragments": [
+        [
+          18.0,
+          54.0
+        ]
+      ],
+      "Aftercloud": [
+        [
+          81.0,
+          102.0
+        ]
+      ],
+      "PressureRing": [
+        [
+          810.0,
+          810.0
+        ]
+      ],
+      "FallingEmbers": [
+        [
+          18.0,
+          39.0
+        ]
+      ],
+      "FireCore": [
+        [
+          294.0,
+          324.0
+        ]
+      ],
+      "RollingSmoke": [
+        [
+          195.0,
+          219.0
+        ]
+      ],
+      "SurfaceImpact": [
+        [
+          444.0,
+          444.0
+        ]
+      ],
+      "HeavyDebris": [
+        [
+          36.0,
+          63.0
+        ]
+      ]
+    }
+  },
+  "FXS_MW_HammerStrike": {
+    "inputs_before": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 54.000,54.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 6.000,18.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 160.000,160.000",
+      "TrailingVapor rapid Constants.TrailingVapor.InitializeParticle.Sprite Size = 22.000,27.000",
+      "SurfaceImpact rapid Constants.SurfaceImpact.InitializeParticle.Sprite Size = 98.000,98.000",
+      "Ricochet rapid Constants.Ricochet.InitializeParticle.Sprite Size = 5.000,14.000"
+    ],
+    "particles_before": {
+      "Flash": [
+        [
+          54.0,
+          54.0
+        ]
+      ],
+      "Fragments": [
+        [
+          6.0,
+          18.0
+        ]
+      ],
+      "PressureRing": [
+        [
+          160.0,
+          160.0
+        ]
+      ],
+      "TrailingVapor": [
+        [
+          22.0,
+          27.0
+        ]
+      ],
+      "SurfaceImpact": [
+        [
+          98.0,
+          98.0
+        ]
+      ],
+      "Ricochet": [
+        [
+          5.0,
+          14.0
+        ]
+      ]
+    },
+    "write": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 54.000,54.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 6.000,18.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 160.000,160.000",
+      "TrailingVapor rapid Constants.TrailingVapor.InitializeParticle.Sprite Size = 22.000,27.000",
+      "SurfaceImpact rapid Constants.SurfaceImpact.InitializeParticle.Sprite Size = 98.000,98.000",
+      "Ricochet rapid Constants.Ricochet.InitializeParticle.Sprite Size = 5.000,14.000",
+      "APPLIED"
+    ],
+    "inputs_after": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 162.000,162.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 18.000,54.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 480.000,480.000",
+      "TrailingVapor rapid Constants.TrailingVapor.InitializeParticle.Sprite Size = 66.000,81.000",
+      "SurfaceImpact rapid Constants.SurfaceImpact.InitializeParticle.Sprite Size = 294.000,294.000",
+      "Ricochet rapid Constants.Ricochet.InitializeParticle.Sprite Size = 15.000,42.000"
+    ],
+    "particles_after": {
+      "Flash": [
+        [
+          162.0,
+          162.0
+        ]
+      ],
+      "Fragments": [
+        [
+          18.0,
+          54.0
+        ]
+      ],
+      "PressureRing": [
+        [
+          480.0,
+          480.0
+        ]
+      ],
+      "TrailingVapor": [
+        [
+          66.0,
+          81.0
+        ]
+      ],
+      "SurfaceImpact": [
+        [
+          294.0,
+          294.0
+        ]
+      ],
+      "Ricochet": [
+        [
+          15.0,
+          42.0
+        ]
+      ]
+    }
+  },
+  "FXS_MW_MineBlast": {
+    "inputs_before": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 104.000,104.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 6.000,18.000",
+      "Aftercloud rapid Constants.Aftercloud.InitializeParticle.Sprite Size = 27.000,34.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 215.000,215.000",
+      "FallingEmbers rapid Constants.FallingEmbers.InitializeParticle.Sprite Size = 6.000,13.000",
+      "FireCore rapid Constants.FireCore.InitializeParticle.Sprite Size = 98.000,108.000",
+      "RollingSmoke rapid Constants.RollingSmoke.InitializeParticle.Sprite Size = 65.000,73.000"
+    ],
+    "particles_before": {
+      "Flash": [
+        [
+          104.0,
+          104.0
+        ]
+      ],
+      "Fragments": [
+        [
+          6.0,
+          18.0
+        ]
+      ],
+      "Aftercloud": [
+        [
+          27.0,
+          34.0
+        ]
+      ],
+      "PressureRing": [
+        [
+          215.0,
+          215.0
+        ]
+      ],
+      "FallingEmbers": [
+        [
+          6.0,
+          13.0
+        ]
+      ],
+      "FireCore": [
+        [
+          98.0,
+          108.0
+        ]
+      ],
+      "RollingSmoke": [
+        [
+          65.0,
+          73.0
+        ]
+      ]
+    },
+    "write": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 104.000,104.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 6.000,18.000",
+      "Aftercloud rapid Constants.Aftercloud.InitializeParticle.Sprite Size = 27.000,34.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 215.000,215.000",
+      "FallingEmbers rapid Constants.FallingEmbers.InitializeParticle.Sprite Size = 6.000,13.000",
+      "FireCore rapid Constants.FireCore.InitializeParticle.Sprite Size = 98.000,108.000",
+      "RollingSmoke rapid Constants.RollingSmoke.InitializeParticle.Sprite Size = 65.000,73.000",
+      "APPLIED"
+    ],
+    "inputs_after": [
+      "Flash rapid Constants.Flash.InitializeParticle.Sprite Size = 312.000,312.000",
+      "Fragments rapid Constants.Fragments.InitializeParticle.Sprite Size = 18.000,54.000",
+      "Aftercloud rapid Constants.Aftercloud.InitializeParticle.Sprite Size = 81.000,102.000",
+      "PressureRing rapid Constants.PressureRing.InitializeParticle.Sprite Size = 645.000,645.000",
+      "FallingEmbers rapid Constants.FallingEmbers.InitializeParticle.Sprite Size = 18.000,39.000",
+      "FireCore rapid Constants.FireCore.InitializeParticle.Sprite Size = 294.000,324.000",
+      "RollingSmoke rapid Constants.RollingSmoke.InitializeParticle.Sprite Size = 195.000,219.000"
+    ],
+    "particles_after": {
+      "Flash": [
+        [
+          312.0,
+          312.0
+        ]
+      ],
+      "Fragments": [
+        [
+          18.0,
+          54.0
+        ]
+      ],
+      "Aftercloud": [
+        [
+          81.0,
+          102.0
+        ]
+      ],
+      "PressureRing": [
+        [
+          645.0,
+          645.0
+        ]
+      ],
+      "FallingEmbers": [
+        [
+          18.0,
+          39.0
+        ]
+      ],
+      "FireCore": [
+        [
+          294.0,
+          324.0
+        ]
+      ],
+      "RollingSmoke": [
+        [
+          195.0,
+          219.0
+        ]
+      ]
+    }
+  }
+}
