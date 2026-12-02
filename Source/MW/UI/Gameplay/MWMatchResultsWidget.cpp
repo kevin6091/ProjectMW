@@ -34,10 +34,13 @@
 #include "SceneView.h"
 #include "System/GameState/MWGameplayGameState.h"
 #include "System/MWAssetManager.h"
+#include "System/MWGameInstance.h"
 #include "System/MWPlayerState.h"
 #include "TimerManager.h"
 #include "UI/Common/MWParticipantPalette.h"
 #include "UI/Gameplay/MWArrivalScreen.h"
+#include "UI/Gameplay/MWGameplaySign.h"
+#include "Widgets/Layout/SConstraintCanvas.h"
 #include "UI/VehicleSelection/MWVehicleSelectionWidget.h"
 
 #include <type_traits>
@@ -288,6 +291,34 @@ void UMWMatchResultRowWidget::SetTallyScore(int32 Score, int32 Target)
             }
         }
     }
+}
+
+TSharedRef<SWidget> UMWMatchResultsWidget::RebuildWidget()
+{
+    TSharedRef<SWidget> ResultsContent = Super::RebuildWidget();
+    if (IsDesignTime())
+    {
+        return ResultsContent;
+    }
+
+    // 리슨 호스트의 종료는 참가자 전원에게 영향을 주므로 로비와 같이 버튼 이름을 구분한다.
+    const bool bHost = GetWorld() && GetWorld()->GetNetMode() == NM_ListenServer;
+    LeaveRoomButton = FMWGameplayUIArt().ActionButton(
+        bHost ? LOCTEXT("CloseFinishedRoom", "방 종료") : LOCTEXT("LeaveFinishedRoom", "방 나가기"),
+        FOnClicked::CreateUObject(this, &ThisClass::LeaveFinishedRoom));
+    LeaveRoomButton->SetVisibility(Screen == EMWMatchResultsScreen::Standings ? EVisibility::Visible : EVisibility::Collapsed);
+
+    // 원래 시상 위젯은 전체 화면을 차지하고, 버튼은 같은 DPI 공간의 상대 앵커에 놓는다.
+    return SNew(SConstraintCanvas).Visibility(EVisibility::SelfHitTestInvisible)
+        + SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f))[ResultsContent]
+        + SConstraintCanvas::Slot().Anchors(FAnchors(StandingsExitAnchor.X, StandingsExitAnchor.Y))
+            .Alignment(FVector2D(1.f, 1.f)).Offset(FMargin(0.f)).AutoSize(true).ZOrder(1.f)[LeaveRoomButton.ToSharedRef()];
+}
+
+void UMWMatchResultsWidget::ReleaseSlateResources(bool bReleaseChildren)
+{
+    Super::ReleaseSlateResources(bReleaseChildren);
+    LeaveRoomButton.Reset();
 }
 
 void UMWMatchResultsWidget::NativeDestruct()
@@ -1203,8 +1234,24 @@ void UMWMatchResultsWidget::ShowStandings()
         Card->SetPodiumEntry(1.f, 1.f, 1.f, 1.f, FVector2D::ZeroVector, FVector2D::ZeroVector);
     }
     Screen = EMWMatchResultsScreen::Standings;
+    SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    if (LeaveRoomButton) LeaveRoomButton->SetVisibility(EVisibility::Visible);
+    if (APlayerController* Controller = GetOwningPlayer()) RestoreInput(*Controller);
     UE_LOG(LogMWMatchResults, Log, TEXT("World=%s Screen=Standings WinnerVehicle=%d"),
         *GetWorld()->GetOutermost()->GetName(), WinnerShowcase.IsValid());
+}
+
+FReply UMWMatchResultsWidget::LeaveFinishedRoom()
+{
+    const auto* State = GetWorld() ? GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
+    auto* Game = GetGameInstance<UMWGameInstance>();
+    if (Screen == EMWMatchResultsScreen::Standings && State && State->GetRoomPhase() == EMWRoomPhase::MatchResults
+        && Game && Game->GetSessionState() != EMWSessionState::Leaving)
+    {
+        // 세션 정리와 타이틀 이동은 로비가 사용하는 연결 서비스에 한 번만 위임한다.
+        Game->RequestLeaveRoom();
+    }
+    return FReply::Handled();
 }
 
 bool UMWMatchResultsWidget::RestoreInput(APlayerController& Controller)
@@ -1220,9 +1267,17 @@ bool UMWMatchResultsWidget::RestoreInput(APlayerController& Controller)
     }
     FInputModeUIOnly Mode;
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-    Mode.SetWidgetToFocus(TakeWidget());
+    const bool bCanLeave = Screen == EMWMatchResultsScreen::Standings && LeaveRoomButton.IsValid();
+    if (bCanLeave)
+    {
+        Mode.SetWidgetToFocus(LeaveRoomButton);
+    }
+    else
+    {
+        Mode.SetWidgetToFocus(TakeWidget());
+    }
     Controller.SetInputMode(Mode);
-    Controller.bShowMouseCursor = false;
+    Controller.bShowMouseCursor = bCanLeave;
     return true;
 }
 

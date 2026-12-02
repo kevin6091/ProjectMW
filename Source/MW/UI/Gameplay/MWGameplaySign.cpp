@@ -82,20 +82,21 @@ void SMWGameplayPanel::Construct(const FArguments& Args)
                                       22.f)[SNew(SImage).Image(Art.BoltBrush())]]]];
 }
 
+TSharedRef<SButton> FMWGameplayUIArt::ActionButton(const FText& Label, FOnClicked Callback) const
+{
+    return SNew(SButton)
+        .HAlign(HAlign_Center).VAlign(VAlign_Center)
+        .ContentPadding(FMargin(32.f, 10.f)).ButtonColorAndOpacity(FLinearColor::FromSRGBColor(FColor(20, 65, 98)))
+        .OnClicked(Callback)
+        [SNew(STextBlock).Font(Font(31.f)).ColorAndOpacity(FLinearColor::White).Text(Label)];
+}
+
 TSharedRef<SWidget> MWGameplayUI::RecoveryPanel(const FText& Message, const FText& RetryLabel, FOnClicked Retry,
     const FText& LeaveLabel, FOnClicked Leave, bool bCanRetry, TSharedPtr<SButton>& InitialFocus)
 {
     FMWGameplayUIArt Art;
-    const auto Action = [&Art](const FText& Label, FOnClicked Callback)
-    {
-        return SNew(SButton)
-            .HAlign(HAlign_Center).VAlign(VAlign_Center)
-            .ContentPadding(FMargin(32.f, 10.f)).ButtonColorAndOpacity(FLinearColor::FromSRGBColor(FColor(20, 65, 98)))
-            .OnClicked(Callback)
-            [SNew(STextBlock).Font(Art.Font(31.f)).ColorAndOpacity(FLinearColor::White).Text(Label)];
-    };
-    auto RetryButton = Action(RetryLabel, Retry);
-    auto LeaveButton = Action(LeaveLabel, Leave);
+    auto RetryButton = Art.ActionButton(RetryLabel, Retry);
+    auto LeaveButton = Art.ActionButton(LeaveLabel, Leave);
     // 재시도할 수 없는 오류에서도 키보드로 보이는 버튼에 바로 접근할 수 있게 한다.
     InitialFocus = bCanRetry ? RetryButton : LeaveButton;
     RetryButton->SetVisibility(bCanRetry ? EVisibility::Visible : EVisibility::Collapsed);

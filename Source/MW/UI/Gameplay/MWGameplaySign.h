@@ -39,6 +39,9 @@ struct MW_API FMWGameplayUIArt
     // 프로젝트의 공통 글꼴을 사용하고 자원이 없을 때만 기존 대체 글꼴로 표시한다.
     FSlateFontInfo Font(float Size) const;
 
+    // 복구 안내와 결승 순위가 같은 버튼의 글꼴·색·포커스 스타일을 사용한다.
+    TSharedRef<SButton> ActionButton(const FText& Label, FOnClicked Callback) const;
+
     // 공통 볼트 자원을 우선 사용하고 누락된 경우에만 기존 벡터 대체 표시를 반환한다.
     const FSlateBrush* BoltBrush() const;
 
