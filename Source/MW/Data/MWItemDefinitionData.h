@@ -203,6 +203,10 @@ struct FMWItemPresentationData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TSoftObjectPtr<USoundBase> UseSound;
 
+	// 발사 시작 연출을 마친 뒤 효과가 끝날 때까지 장착물에서 재생한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<USoundBase> LoopSound;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TSoftObjectPtr<USoundBase> ImpactSound;
 

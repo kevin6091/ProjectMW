@@ -5,8 +5,10 @@
 #include "Data/MWItemDefinitionData.h"
 #include "Engine/World.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
+#include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
 AMWPlacedMine::AMWPlacedMine()
@@ -68,7 +70,17 @@ void AMWPlacedMine::BeginPlay()
 void AMWPlacedMine::Arm()
 {
     bArmed = true;
+    // 활성화 즉시 이미 위에 선 차량이 밟을 수 있어 무장 신호를 먼저 보낸다.
+    MulticastPlayArmedSound();
     Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+void AMWPlacedMine::MulticastPlayArmedSound_Implementation()
+{
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        UGameplayStatics::PlaySoundAtLocation(this, ArmedSound.LoadSynchronous(), GetActorLocation());
+    }
 }
 
 void AMWPlacedMine::HandleOverlap(UPrimitiveComponent*, AActor* OtherActor, UPrimitiveComponent*, int32, bool, const FHitResult&)
@@ -94,6 +106,7 @@ void AMWPlacedMine::MulticastExplode_Implementation()
 {
     if (GetNetMode() != NM_DedicatedServer)
     {
+        UGameplayStatics::PlaySoundAtLocation(this, ExplosionSound.LoadSynchronous(), GetActorLocation());
         if (UNiagaraSystem* Effect = ExplosionEffect.LoadSynchronous())
         {
             UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, GetActorLocation(), GetActorRotation());

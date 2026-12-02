@@ -4,6 +4,7 @@
 #include "Data/MWItemDefinitionData.h"
 #include "Gameplay/Items/MWCoursePickupSettings.h"
 #include "Gameplay/Items/MWPlacedMine.h"
+#include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "UI/Gameplay/MWArrivalScreen.h"
 
 void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetPlatforms,
@@ -31,6 +32,11 @@ void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetP
     const auto* Mine = GetDefault<AMWPlacedMine>();
     AddPackage(Mine->MineVisualClass.ToSoftObjectPath());
     AddPackage(Mine->ExplosionEffect.ToSoftObjectPath());
+    AddPackage(Mine->ArmedSound.ToSoftObjectPath());
+    AddPackage(Mine->ExplosionSound.ToSoftObjectPath());
+    const auto* Mount = GetDefault<AMWMountedItemPresentation>();
+    AddPackage(Mount->AttachSound.ToSoftObjectPath());
+    AddPackage(Mount->DetachSound.ToSoftObjectPath());
     for (const TSoftObjectPtr<UMWAssetData>& Reference : StartupAssetDataAdditions)
     {
         AddPackage(Reference.ToSoftObjectPath());
@@ -45,7 +51,7 @@ void UMWAssetManager::ModifyCook(TConstArrayView<const ITargetPlatform*> TargetP
                     for (const FSoftObjectPath& Path : {Item->Icon.ToSoftObjectPath(), Art.VisualClass.ToSoftObjectPath(),
                         Art.Attach.ToSoftObjectPath(), Art.Use.ToSoftObjectPath(), Art.Loop.ToSoftObjectPath(),
                         Art.Detach.ToSoftObjectPath(), Art.UseSound.ToSoftObjectPath(), Art.ImpactSound.ToSoftObjectPath(),
-                        Art.ExhaustMesh.ToSoftObjectPath()})
+                        Art.LoopSound.ToSoftObjectPath(), Art.ExhaustMesh.ToSoftObjectPath()})
                     {
                         AddPackage(Path);
                     }

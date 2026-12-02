@@ -145,7 +145,11 @@ bool AMWMountedItemPresentation::Start(AMWVehiclePawn& Vehicle, const UMWItemDef
     {
         return false;
     }
-    if (!bAnimateAttach)
+    if (bAnimateAttach)
+    {
+        PlayMountSound(*Visual, true);
+    }
+    else
     {
         // 같은 패킷으로 지급과 사용을 받으면 장착 끝 자세를 먼저 적용한다.
         FinishAttach();
@@ -269,10 +273,19 @@ void AMWMountedItemPresentation::Tick(float DeltaSeconds)
         Stage = EStage::Detach;
         if (PlaySequence(*DetachSequence))
         {
+            PlayMountSound(*Visual, false);
             return;
         }
     }
     Destroy();
+}
+
+void AMWMountedItemPresentation::PlayMountSound(AActor& MountedVisual, bool bAttaching)
+{
+    // 장착 동작을 표시한 창에서만 공통 효과음을 낸다. 맵 이동으로 외형을 폐기할 때는 호출하지 않는다.
+    const auto* Defaults = GetDefault<AMWMountedItemPresentation>();
+    const auto& Reference = bAttaching ? Defaults->AttachSound : Defaults->DetachSound;
+    UGameplayStatics::SpawnSoundAttached(Reference.LoadSynchronous(), MountedVisual.GetRootComponent());
 }
 
 void AMWMountedItemPresentation::PlayImpactSound()

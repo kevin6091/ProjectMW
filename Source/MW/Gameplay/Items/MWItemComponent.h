@@ -22,6 +22,7 @@ class USceneComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USoundBase;
+class UAudioComponent;
 
 // 차량별 부스터 장착 기본값이다. 좌표는 Pawn 로컬 cm이며 BP override가 우선한다.
 USTRUCT()
@@ -257,6 +258,9 @@ private:
 
     UPROPERTY()
     TObjectPtr<USoundBase> BoosterFireSound;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAudioComponent> BoosterLoopAudio;
 
     UPROPERTY(Transient)
     TObjectPtr<AActor> BoosterVisual;
