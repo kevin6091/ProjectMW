@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Components/Widget.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "MWItemGlassWidget.generated.h"
 
 class UMaterialInterface;
@@ -22,5 +23,7 @@ protected:
 private:
     TSharedPtr<class SImage> Image;
     FSlateBrush MaterialBrush;
+    FSlateRoundedBoxBrush MissingGlassBrush{
+        FLinearColor(0.03f, 0.06f, 0.07f, 0.85f), 20.f, FLinearColor(0.40f, 0.49f, 0.46f, 0.9f), 3.f};
     TSharedPtr<FSlateBrush> VectorBrush;
 };

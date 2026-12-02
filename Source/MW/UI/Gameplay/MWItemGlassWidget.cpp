@@ -16,8 +16,7 @@ TSharedRef<SWidget> UMWItemGlassWidget::RebuildWidget()
     }
     else if (!Material)
     {
-        // 기본 유리가 빠졌을 때 실패한 브러시가 흰 사각형을 그려도 아이콘이 가려지지 않게 한다.
-        UE_LOG(LogMWInGameUI, Warning, TEXT("아이템 슬롯 유리 SVG를 읽을 수 없습니다. %s"), *VectorPath);
+        UE_LOG(LogDefault, Warning, TEXT("아이템 슬롯 유리 SVG가 없어 기본 배경을 표시합니다. %s"), *VectorPath);
     }
     return SAssignNew(Image, SImage);
 }
@@ -26,7 +25,9 @@ void UMWItemGlassWidget::SynchronizeProperties()
     Super::SynchronizeProperties();
     if (!Image) return;
     MaterialBrush.SetResourceObject(Material);
-    Image->SetImage(Material ? &MaterialBrush : VectorBrush.Get());
+    // 에셋 동기화 전에도 빈 슬롯 윤곽과 아이콘의 위치를 유지한다.
+    const FSlateBrush* GlassBrush = VectorBrush ? VectorBrush.Get() : &MissingGlassBrush;
+    Image->SetImage(Material ? &MaterialBrush : GlassBrush);
     Image->SetColorAndOpacity(Tint);
     // 그림자가 슬롯 하단으로만 늘어나도록 위쪽을 기준점으로 둔다.
     Image->SetRenderTransformPivot(FVector2D::ZeroVector);
