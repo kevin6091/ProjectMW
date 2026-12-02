@@ -1,0 +1,178 @@
+{
+  "run": "clearance-final",
+  "driver_events": [
+    {
+      "event": "ready",
+      "utc_s": 1796185352.204804,
+      "players": 3
+    },
+    {
+      "event": "start",
+      "utc_s": 1796185352.2063198
+    },
+    {
+      "event": "vehicles",
+      "utc_s": 1796185352.4044545,
+      "selected": [
+        "FRED",
+        "DOUG",
+        "MAMMOTH"
+      ]
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185370.6990798,
+      "member": 1,
+      "port": 0,
+      "revision": 1
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185371.1747453,
+      "member": 2,
+      "port": 0,
+      "revision": 2
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185371.648515,
+      "member": 2,
+      "port": 1,
+      "revision": 2
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185372.1068387,
+      "member": 2,
+      "port": 2,
+      "revision": 2
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185381.2875373,
+      "member": 1,
+      "port": 0,
+      "revision": 3
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185381.7261639,
+      "member": 2,
+      "port": 0,
+      "revision": 4
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185382.2111752,
+      "member": 2,
+      "port": 1,
+      "revision": 4
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185382.688285,
+      "member": 2,
+      "port": 2,
+      "revision": 4
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185387.6134212,
+      "member": 3,
+      "port": 0,
+      "revision": 5
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185388.0681317,
+      "member": 3,
+      "port": 1,
+      "revision": 5
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185388.5389175,
+      "member": 3,
+      "port": 2,
+      "revision": 5
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185457.9506161,
+      "member": 1,
+      "port": 0,
+      "revision": 8
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185458.4270406,
+      "member": 2,
+      "port": 0,
+      "revision": 9
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185458.8805597,
+      "member": 2,
+      "port": 1,
+      "revision": 9
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185459.3610322,
+      "member": 2,
+      "port": 2,
+      "revision": 9
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185459.9699025,
+      "member": 2,
+      "port": 0,
+      "revision": 10
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185460.427296,
+      "member": 2,
+      "port": 1,
+      "revision": 10
+    },
+    {
+      "event": "placement_request",
+      "utc_s": 1796185460.8791385,
+      "member": 2,
+      "port": 2,
+      "revision": 10
+    }
+  ],
+  "server": [
+    "[2026.12.02-04.22.44:325][577]LogMWServer: [MWTrackSelection] Session=1 Revision=1 Request=1 Offer=3 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.22.47:777][781]LogMWServer: [MWTrackSelection] Session=1 Revision=1 Request=1 Offer=6 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.22.50:640][948]LogMWServer: [MWTrackSelection] Session=1 Revision=1 Request=1 Offer=4 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.22.50:698][948]Called 'ServerPlaceTrack 1 1 (CursorLocation=(X=-1989.6249016491556,Y=2700.005098351279,Z=3655.75),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=1,PortIndex=0),SourcePort=0)' on instance '/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.22.51:174][970]Called 'ServerPlaceTrack 1 2 (CursorLocation=(X=-4239.64010927934,Y=-1549.989948434123,Z=1311.5),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=2,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.22.51:648][995]Called 'ServerPlaceTrack 1 2 (CursorLocation=(X=-4239.64010927934,Y=-1549.9903934051454,Z=1311.5),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=2,PortIndex=1),SourcePort=1)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.22.52:106][ 21]Called 'ServerPlaceTrack 1 2 (CursorLocation=(X=-4239.64010927934,Y=-1549.989948434123,Z=1311.5),bSnapRequested=True,bRecoverBlocked=True,Target=(PieceId=2,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.22.58:862][351]LogMWServer: [MWTrackSelection] Session=2 Revision=1 Request=2 Offer=3 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.23.00:501][443]LogMWServer: [MWTrackSelection] Session=2 Revision=1 Request=2 Offer=6 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.23.01:142][481]LogMWServer: [MWTrackSelection] Session=2 Revision=1 Request=2 Offer=2 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.23.01:285][481]Called 'ServerPlaceTrack 2 3 (CursorLocation=(X=8260.389726171657,Y=449.99992413723294,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=1,PortIndex=0),SourcePort=0)' on instance '/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.23.01:725][497]Called 'ServerPlaceTrack 2 4 (CursorLocation=(X=27060.3896303317,Y=450.00224051571377,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=2,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.23.02:209][522]Called 'ServerPlaceTrack 2 4 (CursorLocation=(X=27060.389630331687,Y=450.0015011792252,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=2,PortIndex=1),SourcePort=1)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.23.02:686][551]Called 'ServerPlaceTrack 2 4 (CursorLocation=(X=27060.3896303317,Y=450.00224051571377,Z=6000.0),bSnapRequested=True,bRecoverBlocked=True,Target=(PieceId=2,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.23.07:613][825]Called 'ServerPlaceTrack 2 5 (CursorLocation=(X=40360.38991442825,Y=450.0055888353395,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=3,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.23.08:068][848]Called 'ServerPlaceTrack 2 5 (CursorLocation=(X=40360.38991442825,Y=450.0054176926342,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=3,PortIndex=1),SourcePort=1)' on instance '/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.23.08:537][876]Called 'ServerPlaceTrack 2 5 (CursorLocation=(X=40360.38991442825,Y=450.0055888353395,Z=6000.0),bSnapRequested=True,bRecoverBlocked=True,Target=(PieceId=3,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.24.11:992][ 58]LogMWServer: [MWTrackSelection] Session=3 Revision=1 Request=3 Offer=4 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.24.13:602][151]LogMWServer: [MWTrackSelection] Session=3 Revision=1 Request=3 Offer=2 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.24.17:817][404]LogMWServer: [MWTrackSelection] Session=3 Revision=1 Request=3 Offer=5 Accepted=1 Reason=EMWTrackSelectionRejectReason::None",
+    "[2026.12.02-04.24.17:950][404]Called 'ServerPlaceTrack 3 8 (CursorLocation=(X=48810.389796339485,Y=450.00799084390695,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=4,PortIndex=0),SourcePort=0)' on instance '/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.24.18:427][425]Called 'ServerPlaceTrack 3 9 (CursorLocation=(X=61260.38977751291,Y=450.0128594483071,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=5,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.24.18:879][447]Called 'ServerPlaceTrack 3 9 (CursorLocation=(X=61260.3897775129,Y=450.01241447726574,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=5,PortIndex=1),SourcePort=1)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.24.19:361][474]Called 'ServerPlaceTrack 3 9 (CursorLocation=(X=61260.38977751291,Y=450.0128594483071,Z=6000.0),bSnapRequested=True,bRecoverBlocked=True,Target=(PieceId=5,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.24.19:969][505]Called 'ServerPlaceTrack 3 10 (CursorLocation=(X=77260.38977751117,Y=450.02042151876634,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=6,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.24.20:427][529]Called 'ServerPlaceTrack 3 10 (CursorLocation=(X=77260.38977751117,Y=450.019976547725,Z=6000.0),bSnapRequested=True,bRecoverBlocked=False,Target=(PieceId=6,PortIndex=1),SourcePort=1)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)",
+    "[2026.12.02-04.24.20:879][554]Called 'ServerPlaceTrack 3 10 (CursorLocation=(X=77260.38977751117,Y=450.02042151876634,Z=6000.0),bSnapRequested=True,bRecoverBlocked=True,Target=(PieceId=6,PortIndex=1),SourcePort=0)' on instance '/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive:PersistentLevel.BP_MWGameplayPlayerController_C_0' (call succeeded)"
+  ]
+}

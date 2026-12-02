@@ -13,7 +13,7 @@
 
 선택판 가림 수정은 별도 브랜치 `fix/track-selection-occlusion@39b47b3`에 있다. 플레이어의 선택 카메라 앞 장식만 일시적으로 숨기고 배치 전환 때 복구하는 변경이다. 이번 음악 변경은 해당 브랜치 없이도 동작한다. [가림 검증 기록](../../Saved/TrackSelectionOcclusion/clearance-masks.jsonl)
 
-## 기믹 트랙과 독립 위협요소
+## 수정 전 cs:107에서 발견한 기믹 누락
 
 | 대상 | cs:107에서 확인한 실행 연결과 남은 검증 |
 | --- | --- |
@@ -24,7 +24,7 @@
 
 [트랙·위협요소 전수 목록](../../Saved/TrackGimmickAudit/catalog.json) · [소리와 Niagara 목록](../../Saved/MWFinalAudit/audit.json) · [카탈로그](../../Source/MW/Data/MWTrackDefinitionData.h) · [모션 및 트리거](../../Source/MW/Gameplay/Track/MWTrackRuntimeComponent.cpp) · [경기 전환](../../Source/MW/System/GameMode/MWGameplayGameMode.cpp) · [위협요소 배치 명세](../Shared/MakeWay_기획최종안.md)
 
-추첨에 남아 있는 네 트랙의 동작 복구와 독립 위협요소의 경기 연결은 출시 보류 항목이다. 시각 BP·효과음·Niagara가 서버에서 확정된 동일한 배치와 발동을 따라가는지 호스트와 두 클라이언트에서 확인해야 한다.
+이 표는 테마 음악을 검사했을 때의 기준선이다. 이후 스펀지·분할 다리, 시소·경고 발판을 복구해 서버와 두 클라이언트에서 측정했다. 최종 선택 규칙은 독립 위협요소를 제외하고 도로 여섯 개를 제시한다. 후속 검증의 범위와 한계는 [일반 경기 인계](RACE_FINAL_FOLLOWUP_VERIFICATION.md)와 [선택판 원본 대조](TRACK_SELECTION_BOARD_REFERENCE.md)에 기록했다.
 
 ## 검증
 

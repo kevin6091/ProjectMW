@@ -52,4 +52,4 @@
 | `Content/Gameplay/Items/Data/DA_Item_Booster.uasset` | `E896F22BE5ACE5B6EF15D96EE36995222E90CE7BE1B37055F0E33519FB7BB3DB` |
 | `Content/Gameplay/Items/Art/Audio/S_MW_Booster_Loop_c0e57cd0.uasset` | `D9C4477590A19E794B05EB73164D9FA15D07F3DE1BB46F1380FF8961DADFD442` |
 
-표의 램프 BP 해시는 가속 통과 주행을 기록한 시점의 값이다. 이후 같은 BP에 진입·이탈부 Niagara를 추가했다. 최종 인계 파일의 SHA-256은 별도 목록에 기록했다. [최종 에셋 해시](Evidence/RaceFinal/local-asset-sha256.json)
+표의 램프 BP 해시는 가속 통과 주행을 기록한 시점의 값이다. 이후 같은 BP에 진입·이탈부 Niagara를 추가했다. 최종 인계 파일의 SHA-256은 별도 목록에 기록했다. [최종 에셋 해시](Evidence/RaceFinal/uvcs-handoff.json)
