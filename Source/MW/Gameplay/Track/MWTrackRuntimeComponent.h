@@ -137,10 +137,10 @@ private:
     void SetTrainBell(bool bActive);
 
     // 복제된 시작 시각으로 발판 높이를 구하고 안전한 탑승자 사본에 이동량을 적용한다.
-    void UpdateLift(double Time, float DeltaTime);
+    void UpdateLift(double Time);
 
     // 원본 축·기준 자세·진행 시간으로 복구 트랙 부품을 움직인다.
-    void ApplyMotions(double Time, float GateAlpha);
+    void ApplyMotions(double Time, float GateAlpha, float DeltaTime);
 
     // 실제 롤러에 닿은 차량에 기존 표면 속도 API로 이동 효과를 전달한다.
     void ApplyRollers();
@@ -192,6 +192,10 @@ private:
 
     TWeakObjectPtr<UPrimitiveComponent> LiftRide;
 
+    TWeakObjectPtr<UPrimitiveComponent> LiftButton;
+
+    TWeakObjectPtr<UPrimitiveComponent> LiftButtonSurface;
+
     TWeakObjectPtr<UPrimitiveComponent> TrainHitbox;
 
     TWeakObjectPtr<UAudioComponent> Bell;
@@ -208,6 +212,14 @@ private:
     // 작동 시작은 서버가 결정하고 각 기기는 복제된 서버 시각으로 같은 높이를 계산한다.
     UPROPERTY(Replicated)
     double LiftActiveAt = -1;
+
+    // 버튼 입력과 발판 출발은 별개다. 눌림은 모든 창에 복제하고 탑승은 서버에서만 승인한다.
+    UPROPERTY(Replicated)
+    bool bLiftButtonPressed = false;
+
+    bool bLiftAwaitingRider = false;
+
+    float LiftButtonDepth = 0.f;
 
     float LiftHeight = 0;
 

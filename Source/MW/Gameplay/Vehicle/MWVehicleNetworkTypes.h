@@ -49,6 +49,13 @@ struct FMWVehicleDriveSnapshot
 	UPROPERTY()
 	FVector_NetQuantize10 Location = FVector::ZeroVector;
 
+	// 원격 표시는 이 샘플의 발판 이동량을 빼고 수신 월드의 현재 발판 이동량을 더한다.
+	UPROPERTY()
+	TWeakObjectPtr<AActor> TrackLiftBase;
+
+	UPROPERTY()
+	FVector_NetQuantize10 TrackLiftOffset = FVector::ZeroVector;
+
 	UPROPERTY()
 	FRotator Rotation = FRotator::ZeroRotator;
 

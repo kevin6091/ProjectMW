@@ -2,6 +2,7 @@
 
 #include "Gameplay/Track/MWTrackRuntimeComponent.h"
 
+#include "Algo/AnyOf.h"
 #include "Components/BoxComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -62,6 +63,7 @@ void UMWTrackRuntimeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(UMWTrackRuntimeComponent, LiftActiveAt);
+    DOREPLIFETIME(UMWTrackRuntimeComponent, bLiftButtonPressed);
 }
 
 // 탑승 관계·생성 컴포넌트·교통·음향을 정리해 이전 트랙 참조가 남지 않게 한다.
@@ -128,11 +130,25 @@ void UMWTrackRuntimeComponent::Configure(const FMWTrackDefinition& InData)
         {
             if (Motions.IsValidIndex(Shape.MotionIndex))
             {
-                Motions[Shape.MotionIndex].Parts.Add({Component, Shape.Local});
+                FMotion& Motion = Motions[Shape.MotionIndex];
+                if (Motion.Data.Type == EMWTrackMotion::LiftButton && Shape.Trigger == EMWTrackTrigger::None)
+                {
+                    // 이 접지면은 완전히 내려간 버튼의 높이에서만 켜고 버튼 이동을 따라가지 않는다.
+                    LiftButtonSurface = Component;
+                    RoadCollision.Remove(Component);
+                }
+                else
+                {
+                    Motion.Parts.Add({Component, Shape.Local});
+                }
             }
             if (Shape.Trigger == EMWTrackTrigger::LiftRide)
             {
                 LiftRide = Component;
+            }
+            else if (Shape.Trigger == EMWTrackTrigger::LiftButton)
+            {
+                LiftButton = Component;
             }
         }
     }
@@ -344,6 +360,10 @@ void UMWTrackRuntimeComponent::SetPreview(bool bInPreview)
     }
     if (bPreview)
     {
+        if (UPrimitiveComponent* Surface = LiftButtonSurface.Get())
+        {
+            Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        }
         ClearRiders();
         SetTrainActive(false);
         SetTrainBell(false);
@@ -416,24 +436,11 @@ void UMWTrackRuntimeComponent::OnTrigger(UPrimitiveComponent* Overlapped, AActor
             ->ApplyTrackBoost(Shape.Amount, Shape.Duration);
         break;
     case EMWTrackTrigger::LiftButton:
-        if (GetNetMode() != NM_Client && GetOwner()->HasAuthority())
+        if (GetOwner()->HasAuthority() && Vehicle->CanDrive() && LiftRide.IsValid() && !bLiftButtonPressed)
         {
-            const FMotion* Lift = Motions.FindByPredicate(
-                [](const FMotion& Motion)
-                {
-                    return Motion.Data.Type == EMWTrackMotion::Lift;
-                });
-            if (Lift && Lift->Data.Rate > 0.f && Lift->Data.Amount > 0.f)
-            {
-                const double Now = GetRaceTime();
-                const double CycleSeconds = 2.0 * Lift->Data.Amount / Lift->Data.Rate + Piece.LiftReturnDelay;
-                // 여러 충돌체나 플레이어의 중복 진입으로 진행 중인 승강기 시작 시각이 계속 밀리지 않게 한다.
-                if (LiftActiveAt < 0.0 || Now >= LiftActiveAt + CycleSeconds)
-                {
-                    LiftActiveAt = Now + FMath::Max(0.f, Piece.LiftDelay);
-                    GetOwner()->ForceNetUpdate();
-                }
-            }
+            bLiftAwaitingRider = true;
+            bLiftButtonPressed = true;
+            GetOwner()->ForceNetUpdate();
         }
         break;
     case EMWTrackTrigger::Start:
@@ -489,28 +496,71 @@ FVector UMWTrackRuntimeComponent::GetLiftWorldOffset() const
 }
 
 // 복제된 시작 시각으로 발판 높이를 구하고 안전한 탑승자 사본에 이동량을 적용한다.
-void UMWTrackRuntimeComponent::UpdateLift(double Time, float DeltaTime)
+void UMWTrackRuntimeComponent::UpdateLift(double Time)
 {
+    UPrimitiveComponent* Ride = LiftRide.Get();
+    FRiderTrigger* RiderTrigger = RiderTriggers.Find(Ride);
     const FMotion* Lift = Motions.FindByPredicate(
         [](const FMotion& Motion)
         {
             return Motion.Data.Type == EMWTrackMotion::Lift;
         });
-    if (!Lift || LiftActiveAt < 0 || Lift->Data.Rate <= 0.f || Lift->Data.Amount <= 0.f)
+    if (!Lift || !RiderTrigger || Lift->Data.Rate <= 0.f || Lift->Data.Amount <= 0.f)
+    {
+        return;
+    }
+    const double RiseSeconds = Lift->Data.Amount / Lift->Data.Rate;
+    const double ReturnAt = RiseSeconds + FMath::Max(0.f, Piece.LiftReturnDelay);
+    if (GetOwner()->HasAuthority() && bLiftButtonPressed)
+    {
+        if (bLiftAwaitingRider)
+        {
+            const auto* Zone = Cast<UBoxComponent>(Ride);
+            const bool bBoarded = Zone && Algo::AnyOf(RiderTrigger->Riders,
+                [Zone](const TWeakObjectPtr<AMWVehiclePawn>& Entry)
+                {
+                    const AMWVehiclePawn* Vehicle = Entry.Get();
+                    const auto* Hull = Vehicle ? Cast<UBoxComponent>(Vehicle->GetRootComponent()) : nullptr;
+                    const auto* Movement = Vehicle ? Cast<UMWVehicleMovementComponent>(Vehicle->GetMovementComponent()) : nullptr;
+                    if (!Hull || !Movement || !Movement->IsGrounded() || !Vehicle->CanDrive())
+                    {
+                        return false;
+                    }
+
+                    // 탑승 상자의 앞쪽에 차가 걸친 순간은 제외한다. 차체 전체가 발판 안에 있어야 출발한다.
+                    const FVector Extent = Hull->GetUnscaledBoxExtent();
+                    const FBox LocalHull = FBox(-Extent, Extent).TransformBy(
+                        Hull->GetComponentTransform().GetRelativeTransform(Zone->GetComponentTransform()));
+                    const FVector Max = Zone->GetUnscaledBoxExtent();
+                    return LocalHull.Min.X >= -Max.X && LocalHull.Max.X <= Max.X
+                        && LocalHull.Min.Y >= -Max.Y && LocalHull.Max.Y <= Max.Y;
+                });
+            if (bBoarded)
+            {
+                LiftActiveAt = Time + FMath::Max(0.f, Piece.LiftDelay);
+                bLiftAwaitingRider = false;
+                GetOwner()->ForceNetUpdate();
+            }
+        }
+        else if (Time >= LiftActiveAt + ReturnAt + RiseSeconds &&
+                 (!LiftButton.IsValid() || LiftButton->GetOverlapInfos().IsEmpty()))
+        {
+            bLiftButtonPressed = false;
+            GetOwner()->ForceNetUpdate();
+        }
+    }
+    if (LiftActiveAt < 0)
     {
         return;
     }
     const double Elapsed = Time - LiftActiveAt;
-    const double RiseSeconds = Lift->Data.Amount / Lift->Data.Rate;
-    const double ReturnAt = RiseSeconds + FMath::Max(0.f, Piece.LiftReturnDelay);
     const float PreviousHeight = LiftHeight;
     // 서버 기준 시작 시각에서 높이를 다시 계산하면 늦은 복제나 프레임 정지 뒤에도 같은 높이를 복원한다.
     // 각 기기에서 프레임 간격을 따로 누적하면 승강기 위치가 서로 어긋난다.
     const double Height =
         Elapsed <= ReturnAt ? Elapsed * Lift->Data.Rate : Lift->Data.Amount - (Elapsed - ReturnAt) * Lift->Data.Rate;
     LiftHeight = static_cast<float>(FMath::Clamp(Height, 0.0, static_cast<double>(Lift->Data.Amount)));
-    FRiderTrigger* RiderTrigger = RiderTriggers.Find(LiftRide.Get());
-    if (!RiderTrigger || FMath::IsNearlyEqual(LiftHeight, PreviousHeight))
+    if (FMath::IsNearlyEqual(LiftHeight, PreviousHeight))
     {
         return;
     }
@@ -529,20 +579,32 @@ void UMWTrackRuntimeComponent::UpdateLift(double Time, float DeltaTime)
     {
         if (AMWVehiclePawn* Vehicle = Rider.Get())
         {
-            // 원격 차량도 보간 시작 위치를 기록하기 전에 이번 프레임의 발판 이동량을 반영해야 한다.
-            Vehicle->AddActorWorldOffset(Delta, false, nullptr, ETeleportType::None);
+            // 발판과 함께 옮긴 뒤 차량의 표시 이력에도 같은 좌표 변화를 반영한다.
+            Vehicle->ApplyTrackLiftDelta(Delta);
         }
     }
 }
 
 // 원본 축·기준 자세·진행 시간으로 복구 트랙 부품을 움직인다.
-void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha)
+void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha, float DeltaTime)
 {
     for (const FMotion& Motion : Motions)
     {
         const FMWTrackMotionData& Data = Motion.Data;
         double Degrees = 0;
-        if (Data.Type == EMWTrackMotion::Barrier)
+        if (Data.Type == EMWTrackMotion::LiftButton)
+        {
+            LiftButtonDepth = FMath::FInterpConstantTo(LiftButtonDepth, bLiftButtonPressed ? Data.Amount : 0.f,
+                                                       DeltaTime, Data.Rate);
+            if (UPrimitiveComponent* Surface = LiftButtonSurface.Get())
+            {
+                const ECollisionEnabled::Type Collision = bLiftButtonPressed && LiftButtonDepth >= Data.Amount
+                    ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision;
+                if (Surface->GetCollisionEnabled() != Collision)
+                    Surface->SetCollisionEnabled(Collision);
+            }
+        }
+        else if (Data.Type == EMWTrackMotion::Barrier)
         {
             Degrees = Data.Amount * (1.f - GateAlpha);
         }
@@ -568,6 +630,10 @@ void UMWTrackRuntimeComponent::ApplyMotions(double Time, float GateAlpha)
             if (Data.Type == EMWTrackMotion::Lift)
             {
                 Pose.AddToTranslation(FVector(0, 0, LiftHeight));
+            }
+            else if (Data.Type == EMWTrackMotion::LiftButton)
+            {
+                Pose.AddToTranslation(-Data.Axis * LiftButtonDepth);
             }
             else
             {
@@ -821,8 +887,8 @@ void UMWTrackRuntimeComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
     {
         UpdateTraffic(Time);
     }
-    UpdateLift(Time, DeltaTime);
-    ApplyMotions(Time, GateAlpha);
+    UpdateLift(Time);
+    ApplyMotions(Time, GateAlpha, DeltaTime);
     ApplyRollers();
     UpdateStartSignals();
 }

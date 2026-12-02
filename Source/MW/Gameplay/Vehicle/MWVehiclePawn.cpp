@@ -844,6 +844,14 @@ void AMWVehiclePawn::ResetGroundVisual()
 	bGroundVisualInitialized = true;
 }
 
+void AMWVehiclePawn::ApplyTrackLiftDelta(const FVector& Delta)
+{
+	AddActorWorldOffset(Delta, false, nullptr, ETeleportType::None);
+	// 발판과 함께 움직인 거리는 서스펜션이 완충할 노면 높이 변화가 아니다.
+	PreviousVisualWorldLocation += Delta;
+	PreviousCollisionTransform.AddToTranslation(Delta);
+}
+
 void AMWVehiclePawn::UpdateGroundVisual(float DeltaTime)
 {
 	if (GetNetMode() == NM_DedicatedServer ||

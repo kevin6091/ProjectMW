@@ -34,7 +34,8 @@ enum class EMWTrackMotion : uint8
     Lift,
     Roller,
     Barrier,
-    TrafficGate
+    TrafficGate,
+    LiftButton
 };
 
 // 트랙 루트 기준 충돌·트리거 형상과 연결할 움직임 정보를 보관한다.

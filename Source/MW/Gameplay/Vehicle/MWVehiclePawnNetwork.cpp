@@ -2,6 +2,7 @@
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "Gameplay/Vehicle/MWVehicleSpringArmComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePresentationComponent.h"
+#include "Gameplay/Track/MWTrackRuntimeComponent.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -14,6 +15,19 @@
 
 namespace
 {
+const UMWTrackRuntimeComponent* FindSnapshotLift(const FMWVehicleDriveSnapshot& Snapshot)
+{
+	const AActor* Track = Snapshot.TrackLiftBase.Get();
+	return Track ? Track->FindComponentByClass<UMWTrackRuntimeComponent>() : nullptr;
+}
+
+FVector GetLiftPresentationLocation(const FMWVehicleDriveSnapshot& Snapshot)
+{
+	const UMWTrackRuntimeComponent* Lift = FindSnapshotLift(Snapshot);
+	return Lift ? FVector(Snapshot.Location) + Lift->GetLiftWorldOffset() - FVector(Snapshot.TrackLiftOffset)
+		: FVector(Snapshot.Location);
+}
+
 FVector ExtrapolateDriveLocation(const FVector& Location, const FVector& Velocity, double Lead, double PlanarLead)
 {
 	return Location + FVector(Velocity.X * PlanarLead, Velocity.Y * PlanarLead, Velocity.Z * Lead);
@@ -164,6 +178,8 @@ void AMWVehiclePawn::PublishDriveSnapshot(bool bNewStream)
 		&& Snapshot.bFinishCollisionDisabled == ServerDriveSnapshot.bFinishCollisionDisabled
 		&& Snapshot.RoundEpoch == ServerDriveSnapshot.RoundEpoch
 		&& Snapshot.Location == ServerDriveSnapshot.Location
+		&& Snapshot.TrackLiftBase == ServerDriveSnapshot.TrackLiftBase
+		&& Snapshot.TrackLiftOffset == ServerDriveSnapshot.TrackLiftOffset
 		&& Snapshot.Rotation == ServerDriveSnapshot.Rotation
 		&& Snapshot.Velocity == ServerDriveSnapshot.Velocity
 		&& Snapshot.ImpactYawRate == ServerDriveSnapshot.ImpactYawRate
@@ -929,8 +945,14 @@ void AMWVehiclePawn::UpdateNearbyPresentation(FMWVehicleDriveSnapshot& Presentat
 	// 충돌체나 예측 원본은 바꾸지 않으므로 입력 처리와 서버 판정에 표시 지연을 더하지 않는다.
 	const FVector LocalSimulationLocation = LocalPose.GetLocation() - LocalVehicle->PresentationCorrectionOffset;
 	const FQuat LocalCorrection = LocalVehicle->PresentationCorrectionRotation;
-	const FVector NearbyLocation = LocalPose.GetLocation() + LocalCorrection.RotateVector(
+	FVector NearbyLocation = LocalPose.GetLocation() + LocalCorrection.RotateVector(
 		Contact.Location - LocalSimulationLocation);
+	if (const AActor* LiftTrack = Presentation.TrackLiftBase.Get())
+	{
+		// 근접 보정이 과거의 월드 높이를 다시 넣지 않도록 발판 이동축의 높이는 유지한다.
+		const FVector LiftAxis = LiftTrack->GetActorUpVector();
+		NearbyLocation += LiftAxis * ((FVector(Presentation.Location) - NearbyLocation) | LiftAxis);
+	}
 	const FQuat NearbyRotation = (LocalCorrection * Contact.Rotation).GetNormalized();
 	// 멀리서는 기존 보간을 유지하고, 닿기 전에는 예측에 사용한 같은 위치로 표시 시점을 맞춘다.
 	Presentation.Location = FMath::Lerp(FVector(Presentation.Location), NearbyLocation, ContactPresentationWeight);
@@ -944,18 +966,23 @@ void AMWVehiclePawn::UpdateNearbyPresentation(FMWVehicleDriveSnapshot& Presentat
 		bContactPresentationPending && bRecentContact);
 	Presentation.Location = Adjusted.GetLocation();
 	// 접촉 정렬까지 끝난 위치에서 다음 프레임을 시작한다. 정렬 이전의 오차를 다시 적용하지 않는다.
-	LastProxyPresentation = Presentation;
+	LastProxyPresentation.Location = Presentation.Location;
 }
 
 void AMWVehiclePawn::SmoothProxyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime)
 {
+	const UMWTrackRuntimeComponent* Lift = FindSnapshotLift(Presentation);
+	const FVector LiftOffset = Lift ? Lift->GetLiftWorldOffset() : FVector::ZeroVector;
 	// 실제 접촉은 같은 프레임의 충돌 후 위치·속도를 보여 준다. 일반 표시 보정 때문에 충격을 늦추지 않는다.
 	if (bHasProxyPresentation && !bContactPresentationPending && DeltaTime > 0.f && DeltaTime <= MaxDriveStepTime)
 	{
 		// 이동 속도는 바로 반영한다. 보간↔예측 전환과 새 패킷의 위치 차이는 별도의 제한 속도로 줄인다.
 		const FVector Velocity = Presentation.Velocity;
+		// 주행 속도에 포함되지 않은 발판 이동량은 제한 속도로 따라잡을 오차로 취급하지 않는다.
+		const FVector LiftDelta = Lift && Presentation.TrackLiftBase == LastProxyPresentation.TrackLiftBase
+			? LiftOffset - FVector(LastProxyPresentation.TrackLiftOffset) : FVector::ZeroVector;
 		const FVector Expected = FVector(LastProxyPresentation.Location)
-			+ (FVector(LastProxyPresentation.Velocity) + Velocity) * (DeltaTime * 0.5);
+			+ LiftDelta + (FVector(LastProxyPresentation.Velocity) + Velocity) * (DeltaTime * 0.5);
 		const FVector Error = FVector(Presentation.Location) - Expected;
 		const double CorrectionSpeed = FMath::Max(MinProxyCorrectionSpeed, Velocity.Size() * ProxyCorrectionSpeedFraction);
 		const double Alpha = 1.0 - FMath::Exp2(-DeltaTime / ProxyCorrectionHalfLife);
@@ -965,6 +992,7 @@ void AMWVehiclePawn::SmoothProxyPresentation(FMWVehicleDriveSnapshot& Presentati
 			Presentation.Rotation.Quaternion(), RotationAlpha).Rotator();
 	}
 	LastProxyPresentation = Presentation;
+	LastProxyPresentation.TrackLiftOffset = LiftOffset;
 	bHasProxyPresentation = true;
 }
 
@@ -985,7 +1013,9 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		ProxySnapshots.Add(ServerDriveSnapshot);
 		ProxyInterpolationDelay = FMath::Clamp(ServerNow - ServerDriveSnapshot.ServerTimeSeconds, 0.0, 0.30) + ProxyBufferTime;
 		ProxyPlaybackTime = ServerDriveSnapshot.ServerTimeSeconds - ProxyBufferTime;
-		return ServerDriveSnapshot;
+		FMWVehicleDriveSnapshot Presentation = ServerDriveSnapshot;
+		Presentation.Location = GetLiftPresentationLocation(Presentation);
+		return Presentation;
 	}
 
 	if (IsNewerSequence(ServerDriveSnapshot.Revision, AppliedRevision))
@@ -996,7 +1026,7 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		if (SampleTime > Last.ServerTimeSeconds)
 		{
 			// 정지 중에는 같은 스냅샷을 보내지 않는다. 새 움직임을 정지 구간 전체로 늘려 보간하지 않는다.
-			if (SampleTime - Last.ServerTimeSeconds > 0.2 && Last.Velocity.IsNearlyZero(1.0)
+			if (SampleTime - Last.ServerTimeSeconds > 0.2 && !Last.TrackLiftBase.IsValid() && Last.Velocity.IsNearlyZero(1.0)
 				&& FMath::IsNearlyZero(Last.ImpactYawRate) && FMath::IsNearlyZero(Last.ItemSpinYawRate))
 			{
 				FMWVehicleDriveSnapshot Hold = Last;
@@ -1017,6 +1047,12 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		const double DesiredDelay = FMath::Clamp(ServerNow - SampleTime, 0.0, 0.30) + ProxyBufferTime;
 		ProxyInterpolationDelay = FMath::Lerp(ProxyInterpolationDelay, DesiredDelay, 0.12);
 	}
+	else if (ServerDriveSnapshot.Revision == AppliedRevision
+		&& ProxySnapshots.Last().TrackLiftBase != ServerDriveSnapshot.TrackLiftBase)
+	{
+		// 트랙 액터가 늦게 매핑되어 같은 리비전으로 참조를 받으면 마지막 샘플을 갱신한다.
+		ProxySnapshots.Last() = ServerDriveSnapshot;
+	}
 
 	// 패킷 도착 시점으로 돌아가지 않고 서버 시간축을 재생한다. 시간 오차는 재생 속도로 조금씩 줄인다.
 	const double TargetTime = ServerNow - ProxyInterpolationDelay;
@@ -1032,12 +1068,14 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 
 	const FMWVehicleDriveSnapshot& First = ProxySnapshots[0];
 	FMWVehicleDriveSnapshot Presentation = First;
+	Presentation.Location = GetLiftPresentationLocation(First);
 	if (ProxySnapshots.Num() >= 2)
 	{
 		const FMWVehicleDriveSnapshot& Next = ProxySnapshots[1];
 		const double Duration = Next.ServerTimeSeconds - First.ServerTimeSeconds;
 		const double Alpha = FMath::Clamp((ProxyPlaybackTime - First.ServerTimeSeconds) / Duration, 0.0, 1.0);
-		Presentation.Location = FMath::Lerp(FVector(First.Location), FVector(Next.Location), Alpha);
+		Presentation.Location = FMath::Lerp(FVector(Presentation.Location), GetLiftPresentationLocation(Next), Alpha);
+		Presentation.TrackLiftBase = Alpha < 0.5 ? First.TrackLiftBase : Next.TrackLiftBase;
 		Presentation.Rotation = FQuat::Slerp(First.Rotation.Quaternion(), Next.Rotation.Quaternion(), Alpha).Rotator();
 		Presentation.Velocity = FMath::Lerp(FVector(First.Velocity), FVector(Next.Velocity), Alpha);
 		Presentation.ImpactYawRate = FMath::Lerp(First.ImpactYawRate, Next.ImpactYawRate, Alpha);
@@ -1054,7 +1092,7 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		const double Lead = FMath::Min(Elapsed, MaxProxyExtrapolation);
 		Presentation = Latest;
 		const double PlanarLead = GetPlanarLead(Lead, Latest.ItemSpinYawRate, Latest.ItemControlLockRemaining);
-		Presentation.Location = ExtrapolateDriveLocation(Latest.Location, Latest.Velocity, Lead, PlanarLead);
+		Presentation.Location = ExtrapolateDriveLocation(GetLiftPresentationLocation(Latest), Latest.Velocity, Lead, PlanarLead);
 		if (PlanarLead < Lead)
 		{
 			Presentation.Velocity.X = 0.0;
