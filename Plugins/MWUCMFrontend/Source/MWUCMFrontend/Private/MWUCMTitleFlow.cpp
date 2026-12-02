@@ -4,6 +4,7 @@
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "Components/WidgetComponent.h"
 #include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
 #include "Blueprint/WidgetTree.h"
 #include "Engine/GameInstance.h"
@@ -14,6 +15,7 @@
 #include "Containers/Ticker.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSafeZone.h"
 #include "InputCoreTypes.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/SBoxPanel.h"
@@ -590,14 +592,65 @@ void UMWUCMTitleRootWidget::ActivateSourceMenu(int32 Index)
         return;
     }
 
-    const FName ButtonName = Index == 0 ? TEXT("Button_CreateRoom") : TEXT("Button_JoinRoom");
-    auto* Button = TitleScreen ? Cast<UButton>(TitleScreen->GetWidgetFromName(ButtonName)) : nullptr;
+    auto* Button = FindSourceMenuButton(Index);
     if (!Button || !Button->GetIsEnabled())
         return;
 
     if (Music)
         Music->PlayMenuConfirm();
     Button->OnClicked.Broadcast();
+}
+
+UButton* UMWUCMTitleRootWidget::FindSourceMenuButton(int32 Index) const
+{
+    const FName ButtonName = Index == 0 ? TEXT("Button_CreateRoom") : TEXT("Button_JoinRoom");
+    return TitleScreen ? Cast<UButton>(TitleScreen->GetWidgetFromName(ButtonName)) : nullptr;
+}
+
+TSharedRef<SWidget> UMWUCMTitleRootWidget::MakeIntroSkipButton() const
+{
+    // 타이틀 WBP에서 사용하는 판면과 글꼴을 읽어 디자인 변경이 두 곳에 갈라지지 않게 한다.
+    const UButton* Sign = FindSourceMenuButton(0);
+    const auto* Label = TitleScreen
+        ? Cast<UTextBlock>(TitleScreen->GetWidgetFromName(TEXT("Button_CreateRoom_Label"))) : nullptr;
+    const FButtonStyle& Style = Sign ? Sign->GetStyle() : FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("Button"));
+    // 타이틀 메뉴보다 작은 보조 안내로 읽히도록 글자와 판 내부 여백을 함께 줄인다.
+    constexpr float IntroSkipScale = 0.60f;
+    FSlateFontInfo TitleFont = Label ? Label->GetFont() : FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 36);
+    TitleFont.Size *= IntroSkipScale;
+    FSlateFontInfo HintFont = TitleFont;
+    HintFont.Size *= 0.78f;
+    const FSlateColor TextColor = Label ? Label->GetColorAndOpacity() : FSlateColor(FLinearColor::White);
+
+    return SNew(SButton)
+        .IsFocusable(false)
+        .ButtonStyle(&Style)
+        .ButtonColorAndOpacity(Sign ? Sign->GetBackgroundColor() : FLinearColor::White)
+        .HAlign(HAlign_Center)
+        .ContentPadding(FMargin(46.f, 16.f) * IntroSkipScale)
+        .OnClicked_Lambda([WeakFlow = TWeakObjectPtr<AMWUCMTitleFlow>(Flow)]()
+        {
+            if (AMWUCMTitleFlow* TitleFlow = WeakFlow.Get())
+                TitleFlow->SkipIntro();
+            return FReply::Handled();
+        })
+        [
+            SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+            [
+                SNew(STextBlock)
+                .Text(NSLOCTEXT("MWIntro", "SkipAction", "건너뛰기"))
+                .Font(TitleFont)
+                .ColorAndOpacity(TextColor)
+            ]
+            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+            [
+                SNew(STextBlock)
+                .Text(NSLOCTEXT("MWIntro", "SkipInput", "Space · 좌클릭"))
+                .Font(HintFont)
+                .ColorAndOpacity(TextColor)
+            ]
+        ];
 }
 
 // 기존 소유 플레이어의 정상 게임 종료 경로를 사용한다.
@@ -788,23 +841,24 @@ bool AMWUCMTitleFlow::IsMenuReady(bool bLoggedIn)
 void AMWUCMTitleFlow::ShowIntroSkip()
 {
     auto* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
-    if (!Viewport || IntroSkipOverlay.IsValid())
+    if (!Viewport || !RootWidget || IntroSkipOverlay.IsValid())
         return;
-    IntroSkipOverlay =
-        SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible) +
-        SVerticalBox::Slot()
-            .VAlign(VAlign_Bottom)
-            .HAlign(HAlign_Right)
-            .Padding(24.f)[SNew(SButton)
-                               .IsFocusable(false)
-                               .ContentPadding(FMargin(18.f, 10.f))
-                               .OnClicked_Lambda(
-                                   [WeakThis = TWeakObjectPtr<AMWUCMTitleFlow>(this)]()
-                                   {
-                                       if (WeakThis.IsValid())
-                                           WeakThis->SkipIntro();
-                                       return FReply::Handled();
-                                   })[SNew(STextBlock).Text(NSLOCTEXT("MWIntro", "Skip", "건너뛰기 · Space / 클릭"))]];
+    // 안전 영역 우하단을 기준으로 배치하고 판면·문구·여백에 같은 비율을 적용한다.
+    IntroSkipOverlay = SNew(SSafeZone)
+        .IsTitleSafe(true)
+        .Visibility(EVisibility::SelfHitTestInvisible)
+        [
+            MWGameplayUI::FitDesignCanvas(
+                SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+                + SOverlay::Slot()
+                    .HAlign(HAlign_Right)
+                    .VAlign(VAlign_Bottom)
+                    .Padding(FMargin(0.f, 0.f, 48.f, 48.f))
+                [
+                    RootWidget->MakeIntroSkipButton()
+                ],
+                HAlign_Right, VAlign_Bottom)
+        ];
     Viewport->AddViewportWidgetContent(IntroSkipOverlay.ToSharedRef(), 50);
 }
 

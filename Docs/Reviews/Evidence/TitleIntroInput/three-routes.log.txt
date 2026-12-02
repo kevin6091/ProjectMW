@@ -1,0 +1,42 @@
+[Space 스킵] newspace.log
+  466  LogInit: Command Line: /Game/Levels/L_Title -game -windowed -ResX=800 -ResY=482 -WinX=90 -WinY=80 -MWConnectionLocal -NoSplash -NoLiveCoding -NoSound -DDC=InstalledNoZenLocalFallback -DisablePlugins=PlasticSourceControl -ABSLOG=C:/workspace/UE/ProjectMW/Saved/TitleIntroPR/newspace.log -ExecCmds="slomo 0.35"
+ 1963  [2026.12.02-05.45.52:591][  0]LogTemp: Display: UCM_TITLEFLOW 0.000000 INTRO_PLAY_SOURCE_COMPANY_LOGO_UNSKIPPABLE
+ 1964  [2026.12.02-05.45.52:591][  0]LogTemp: Display: MW_UCM LOGIN_SUCCESS_INTRO_ONCE
+ 1998  [2026.12.02-05.46.13:351][949]LogTemp: Display: UCM_TITLEFLOW 7.121550 INTRO_SKIPPED_BY_USER
+ 1999  [2026.12.02-05.46.13:351][949]LogTemp: Display: UCM_TITLEFLOW 7.121550 SEQUENCE_FINISHED_TITLE_SHOWN_INPUT_ALLOWED
+ 2007  [2026.12.02-05.47.27:721][ 86]LogTemp: Display: UCM_TITLEFLOW 33.153517 SOURCE_FORWARD_DOLLY_BEGIN_INPUT_LOCKED
+ 2008  [2026.12.02-05.47.29:174][144]LogTemp: Display: UCM_TITLEFLOW 33.661073 SOURCE_FORWARD_BRAIN_BLEND_COMPLETE_MENU_INPUT_ALLOWED
+ 2019  [2026.12.02-05.48.36:296][ 78]LogTemp: Display: UCM_MENU_POINTER mouse_press hit=SourceMenu_Online_Mode
+ 2020  [2026.12.02-05.48.36:315][ 79]LogTemp: Display: UCM_MENU_POINTER mouse_release hit=SourceMenu_Online_Mode same=1
+
+[좌클릭 스킵] click.log
+  466  LogInit: Command Line: /Game/Levels/L_Title -game -windowed -ResX=800 -ResY=482 -WinX=90 -WinY=80 -MWConnectionLocal -NoSplash -NoLiveCoding -NoSound -DDC=InstalledNoZenLocalFallback -DisablePlugins=PlasticSourceControl -ABSLOG=C:/workspace/UE/ProjectMW/Saved/TitleIntroPR/click.log -ExecCmds="slomo 0.25"
+ 1962  [2026.12.02-05.45.52:611][  0]LogTemp: Display: UCM_TITLEFLOW 0.000000 INTRO_PLAY_SOURCE_COMPANY_LOGO_UNSKIPPABLE
+ 1963  [2026.12.02-05.45.52:611][  0]LogTemp: Display: MW_UCM LOGIN_SUCCESS_INTRO_ONCE
+ 1999  [2026.12.02-05.46.53:870][380]LogTemp: Display: UCM_TITLEFLOW 15.214769 INTRO_SKIPPED_BY_USER
+ 2000  [2026.12.02-05.46.53:871][380]LogTemp: Display: UCM_TITLEFLOW 15.214769 SEQUENCE_FINISHED_TITLE_SHOWN_INPUT_ALLOWED
+ 2006  [2026.12.02-05.47.38:509][195]LogTemp: Display: UCM_TITLEFLOW 26.378000 SOURCE_FORWARD_DOLLY_BEGIN_INPUT_LOCKED
+ 2007  [2026.12.02-05.47.40:517][282]LogTemp: Display: UCM_TITLEFLOW 26.879442 SOURCE_FORWARD_BRAIN_BLEND_COMPLETE_MENU_INPUT_ALLOWED
+ 2018  [2026.12.02-05.48.51:011][455]LogTemp: Display: UCM_MENU_POINTER mouse_press hit=SourceMenu_Online_Mode
+ 2019  [2026.12.02-05.48.51:034][456]LogTemp: Display: UCM_MENU_POINTER mouse_release hit=SourceMenu_Online_Mode same=1
+
+[자연 종료] natural.log
+  466  LogInit: Command Line: /Game/Levels/L_Title -game -windowed -ResX=800 -ResY=482 -WinX=90 -WinY=80 -MWConnectionLocal -NoSplash -NoLiveCoding -NoSound -DDC=InstalledNoZenLocalFallback -DisablePlugins=PlasticSourceControl -ABSLOG=C:/workspace/UE/ProjectMW/Saved/TitleIntroPR/natural.log
+ 1961  [2026.12.02-05.45.52:508][  0]LogTemp: Display: UCM_TITLEFLOW 0.000000 INTRO_PLAY_SOURCE_COMPANY_LOGO_UNSKIPPABLE
+ 1962  [2026.12.02-05.45.52:508][  0]LogTemp: Display: MW_UCM LOGIN_SUCCESS_INTRO_ONCE
+ 1996  [2026.12.02-05.46.10:821][790]LogTemp: Display: UCM_TITLEFLOW 17.852519 SEQUENCE_FINISHED_TITLE_SHOWN_INPUT_ALLOWED
+ 2014  [2026.12.02-05.47.58:485][727]LogTemp: Display: UCM_TITLEFLOW 125.519395 SOURCE_FORWARD_DOLLY_BEGIN_INPUT_LOCKED
+ 2015  [2026.12.02-05.47.58:995][754]LogTemp: Display: UCM_TITLEFLOW 126.029285 SOURCE_FORWARD_BRAIN_BLEND_COMPLETE_MENU_INPUT_ALLOWED
+ 2019  [2026.12.02-05.48.23:084][371]LogTemp: Display: UCM_MENU_POINTER mouse_press hit=SourceMenu_Online_Mode
+ 2020  [2026.12.02-05.48.23:104][372]LogTemp: Display: UCM_MENU_POINTER mouse_release hit=SourceMenu_Online_Mode same=1
+
+[초기 탐색 시도 · 최종 세 경로에서 제외] space.log
+  466  LogInit: Command Line: /Game/Levels/L_Title -game -windowed -ResX=800 -ResY=482 -WinX=90 -WinY=80 -MWConnectionLocal -NoSplash -NoLiveCoding -NoSound -DDC=InstalledNoZenLocalFallback -DisablePlugins=PlasticSourceControl -ABSLOG=C:/workspace/UE/ProjectMW/Saved/TitleIntroPR/space.log
+ 1909  [2026.12.02-05.43.29:619][  0]LogTemp: Display: UCM_TITLEFLOW 0.000000 INTRO_PLAY_SOURCE_COMPANY_LOGO_UNSKIPPABLE
+ 1910  [2026.12.02-05.43.29:620][  0]LogTemp: Display: MW_UCM LOGIN_SUCCESS_INTRO_ONCE
+ 1944  [2026.12.02-05.43.47:400][803]LogTemp: Display: UCM_TITLEFLOW 17.855425 SEQUENCE_FINISHED_TITLE_SHOWN_INPUT_ALLOWED
+ 1946  [2026.12.02-05.43.48:579][917]LogTemp: Display: UCM_TITLEFLOW 19.026782 SOURCE_FORWARD_DOLLY_BEGIN_INPUT_LOCKED
+ 1947  [2026.12.02-05.43.49:074][959]LogTemp: Display: UCM_TITLEFLOW 19.530738 SOURCE_FORWARD_BRAIN_BLEND_COMPLETE_MENU_INPUT_ALLOWED
+ 1950  [2026.12.02-05.44.04:931][562]LogTemp: Display: UCM_MENU_POINTER mouse_press hit=None
+ 1954  [2026.12.02-05.44.24:539][484]LogTemp: Display: UCM_MENU_POINTER mouse_press hit=SourceMenu_Online_Mode
+ 1955  [2026.12.02-05.44.24:548][485]LogTemp: Display: UCM_MENU_POINTER mouse_release hit=SourceMenu_Online_Mode same=1
