@@ -1,0 +1,1457 @@
+{
+  "views": {
+    "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive": {
+      "signal_transitions": [
+        {
+          "time": 18.7806,
+          "phase": "TRACK_PLACEMENT",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 41.9576,
+          "phase": "PREPARING_RACE",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 42.0429,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 43.0297,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 44.0277,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              8.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 45.0015,
+          "phase": "RACING",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              8.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 45.0626,
+          "phase": "RACING",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              8.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 93.9006,
+          "phase": "ROUND_RESULTS",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 96.8532,
+          "phase": "PREPARING_CONSTRUCTION",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 104.3924,
+          "phase": "TRACK_PLACEMENT",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 112.3463,
+          "phase": "PREPARING_RACE",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 112.4425,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 113.3899,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 114.3699,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              8.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 115.4591,
+          "phase": "RACING",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              8.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "pickup_parts": [
+        {
+          "component": "PickupVisual",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        },
+        {
+          "component": "PickupLid",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        },
+        {
+          "component": "PickupHandle",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        }
+      ],
+      "pickup_gpu_samples": [
+        {
+          "time": 55.7124,
+          "mask_on": [
+            [
+              0.3655,
+              0.0,
+              0.6343
+            ],
+            [
+              0.3655,
+              0.0,
+              0.6343
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 56.2294,
+          "mask_on": [
+            [
+              0.4788,
+              0.521,
+              0.0
+            ],
+            [
+              0.4788,
+              0.521,
+              0.0
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 56.8202,
+          "mask_on": [
+            [
+              0.0,
+              0.1359,
+              0.8638
+            ],
+            [
+              0.0,
+              0.1359,
+              0.8638
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 57.2592,
+          "mask_on": [
+            [
+              0.8359,
+              0.0,
+              0.1636
+            ],
+            [
+              0.8359,
+              0.0,
+              0.1636
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 57.8299,
+          "mask_on": [
+            [
+              0.0,
+              0.8711,
+              0.1284
+            ],
+            [
+              0.0,
+              0.8711,
+              0.1284
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 58.3859,
+          "mask_on": [
+            [
+              0.3806,
+              0.0,
+              0.6191
+            ],
+            [
+              0.3806,
+              0.0,
+              0.6191
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      ],
+      "pickup_count": 11
+    },
+    "/Game/Levels/UEDPIE_1_L_Dev_Drive.L_Dev_Drive": {
+      "signal_transitions": [
+        {
+          "time": 18.3968,
+          "phase": "TRACK_PLACEMENT",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 41.4574,
+          "phase": "PREPARING_RACE",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 41.5427,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 42.5296,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 43.5275,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              8.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 44.5013,
+          "phase": "RACING",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              8.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 93.4004,
+          "phase": "ROUND_RESULTS",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 96.353,
+          "phase": "PREPARING_CONSTRUCTION",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 103.8923,
+          "phase": "TRACK_PLACEMENT",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 111.8462,
+          "phase": "PREPARING_RACE",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 111.9423,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 112.8897,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 113.8698,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              8.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 114.959,
+          "phase": "RACING",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              8.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "pickup_parts": [
+        {
+          "component": "PickupVisual",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        },
+        {
+          "component": "PickupLid",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        },
+        {
+          "component": "PickupHandle",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        }
+      ],
+      "pickup_gpu_samples": [
+        {
+          "time": 55.2123,
+          "mask_on": [
+            [
+              0.0,
+              0.7598,
+              0.24
+            ],
+            [
+              0.0,
+              0.7598,
+              0.24
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 55.9605,
+          "mask_on": [
+            [
+              0.9126,
+              0.0,
+              0.0871
+            ],
+            [
+              0.9126,
+              0.0,
+              0.0871
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 56.5451,
+          "mask_on": [
+            [
+              0.0,
+              0.7607,
+              0.2388
+            ],
+            [
+              0.0,
+              0.7607,
+              0.2388
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 56.9856,
+          "mask_on": [
+            [
+              0.2328,
+              0.0,
+              0.7671
+            ],
+            [
+              0.2328,
+              0.0,
+              0.7671
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 57.5423,
+          "mask_on": [
+            [
+              0.5249,
+              0.4749,
+              0.0
+            ],
+            [
+              0.5249,
+              0.4749,
+              0.0
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 58.1057,
+          "mask_on": [
+            [
+              0.0,
+              0.2445,
+              0.7554
+            ],
+            [
+              0.0,
+              0.2445,
+              0.7554
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      ],
+      "pickup_count": 9
+    },
+    "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive": {
+      "signal_transitions": [
+        {
+          "time": 18.3968,
+          "phase": "TRACK_PLACEMENT",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 41.4574,
+          "phase": "PREPARING_RACE",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 41.5427,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 42.5296,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 43.5275,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              8.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 44.5013,
+          "phase": "RACING",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              8.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 93.4004,
+          "phase": "ROUND_RESULTS",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 96.353,
+          "phase": "PREPARING_CONSTRUCTION",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 103.8923,
+          "phase": "TRACK_PLACEMENT",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 111.8462,
+          "phase": "PREPARING_RACE",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 111.9423,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 112.8897,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 113.8698,
+          "phase": "COUNTDOWN",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Top": [
+              8.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              8.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "time": 114.959,
+          "phase": "RACING",
+          "emitted": {
+            "Bottom": [
+              0.0,
+              8.0,
+              0.0
+            ],
+            "Top": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Middle": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "pickup_parts": [
+        {
+          "component": "PickupVisual",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        },
+        {
+          "component": "PickupLid",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        },
+        {
+          "component": "PickupHandle",
+          "material": "/Game/Shared/Materials/M_PowerBlock_84e35e05.M_PowerBlock_84e35e05"
+        }
+      ],
+      "pickup_gpu_samples": [
+        {
+          "time": 56.0842,
+          "mask_on": [
+            [
+              0.8086,
+              0.1913,
+              0.0
+            ],
+            [
+              0.8086,
+              0.1913,
+              0.0
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 57.102,
+          "mask_on": [
+            [
+              0.4897,
+              0.0,
+              0.5098
+            ],
+            [
+              0.4897,
+              0.0,
+              0.5098
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 57.6629,
+          "mask_on": [
+            [
+              0.2507,
+              0.749,
+              0.0
+            ],
+            [
+              0.2507,
+              0.749,
+              0.0
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 58.2275,
+          "mask_on": [
+            [
+              0.0313,
+              0.0,
+              0.9683
+            ],
+            [
+              0.0313,
+              0.0,
+              0.9683
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 58.6623,
+          "mask_on": [
+            [
+              0.9902,
+              0.0,
+              0.0097
+            ],
+            [
+              0.9902,
+              0.0,
+              0.0097
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "time": 59.1162,
+          "mask_on": [
+            [
+              0.0,
+              0.978,
+              0.0216
+            ],
+            [
+              0.0,
+              0.978,
+              0.0216
+            ]
+          ],
+          "mask_off": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      ],
+      "pickup_count": 9
+    }
+  },
+  "errors": []
+}
