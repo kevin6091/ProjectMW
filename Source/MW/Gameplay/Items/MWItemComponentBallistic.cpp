@@ -24,8 +24,10 @@ static bool PredictItemProjectilePath(AMWVehiclePawn& Vehicle, const UMWItemDefi
     const FVector Start = Hull->GetComponentTransform().TransformPosition(Mount.TransformPosition(Data.MuzzleOffset));
     float SinPitch, CosPitch;
     FMath::SinCos(&SinPitch, &CosPitch, FMath::DegreesToRadians(Data.LaunchPitch));
-    const FVector Velocity = (Forward * CosPitch + FVector::UpVector * SinPitch) * Data.LaunchSpeed;
-    FPredictProjectilePathParams Params(Data.ProjectileRadius, Start, Velocity, Data.MaxFlightTime, Data.TraceChannel.GetValue(), &Vehicle);
+    // 차량의 수평 이동 속도를 이어받아 주행 중에도 포탄이 차량 앞으로 나가게 한다.
+    const FVector VehiclePlanarVelocity = FVector::VectorPlaneProject(Vehicle.GetVelocity(), FVector::UpVector);
+    const FVector LaunchVelocity = (Forward * CosPitch + FVector::UpVector * SinPitch) * Data.LaunchSpeed + VehiclePlanarVelocity;
+    FPredictProjectilePathParams Params(Data.ProjectileRadius, Start, LaunchVelocity, Data.MaxFlightTime, Data.TraceChannel.GetValue(), &Vehicle);
     Params.SimFrequency = Data.SamplesPerSecond;
     Params.OverrideGravityZ = Vehicle.GetWorld()->GetGravityZ() * Data.GravityScale;
     UGameplayStatics::PredictProjectilePath(&Vehicle, Params, OutPath);
