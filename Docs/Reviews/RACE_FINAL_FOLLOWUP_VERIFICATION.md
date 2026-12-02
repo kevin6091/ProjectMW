@@ -1,6 +1,6 @@
 # 일반 경기 출발·픽업·기믹 검증
 
-2026-12-02 · Git `fix/race-final-followup` · 기준 `origin/main@077a2e9`. 초기 실측은 UVCS `cs:107`, 최종 빌드와 3인 경기는 팀원 변경을 받은 `cs:108`에 인계 대상 21개를 적용해 진행했다.
+2026-12-02 · Git `fix/race-final-followup` · 기준 `origin/main@077a2e9`. 초기 실측은 UVCS `cs:107`, 교통 통합 전 3인 경기는 팀원 변경을 받은 `cs:108`에 인계 대상 21개를 적용해 진행했다. 이후 교통을 합친 최종 빌드와 주행 결과는 아래 교통 통합 항목에 기록했다.
 
 ## 일반 경기에서 달라진 점
 
@@ -27,7 +27,7 @@
 
 에셋 21개의 기준 리비전과 전달본 SHA-256은 [UVCS 변경 세트별 인계](RACE_FINAL_UVCS_HANDOFF.md)에 정리했다. Git의 코드·설정과 UVCS 에셋을 함께 적용한다. 타이틀 하늘은 전용 서브레벨의 바닥 표시와 배경색을 복원했다. 별도 게임 실행에서 수평선 위·아래가 모두 RGB (125, 205, 223)이었다. [타이틀 전후 비교](TITLE_SKY_VERIFICATION.md)
 
-## cs:108 최종 빌드와 3인 경기
+## cs:108 기준 빌드와 3인 경기
 
 - UE 5.8 Win64 Development Editor 빌드 성공. 건설·커서·아이템·차량·경기·HUD 자동화 35개가 통과했다. 기존 시퀀스 API의 C4996 경고가 남는다. 설원 리슨 서버는 1130×476, 별도 클라이언트 창 둘은 각각 900×508이었다. D3D12에서 화면 백분율 65%, Lumen 간접광·반사 꺼짐으로 실행했다. 패키지와 별도 PC 네트워크는 이번 시험에 포함하지 않았다. [시험 이름 및 경기 로그](Evidence/RaceFinal/cs108-final-match.json)
 - 세 창 모두 첫 공개 프레임에 원본 천 선택판과 도로 여섯 개가 보였다. QA 입력으로 세 참가자가 도로를 선택하고 서버가 멤버 1→3→2의 설치를 확정했다. 두 원격 참가자의 이 실행 설치는 서버 쪽 컨트롤러의 요청으로 완료했다. 이후 Countdown·Racing이 세 창에서 열렸다. [원본과 전후 비교](Evidence/RaceFinal/selection-board-comparison.jpg) · [세 창 첫 화면](Evidence/RaceFinal/six-roads-three-windows.jpg)
@@ -35,6 +35,6 @@
 - 리프트는 이전 PR #47과 왕복 다리가 공유하는 차량 이동 경로를 다시 확인했다. 원격 DOUG만 버튼에 올라간 2.5초 동안 발판은 0cm였고, 발판에 올라탄 뒤 세 창 모두 1,500cm까지 상승했다. 차주는 상단 출구를 통과했고 버튼과 발판은 시작 위치로 돌아왔다. 상승 구간 29표본에서 서버 기준 차체 표시 높이의 최대 차이는 차주 24.22cm, 관전자 5.80cm였다. [307표본 요약](Evidence/RaceFinal/button-lift-three-worlds.json)
 - 불고리의 경기용 화구 12개에서 실제 Niagara 입자를 읽었다. 최종 Racing에서 시험용 복제 트랙을 세 차량 카메라의 중앙에 맞춰 원주 전체를 촬영했다. 일반 추첨된 링을 점프해 통과하는 시험은 이 촬영에 포함하지 않았다. [세 창 캡처](Evidence/RaceFinal/hoop-fire-three-views.jpg) · [화구별 측정·원본 차이](RACE_BRIDGE_GIMMICKS.md)
 
-## 교통 피격의 별도 통합 범위
+## 교통 브랜치 통합
 
-일반 추첨 도로 33종의 원본 동작과 카탈로그를 대조했다. 직접 운전하거나 실제 동작을 측정한 구간은 위 표에 적었다. 기존 코드를 조사한 결과, 현재 main은 도로 차량·열차에 치이면 체크포인트 복귀를 먼저 시도한다. 원격 `fix/traffic-portal-clearance@12cceb2`에는 교통 피격 시 튕김과 도로 교통 사이클 2.5배가 있다. 두 변경을 합치는 시험에서 `MWTrackRuntimeComponent.cpp`와 `.h`가 실제 충돌했다. 이동 다리·리프트·시소의 동작을 보존하고, 원격 차주·관전자 시점까지 검사해야 교통 피격도 완료로 판정할 수 있다. [현재 피격 처리](../../Source/MW/Gameplay/Track/MWTrackRuntimeComponent.cpp) · [일반 추첨 도로 33종](Evidence/RaceFinal/active-track-gimmicks.csv)
+일반 추첨 도로 33종의 원본 동작과 카탈로그를 대조했다. 직접 운전하거나 실제 동작을 측정한 구간은 위 표에 적었다. 이후 교통 브랜치 `12cceb2`와 다리·시소·리프트를 통합했다. 도로 차량은 기준 속도와 등장 주기의 2.5배로 움직이고 열차는 자체 시간표를 사용한다. 피격이 서버 반동으로 처리된 뒤 실제로 낙사하면 기존 복귀 규칙이 적용된다. [충돌 해결 및 교통 3인 주행](TRAFFIC_RACE_INTEGRATION.md) · [일반 추첨 도로 33종](Evidence/RaceFinal/active-track-gimmicks.csv)

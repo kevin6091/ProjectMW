@@ -249,5 +249,131 @@
     },
     "cs:110": "FXS_RotatingHoopFire가 참조하는 M_HoopFire·M_HoopGlow를 램프 BP와 같은 세트로 전달",
     "cs:111": "발판 음원 세 개와 공통 ATT_BeepBridge를 DA_TrackRuntime과 같은 세트로 전달"
+  },
+  "traffic_followup": {
+    "path": "Content/Gameplay/Tracks/Data/DA_TrackRuntime.uasset",
+    "source_workspace_cs": 114,
+    "source_revision": 111,
+    "source_sha256": "F59C017C3EE476745F03C445A65A09C9E1C919D1ADB2EE9E967DE254908E7958",
+    "three_way_base_revision": 82,
+    "three_way_base_at": 95,
+    "three_way_base_sha256": "723DB3491471ACD284E33ED451ACB9932F196759DA3D87D2D4DD7B5D1A00ACF4",
+    "historical_traffic_test_sha256": "D6541E68B65DEE7BFBE2A6ADE9EB40BC7EA38112C94DCF1FCE1921886BEABEAD",
+    "reviewed_sha256": "EA44FE2382B30000F0995D1C9D467471EAC8A98F6D7B35F2AB3165FD8130D2DA",
+    "published_changeset": 115,
+    "server_sha256": "EA44FE2382B30000F0995D1C9D467471EAC8A98F6D7B35F2AB3165FD8130D2DA",
+    "production_reload_verified_rows": 114,
+    "untouched_nontraffic_rows": 100,
+    "preserved_all_construction_selection_flags": true,
+    "preserved_newer_disabled_flags_in_traffic_rows": 8,
+    "asset_bytes_same_as_cs96": {
+      "traffic_npc_bps": 4,
+      "road_and_rail_track_bps": 14,
+      "menu_bps": 5
+    },
+    "fields_changed": [
+      {
+        "class": "BP_Track_WoodRoundabout_Right_Small_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodRoundabout_Left_Small_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodRoundabout_Right_Large_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodRoundabout_Left_Large_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodDualCarriageway_Right_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodDualCarriageway_Left_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodMotorway_RightToLeft_Hole_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodMotorway_LeftToRight_Hole_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodMotorway_RightToLeft_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodMotorway_LeftToRight_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodCrossing_Train_Dual_C",
+        "fields": [
+          "rails",
+          "train_parts",
+          "train_travel_half_length"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodCrossing_Train_Quad_C",
+        "fields": [
+          "rails",
+          "train_parts",
+          "train_travel_half_length"
+        ],
+        "selection": false
+      },
+      {
+        "class": "BP_Track_WoodCrossing_Traffic_Dual_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": true
+      },
+      {
+        "class": "BP_Track_WoodCrossing_Traffic_Quad_C",
+        "fields": [
+          "traffic_models"
+        ],
+        "selection": false
+      }
+    ]
   }
 }

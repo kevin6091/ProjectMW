@@ -1,0 +1,34 @@
+[
+  {
+    "scene": "road",
+    "source_run": "traffic-confirm-four",
+    "owner": 1,
+    "capture_request_ms": 1796189211765,
+    "server_impact_s": 1796189211.2332,
+    "request_offset_ms": 532
+  },
+  {
+    "scene": "train",
+    "source_run": "traffic-confirm-train",
+    "owner": 2,
+    "capture_request_ms": 1796189334778,
+    "server_impact_s": 1796189334.3941708,
+    "request_offset_ms": 384
+  },
+  {
+    "scene": "circle",
+    "source_run": "traffic-confirm-four",
+    "owner": 1,
+    "capture_request_ms": 1796189220117,
+    "server_impact_s": 1796189219.891346,
+    "request_offset_ms": 226
+  },
+  {
+    "scene": "road",
+    "source_run": "traffic-confirm-four",
+    "owner": 2,
+    "capture_request_ms": 1796189223354,
+    "server_impact_s": 1796189222.578134,
+    "request_offset_ms": 776
+  }
+]
