@@ -20,6 +20,7 @@ public:
     AMWMountedItemPresentation();
 
     static AMWMountedItemPresentation* Equip(AMWVehiclePawn& Vehicle, const UMWItemDefinitionData& Definition, bool bAnimateAttach);
+    static double GetDetachDuration(const UMWItemDefinitionData& Definition);
     static double GetUseDuration(const UMWItemDefinitionData& Definition, bool bIncludeDetach);
     void PlayUse(bool bShouldDetach);
 

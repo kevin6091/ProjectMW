@@ -43,18 +43,6 @@ struct FMWBoosterMountPreset
 
 // 다른 플레이어가 볼 외형 상태다. 보유 아이템과 사용 요청 검증 값은 소유자용 경로와 구분한다.
 USTRUCT()
-struct FMWBoosterPresentation
-{
-    GENERATED_BODY()
-
-    UPROPERTY()
-    bool bHeld = false;
-
-    UPROPERTY()
-    double FiringEndsAt = 0.0;
-};
-
-USTRUCT()
 struct FMWMountedItemPresentationState
 {
     GENERATED_BODY()
@@ -175,6 +163,8 @@ private:
 
     // 보유 값과 외형 상태를 함께 갱신하고 실제 변경만 소유자 UI에 알린다.
     void SetCurrentItem(EMWItemId ItemId);
+    void EquipItem(EMWItemId ItemId);
+    void FinishMountUse();
     void ResolveHammerHit();
     bool BeginGrowth(AMWVehiclePawn& Vehicle, const FMWItemGrowthData& Growth);
     void FinishGrowth();
@@ -203,6 +193,8 @@ private:
     TArray<TWeakObjectPtr<AMWPlacedMine>> PlacedMines;
     TArray<TWeakObjectPtr<AMWItemBallisticProjectile>> ActiveProjectiles;
     FTimerHandle RandomItemRequestTimer;
+    // 빈 슬롯으로 받은 다음 아이템은 이전 원샷과 분리 시퀀스가 끝날 때 공개한다.
+    FTimerHandle MountUseTimer;
 
     // 기본 외형과 음원을 준비하되 원본 시퀀스는 CDO 시점에 강제로 로드하지 않는다.
     void LoadBoosterVisualAssets();
@@ -232,11 +224,7 @@ private:
     void RemoveBoosterVisual();
 
     // 서버 종료 시각과 외형 상태로 장착·사용·분리 연출을 맞춘다.
-    UFUNCTION()
-    void OnRep_BoosterPresentation();
-
-    UPROPERTY(ReplicatedUsing = OnRep_BoosterPresentation)
-    FMWBoosterPresentation BoosterPresentation;
+    void RefreshBoosterVisual();
 
     UPROPERTY()
     TSubclassOf<AActor> BoosterVisualClass;

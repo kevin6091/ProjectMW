@@ -58,6 +58,11 @@ AMWMountedItemPresentation* AMWMountedItemPresentation::Equip(AMWVehiclePawn& Ve
     return Presentation;
 }
 
+double AMWMountedItemPresentation::GetDetachDuration(const UMWItemDefinitionData& Definition)
+{
+    return GetSequenceDuration(Definition.Presentation.Detach.LoadSynchronous());
+}
+
 double AMWMountedItemPresentation::GetUseDuration(const UMWItemDefinitionData& Definition, bool bIncludeDetach)
 {
     const double UseDuration = GetSequenceDuration(Definition.Presentation.Use.LoadSynchronous());
@@ -69,7 +74,7 @@ double AMWMountedItemPresentation::GetUseDuration(const UMWItemDefinitionData& D
     {
         return UseDuration;
     }
-    const double DetachDuration = GetSequenceDuration(Definition.Presentation.Detach.LoadSynchronous());
+    const double DetachDuration = GetDetachDuration(Definition);
     const double WindDownDuration = GetSequenceDuration(Definition.Presentation.WindDown.LoadSynchronous());
     return DetachDuration > 0.0 && (Definition.Presentation.WindDown.IsNull() || WindDownDuration > 0.0)
         ? UseDuration + WindDownDuration + DetachDuration : 0.0;

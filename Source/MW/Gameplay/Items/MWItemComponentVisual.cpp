@@ -355,25 +355,25 @@ void UMWItemComponent::RemoveBoosterVisual()
 }
 
 // 서버 종료 시각과 외형 상태로 장착·사용·분리 연출을 맞춘다.
-void UMWItemComponent::OnRep_BoosterPresentation()
+void UMWItemComponent::RefreshBoosterVisual()
 {
     UWorld* World = GetWorld();
-    if (!World || !HasBegunPlay() || World->GetNetMode() == NM_DedicatedServer)
+    if (!World || !HasBegunPlay() || World->GetNetMode() == NM_DedicatedServer || MountedPresentation.ItemId != EMWItemId::Booster)
     {
         return;
     }
 
     FTimerManager& Timers = World->GetTimerManager();
-    const float Remaining = static_cast<float>(BoosterPresentation.FiringEndsAt - GetServerTime());
+    const float Remaining = static_cast<float>(MountedPresentation.UseEndsAt - GetServerTime());
     if (Remaining > 0.f)
     {
-        Timers.SetTimer(BoosterExpiryTimer, this, &ThisClass::OnRep_BoosterPresentation, Remaining + 0.01f, false);
-        if (DisplayedFiringEnd == BoosterPresentation.FiringEndsAt || !SpawnBoosterVisual())
+        Timers.SetTimer(BoosterExpiryTimer, this, &ThisClass::RefreshBoosterVisual, Remaining + 0.01f, false);
+        if (DisplayedFiringEnd == MountedPresentation.UseEndsAt || !SpawnBoosterVisual())
         {
             return;
         }
         bBoosterDetaching = false;
-        DisplayedFiringEnd = BoosterPresentation.FiringEndsAt;
+        DisplayedFiringEnd = MountedPresentation.UseEndsAt;
         Timers.ClearTimer(BoosterAnimationTimer);
         StopBoosterAnimation();
         StopBoosterJet();
@@ -402,18 +402,19 @@ void UMWItemComponent::OnRep_BoosterPresentation()
         RestoreBoosterPose();
     }
 
-    if (BoosterPresentation.bHeld)
+    if (MountedPresentation.UsesRemaining > 0)
     {
-        if ((!IsValid(BoosterVisual) || bBoosterDetaching) && SpawnBoosterVisual())
+        if ((!IsValid(BoosterVisual) || bBoosterDetaching || bFinishedFiring) && SpawnBoosterVisual())
         {
             bBoosterDetaching = false;
+            Timers.ClearTimer(BoosterExpiryTimer);
             Timers.ClearTimer(BoosterAnimationTimer);
             PlayBoosterAnimation(BoosterAttach);
         }
         return;
     }
 
-    if (BoosterPresentation.FiringEndsAt <= 0.0)
+    if (MountedPresentation.UseEndsAt <= 0.0)
     {
         RemoveBoosterVisual();
     }

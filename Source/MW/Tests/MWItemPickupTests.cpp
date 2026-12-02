@@ -186,10 +186,10 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     TestFalse(TEXT("Using the mortar stops the trajectory preview tick"), Items->IsComponentTickEnabled());
 #endif
 
-    auto AdvanceThroughDetach = [World, Mortar]()
+    auto AdvanceItemTime = [World](double Duration)
     {
         constexpr float Step = .05f;
-        const int32 Steps = FMath::CeilToInt(AMWMountedItemPresentation::GetUseDuration(*Mortar, true) / Step) + 2;
+        const int32 Steps = FMath::CeilToInt(Duration / Step) + 2;
         // 이동은 진행하지 않고 서버 시각과 예약 지급 타이머만 진행한다.
         for (int32 Tick = 0; Tick < Steps; ++Tick)
         {
@@ -197,6 +197,10 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
             World->Tick(LEVELTICK_TimeOnly, Step);
             World->GetTimerManager().Tick(Step);
         }
+    };
+    auto AdvanceThroughDetach = [&AdvanceItemTime, Mortar]()
+    {
+        AdvanceItemTime(AMWMountedItemPresentation::GetUseDuration(*Mortar, true));
     };
     TestTrue(TEXT("A random draw queues while a used item is detaching"), Items->RequestRandomItem());
     TestFalse(TEXT("Pressing again does not queue a second draw"), Items->RequestRandomItem());
@@ -215,6 +219,40 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     AdvanceThroughDetach();
     TestEqual(TEXT("Resetting cancels any queued draw"), Items->GetCurrentItemId(), EMWItemId::None);
     TestFalse(TEXT("Resetting clears projectiles still in flight"), static_cast<bool>(TActorIterator<AMWItemBallisticProjectile>(World)));
+
+    TestTrue(TEXT("Mortar is granted for physical pickup handoff"), Items->TryGrantItem(EMWItemId::MortarLauncher));
+    Items->RequestUseItem();
+    auto* HandoffBox = World->SpawnActor<AMWPickupBox>(FVector(0, 1800, 200), FRotator::ZeroRotator);
+    HandoffBox->SetItemPool({EMWItemId::Booster});
+    UClass* BoosterVisualClass = Booster->Presentation.VisualClass.LoadSynchronous();
+    auto VisibleBooster = [World, BoosterVisualClass]() { return UGameplayStatics::GetActorOfClass(World, BoosterVisualClass); };
+    MoveTo(HandoffBox->GetActorLocation());
+    TestTrue(TEXT("A pickup reserves the next booster and consumes its box during mortar use"),
+        Items->GetCurrentItemId() == EMWItemId::Booster && !IsAvailable(HandoffBox));
+    Items->RequestUseItem();
+    TestFalse(TEXT("A queued booster cannot interrupt the launcher"), Items->IsBoosterActive());
+    TestTrue(TEXT("Only the outgoing launcher is visible during the reserved pickup"),
+        static_cast<bool>(TActorIterator<AMWMountedItemPresentation>(World)) && !VisibleBooster());
+    AdvanceThroughDetach();
+    Items->RequestUseItem();
+    TestTrue(TEXT("The reserved booster can fire once the launcher is released"), Items->IsBoosterActive());
+    TestTrue(TEXT("The fired booster no longer shares the mount with the previous launcher"),
+        VisibleBooster() && !static_cast<bool>(TActorIterator<AMWMountedItemPresentation>(World)));
+    TestTrue(TEXT("A mounted item can be reserved during booster fire"), Items->TryGrantItem(EMWItemId::MortarLauncher));
+    Items->RequestUseItem();
+    TestEqual(TEXT("The reserved mortar cannot fire during boost"), Items->GetCurrentItemId(), EMWItemId::MortarLauncher);
+    AdvanceItemTime(Booster->SpeedBoost.Duration + AMWMountedItemPresentation::GetDetachDuration(*Booster));
+    TestTrue(TEXT("The next launcher replaces the detached booster in the world"),
+        static_cast<bool>(TActorIterator<AMWMountedItemPresentation>(World)) && !VisibleBooster());
+    Items->RequestUseItem();
+    TestEqual(TEXT("Mortar fires after the booster releases its mount"), Items->GetCurrentItemId(), EMWItemId::None);
+    TestTrue(TEXT("Another mortar can be reserved during use of the same item kind"), Items->TryGrantItem(EMWItemId::MortarLauncher));
+    Items->RequestUseItem();
+    TestEqual(TEXT("Same-kind pickup waits for the last round to detach"), Items->GetCurrentItemId(), EMWItemId::MortarLauncher);
+    Items->ResetItemState();
+    AdvanceThroughDetach();
+    TestEqual(TEXT("Reset cancels the new mount even after its deadline"), Items->GetCurrentItemId(), EMWItemId::None);
+    MoveTo(FVector(1000, 0, 200));
 
     Left->SetItemPool({EMWItemId::None});
     MoveTo(Left->GetActorLocation());
