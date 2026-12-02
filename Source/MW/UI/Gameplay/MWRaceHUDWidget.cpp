@@ -8,6 +8,7 @@
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UI/Gameplay/MWGameplayHUDSubsystem.h"
+#include "UI/Gameplay/MWGameplaySignWidget.h"
 
 void UMWRaceHUDWidget::NativePreConstruct()
 {
@@ -51,6 +52,10 @@ void UMWRaceHUDWidget::NativeConstruct()
     NeedleSpeedKmh = 0.f;
     Panel_Speed->SetVisibility(ESlateVisibility::Collapsed);
     Panel_Phase->SetVisibility(ESlateVisibility::Collapsed);
+    if (StartWaitSign)
+    {
+        StartWaitSign->SetVisibility(ESlateVisibility::Collapsed);
+    }
     DialMaterial = Image_Dial ? Image_Dial->GetDynamicMaterial() : nullptr;
 }
 
@@ -136,9 +141,19 @@ void UMWRaceHUDWidget::UpdatePhase(TOptional<EMWRoomPhase> Phase)
 
     DisplayedPhase = Phase;
     const FText* Label = Phase.IsSet() ? PhaseLabels.Find(Phase.GetValue()) : nullptr;
-    Panel_Phase->SetVisibility(Label && !Label->IsEmpty() ? ESlateVisibility::HitTestInvisible
-                                                        : ESlateVisibility::Collapsed);
-    Text_Phase->SetText(Label ? *Label : FText::GetEmpty());
+    const bool bHasLabel = Label && !Label->IsEmpty();
+    const bool bUseStartSign = StartWaitSign && Phase == EMWRoomPhase::Countdown && bHasLabel;
+    if (StartWaitSign)
+    {
+        StartWaitSign->SetVisibility(bUseStartSign ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    }
+    if (bUseStartSign)
+    {
+        StartWaitSign->SetLabel(*Label);
+    }
+    Panel_Phase->SetVisibility(bHasLabel && !bUseStartSign ? ESlateVisibility::HitTestInvisible
+                                                          : ESlateVisibility::Collapsed);
+    Text_Phase->SetText(bHasLabel && !bUseStartSign ? *Label : FText::GetEmpty());
 }
 
 void UMWRaceHUDWidget::NativeDestruct()

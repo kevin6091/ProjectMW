@@ -96,6 +96,8 @@ public:
     // 표지판 문구와 로딩 애니메이션 상태를 준비한다. 게임 진행 단계를 자체 승인하지 않는다.
     void Construct(const FArguments& Args);
 
+    void SetLabel(const FText& InLabel);
+
     // 벡터 표지판의 앞·뒤·테두리와 공통 글꼴을 현재 회전 상태로 그린다.
     virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
                           FSlateWindowElementList& DrawElements, int32 Layer, const FWidgetStyle& Style,

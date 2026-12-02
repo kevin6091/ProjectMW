@@ -8,6 +8,7 @@
 class AMWVehiclePawn;
 class UImage;
 class UMaterialInstanceDynamic;
+class UMWGameplaySignWidget;
 class UPanelWidget;
 class UTextBlock;
 
@@ -62,6 +63,9 @@ protected:
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_Phase;
+
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UMWGameplaySignWidget> StartWaitSign;
 
     // Designer에서 눈금 숫자 위젯을 추가·제거해도 자식 개수에 맞춰 상한을 분배한다.
     UPROPERTY(meta = (BindWidget))

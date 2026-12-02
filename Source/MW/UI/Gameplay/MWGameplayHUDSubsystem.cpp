@@ -6,6 +6,7 @@
 #include "UI/Gameplay/MWArrivalScreen.h"
 #include "Components/NativeWidgetHost.h"
 #include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/SceneComponent.h"
 #include "Data/MWItemDefinitionData.h"
@@ -30,6 +31,7 @@
 #include "System/MWAssetManager.h"
 #include "System/MWPlayerState.h"
 #include "UI/Gameplay/MWGameplaySign.h"
+#include "UI/Gameplay/MWGameplaySignWidget.h"
 #include "UI/Gameplay/MWMatchResultsWidget.h"
 #include "UI/Gameplay/MWRaceHUDWidget.h"
 #include "UI/VehicleSelection/MWVehicleSelectionWidget.h"
@@ -79,6 +81,12 @@ public:
             SelectSign = Panels->GetWidgetFromName(TEXT("SelectSign"));
             BuildSign = Panels->GetWidgetFromName(TEXT("BuildSign"));
             ItemSlot = Cast<USizeBox>(Panels->GetWidgetFromName(TEXT("ItemSlot")));
+            FinishDeadlineSign = Cast<UMWGameplaySignWidget>(Panels->GetWidgetFromName(TEXT("FinishDeadlineSign")));
+            if (FinishDeadlineSign.IsValid())
+            {
+                FinishDeadlinePattern = FinishDeadlineSign->Label;
+                FinishDeadlineSign->SetVisibility(ESlateVisibility::Collapsed);
+            }
             // WBP가 배치하고, 기존 Slate 모델이 갱신하는 명단 그리드와 아이콘은 호스트에 연결한다.
             auto* RosterHost = Cast<UNativeWidgetHost>(Panels->GetWidgetFromName(TEXT("RosterHost")));
             if (RosterHost) RosterHost->SetContent(SAssignNew(Roster, SGridPanel));
@@ -97,6 +105,7 @@ public:
             LogMissingBinding(BuildSign.IsValid(), TEXT("BuildSign"));
             LogMissingBinding(ItemSlot.IsValid(), TEXT("ItemSlot (SizeBox)"));
             LogMissingBinding(IconHost != nullptr, TEXT("ItemIconHost (NativeWidgetHost)"));
+            LogMissingBinding(FinishDeadlineSign.IsValid(), TEXT("FinishDeadlineSign (MW Gameplay Sign)"));
         }
         // 안내 시간은 화면 생성 때 한 번 읽고, 경기 단계가 바뀔 때 기존 시계를 다시 시작한다.
         ConstructionPromptSeconds = FMath::IsFinite(Settings->ConstructionPromptSeconds)
@@ -146,26 +155,32 @@ public:
         ChildSlot[SNew(SOverlay)
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Panels ? Panels->TakeWidget() : SNullWidget::NullWidget)]
             + SOverlay::Slot()[MWGameplayUI::FitDesignCanvas(Args._RaceHUD.ToSharedRef(), HAlign_Right, VAlign_Bottom)]
-            + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24)
-            [SNew(STextBlock).Font(Art.Font(20.f))
-                .Text_Lambda([this] { return FinishDeadlineText(); })
-                .Visibility_Lambda([this] { return FinishDeadlineText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })]
             + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
             [SNew(SBorder).Padding(28).BorderBackgroundColor(FLinearColor(0.025f, 0.035f, 0.05f, 0.94f))
                 .Visibility_Lambda([this] { return !PIEPreview.IsEnabled() && !ResultsText().IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
                 [SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 20)).Text_Lambda([this] { return ResultsText(); })]]];
     }
 
-    FText FinishDeadlineText() const
+    void UpdateFinishDeadline(const AMWGameplayGameState* State)
     {
-        const auto* PC = Controller.Get();
-        const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
-        if (PIEPreview.IsEnabled() || !GS) return FText::GetEmpty();
-        const auto& Progress = GS->GetProgressRef();
-        // 서버가 마감을 설정한 뒤에만 같은 서버 시계를 기준으로 남은 시간을 표시한다.
-        if (Progress.Phase != EMWRoomPhase::Racing || Progress.PhaseEndServerTime <= 0.0) return FText::GetEmpty();
-        return FText::Format(NSLOCTEXT("MWGameplayUI", "FinishDeadline", "완주 마감 {0}초"),
-            FText::AsNumber(FMath::CeilToInt64(GS->GetPhaseSecondsRemaining())));
+        if (!FinishDeadlineSign.IsValid())
+        {
+            return;
+        }
+        // 패널의 외형은 WBP에서 편집한다. 남은 시간은 서버가 설정한 마감 시각만 표시한다.
+        const bool bVisible = !PIEPreview.IsEnabled() && State && State->GetRoomPhase() == EMWRoomPhase::Racing
+            && State->GetProgressRef().PhaseEndServerTime > 0.0;
+        const int64 Seconds = bVisible ? FMath::CeilToInt64(State->GetPhaseSecondsRemaining()) : INDEX_NONE;
+        if (Seconds == DisplayedDeadlineSeconds)
+        {
+            return;
+        }
+        DisplayedDeadlineSeconds = Seconds;
+        FinishDeadlineSign->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        if (bVisible)
+        {
+            FinishDeadlineSign->SetLabel(FText::Format(FinishDeadlinePattern, FText::AsNumber(Seconds)));
+        }
     }
 
     FText ResultsText() const
@@ -203,6 +218,7 @@ public:
         const auto* PC = Controller.Get();
         const auto* GS = PC ? PC->GetWorld()->GetGameState<AMWGameplayGameState>() : nullptr;
         const auto* Vehicle = PC ? PC->GetPawn<AMWVehiclePawn>() : nullptr;
+        UpdateFinishDeadline(GS);
         const bool bItemPhase = PIEPreview.bItemSlot || (GS && GS->GetRoomPhase() == EMWRoomPhase::Racing);
         const bool bShowItemSlot = bItemPhase && Vehicle && Vehicle->GetItemComponent();
         // 각 패널의 바인딩만 검사한다. 안내판 한 개가 없어도 아이템 슬롯은 기존 동작을 유지한다.
@@ -617,6 +633,9 @@ private:
     TWeakObjectPtr<UWidget> SelectSign;
     TWeakObjectPtr<UWidget> BuildSign;
     TWeakObjectPtr<USizeBox> ItemSlot;
+    TWeakObjectPtr<UMWGameplaySignWidget> FinishDeadlineSign;
+    FText FinishDeadlinePattern;
+    int64 DisplayedDeadlineSeconds = INDEX_NONE;
     float ItemDesignSize = 0.f;
     TAttribute<EMWItemId> HeldItem;
     TAttribute<bool> MatchResultsActive;

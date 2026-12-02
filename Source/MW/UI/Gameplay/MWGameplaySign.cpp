@@ -147,6 +147,12 @@ EActiveTimerReturnType SMWGameplaySign::AdvanceLoading(double CurrentTime, float
     return EActiveTimerReturnType::Continue;
 }
 
+void SMWGameplaySign::SetLabel(const FText& InLabel)
+{
+    Label = InLabel;
+    Invalidate(EInvalidateWidgetReason::Paint);
+}
+
 // 벡터 표지판의 앞·뒤·테두리와 공통 글꼴을 현재 회전 상태로 그린다.
 int32 SMWGameplaySign::OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
                                FSlateWindowElementList& DrawElements, int32 Layer, const FWidgetStyle&, bool) const
