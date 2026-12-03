@@ -77,6 +77,12 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category="Placement")
 	TArray<double> ConnectionPulseKeys;
 
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Audio")
+	TSoftObjectPtr<USoundBase> SelectionSound;
+
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Audio", meta=(ClampMin="0"))
+	float SelectionSoundVolume = 1.0f;
+
 	UPROPERTY(Config, EditAnywhere, Category="Placement|Audio")
 	TSoftObjectPtr<USoundBase> SnapSound;
 

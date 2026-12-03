@@ -1,5 +1,6 @@
 #include "MWEnvironmentGameplay.h"
 
+#include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/World.h"
@@ -58,11 +59,11 @@ void UMWEnvironmentGameplay::RefreshTrackPlacementPops()
         const auto& Settings = *GetDefault<UMWTrackPresentationSettings>();
         if (USoundBase* Sound = bPlayPlacementSound ? Settings.PlacedSound.LoadSynchronous() : nullptr)
         {
-            UGameplayStatics::PlaySound2D(this, Sound, Settings.PlacedSoundVolume);
+            const UAudioComponent* Audio = UGameplayStatics::SpawnSound2D(this, Sound, Settings.PlacedSoundVolume);
             if (IsTrackPlacementVerificationEnabled())
             {
-                UE_LOG(LogTemp, Display, TEXT("MWTrackPlacedSound world=%s piece=%d sound=%s"),
-                    *GetWorld()->GetOutermost()->GetName(), Piece.PieceId, *Sound->GetName());
+                UE_LOG(LogTemp, Display, TEXT("MWTrackPlacedSound world=%s piece=%d sound=%s playing=%d"),
+                    *GetWorld()->GetOutermost()->GetName(), Piece.PieceId, *Sound->GetName(), Audio && Audio->IsPlaying());
             }
         }
 

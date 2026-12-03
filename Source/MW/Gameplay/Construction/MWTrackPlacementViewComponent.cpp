@@ -1,5 +1,6 @@
 #include "Gameplay/Construction/MWTrackPlacementViewComponent.h"
 
+#include "Components/AudioComponent.h"
 #include "Components/SceneComponent.h"
 #include "Data/MWInputData.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
@@ -16,6 +17,8 @@
 #include "Gameplay/Construction/MWTrackPlacementClearance.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "MWGameplayTags.h"
 #include "Player/MWGameplayPlayerController.h"
 #include "Sound/SoundBase.h"
@@ -571,7 +574,12 @@ void UMWTrackPlacementViewComponent::SetGhostSnapColor(FGhost& Ghost, bool bSnap
 		const auto& Settings = *GetDefault<UMWTrackPresentationSettings>();
 		if (USoundBase* Sound = Settings.SnapSound.LoadSynchronous())
 		{
-			UGameplayStatics::PlaySound2D(this, Sound, Settings.SnapSoundVolume);
+			const UAudioComponent* Audio = UGameplayStatics::SpawnSound2D(this, Sound, Settings.SnapSoundVolume);
+			if (FParse::Param(FCommandLine::Get(), TEXT("MWVerifyTrackPlacement")))
+			{
+				UE_LOG(LogTemp, Display, TEXT("MWTrackSnapSound world=%s sound=%s playing=%d"),
+					*GetWorld()->GetOutermost()->GetName(), *Sound->GetName(), Audio && Audio->IsPlaying());
+			}
 		}
 	}
 }

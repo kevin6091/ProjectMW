@@ -110,6 +110,7 @@ private:
 	int32 NextCursorSequence = 0;
 
 	int32 LastTrackSelectionRequestId = 0;
+	int32 LastTrackSelectionSoundRequestId = 0;
 	
 	// Driving
 	TWeakObjectPtr<AMWVehiclePawn> InputVehicle;

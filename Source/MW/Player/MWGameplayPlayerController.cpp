@@ -5,9 +5,11 @@
 #include "UI/Gameplay/MWGameplayHUDSubsystem.h"
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Algo/AllOf.h"
+#include "Components/AudioComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Gameplay/Construction/MWTrackConstructionComponent.h"
 #include "Gameplay/Construction/MWTrackPlacementViewComponent.h"
+#include "Gameplay/Construction/MWTrackPresentationSettings.h"
 #include "Gameplay/Construction/MWTrackSelectionBoard.h"
 #include "Data/MWInputData.h"
 #include "System/GameState/MWGameplayGameState.h"
@@ -25,6 +27,10 @@
 #include "Engine/LevelStreaming.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Sound/SoundBase.h"
 #include "Blueprint/UserWidget.h"
 #include "UI/MWTrackSelectionWidget.h"
 
@@ -567,6 +573,21 @@ void AMWGameplayPlayerController::ServerConfirmTrack_Implementation(int32 Sessio
 
 void AMWGameplayPlayerController::ClientTrackSelectionReply_Implementation(const FMWTrackSelectionReply& Reply)
 {
+	// 마지막 선택으로 위젯이 먼저 사라져도 서버가 승인한 요청의 선택음은 한 번 재생한다.
+	if (IsLocalController() && Reply.bAccepted && Reply.RequestId > LastTrackSelectionSoundRequestId)
+	{
+		LastTrackSelectionSoundRequestId = Reply.RequestId;
+		const auto& Settings = *GetDefault<UMWTrackPresentationSettings>();
+		if (USoundBase* Sound = Settings.SelectionSound.LoadSynchronous())
+		{
+			const UAudioComponent* Audio = UGameplayStatics::SpawnSound2D(this, Sound, Settings.SelectionSoundVolume);
+			if (FParse::Param(FCommandLine::Get(), TEXT("MWVerifyTrackPlacement")))
+			{
+				UE_LOG(LogTemp, Display, TEXT("MWTrackSelectionSound world=%s request=%d sound=%s playing=%d"),
+					*GetWorld()->GetOutermost()->GetName(), Reply.RequestId, *Sound->GetName(), Audio && Audio->IsPlaying());
+			}
+		}
+	}
 	if (auto* Widget = Cast<UMWTrackSelectionWidget>(TrackSelectionWidget))
 	{
 		Widget->HandleSelectionReply(Reply);
