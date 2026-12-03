@@ -780,6 +780,23 @@ bool FMWVehicleRolloverRecoveryTest::RunTest(const FString& Parameters)
 	Advance(Disabled, 2.f);
 	TestTrue(TEXT("Vehicle data can disable automatic recovery"),
 		Disabled.Vehicle->GetActorQuat().Equals(UpsideDown.Quaternion()));
+
+	// 자동 복원이 꺼져 있어도 주행 중인 소유 차량은 낮은 전복 각도에서 수동으로 세울 수 있다.
+	Disabled.Controller->Possess(Disabled.Vehicle);
+	constexpr double ManualTilt = 60.0;
+	const double TiltRadians = FMath::DegreesToRadians(ManualTilt);
+	const double ManualHeight = Extent.Z * FMath::Cos(TiltRadians) + Extent.Y * FMath::Sin(TiltRadians);
+	Disabled.Reset(FVector(0.0, 0.0, ManualHeight + Config.GroundClearance), FRotator(0.0, 90.0, ManualTilt));
+	const uint32 ManualStream = Disabled.Vehicle->ServerDriveSnapshot.StreamId;
+	Disabled.Vehicle->ServerRequestManualRolloverRecovery_Implementation(ManualStream + 1);
+	TestFalse(TEXT("Manual recovery rejects a request from a different drive stream"),
+		Disabled.Vehicle->ServerDriveSnapshot.bRolloverRecovering);
+	Disabled.Vehicle->ServerRequestManualRolloverRecovery_Implementation(ManualStream);
+	TestTrue(TEXT("Manual recovery starts immediately below the automatic tilt threshold"),
+		Disabled.Vehicle->ServerDriveSnapshot.bRolloverRecovering);
+	Advance(Disabled, Config.RolloverRecoveryDuration + 0.1f);
+	TestTrue(TEXT("Manual recovery finishes upright and grounded"),
+		Disabled.Vehicle->GetActorQuat().Equals(Upright.Quaternion()) && Disabled.Movement->IsGrounded());
 	return true;
 }
 

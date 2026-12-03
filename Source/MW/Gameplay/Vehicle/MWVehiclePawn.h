@@ -84,6 +84,7 @@ public:
 	bool IsReadyForRace(int32 RoundEpoch) const;
 	const FMWVehicleDriveInput& GetDriveInput() const { return DriveInput; }
 	UMWInputData* GetDrivingInputData() const { return DrivingInputData; }
+	void RequestManualRolloverRecovery();
 	virtual UPawnMovementComponent* GetMovementComponent() const override;
     UMWItemComponent* GetItemComponent() const
     {
@@ -429,6 +430,9 @@ private:
 	void UpdateNearbyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime);
 	void SmoothProxyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime);
 	void ResetDriveStream();
+	void BeginRolloverDriveStream();
+	UFUNCTION(Server, Reliable)
+	void ServerRequestManualRolloverRecovery(uint32 StreamId);
 	bool FindBodyResizeLocation(float Size, FVector& Target) const;
 	void ResizeBodyAt(float Size, float Mass, const FVector& Target);
 	void TickBodyTransition(float DeltaSeconds);

@@ -65,6 +65,11 @@ void AMWGameplayPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 	RefreshDrivingInput();
+	if (InputComponent && IsLocalController())
+	{
+		// 키 입력은 Controller가 받고, 현재 소유 차량에 복원 의도만 전달한다.
+		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &ThisClass::HandleManualVehicleRecovery);
+	}
 #if !UE_BUILD_SHIPPING
 	if (InputComponent && IsLocalController() && AMWDriveTestGameMode::IsItemPickupTestMap(*GetWorld()))
 	{
@@ -105,6 +110,14 @@ void AMWGameplayPlayerController::HandleUseItem()
     {
         Vehicle->GetItemComponent()->RequestUseItem();
     }
+}
+
+void AMWGameplayPlayerController::HandleManualVehicleRecovery()
+{
+	if (AMWVehiclePawn* Vehicle = GetInputVehicle())
+	{
+		Vehicle->RequestManualRolloverRecovery();
+	}
 }
 
 void AMWGameplayPlayerController::HandleTestGrantRandomItem()

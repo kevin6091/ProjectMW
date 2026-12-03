@@ -249,11 +249,9 @@ void AMWVehiclePawn::Tick(float DeltaSeconds)
 		NextRaceFailureCheck = Now + 0.25;
 		if (auto* Mode = GetWorld()->GetAuthGameMode<AMWGameplayGameMode>()) Mode->CheckPlayerRaceFailure(*this);
 
-		// 전복 자세에서 새 스트림을 시작해 이전 입력의 재생을 막는다.
 		if (VehicleMovement->TryStartRolloverRecovery(Now))
 		{
-			DriveInput = FMWVehicleDriveInput{};
-			ResetDriveStream();
+			BeginRolloverDriveStream();
 		}
 	}
     // main의 차체 완충을 먼저 계산한 뒤 바퀴·자국 표시를 갱신한다.
