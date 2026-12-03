@@ -18,6 +18,7 @@ class UMaterialInterface;
 class UTexture2D;
 class UMWMatchResultsWidget;
 class UMWRaceHUDWidget;
+class UMWRemoteCursorOverlay;
 class UUserWidget;
 struct FStreamableHandle;
 
@@ -136,6 +137,19 @@ public:
     UPROPERTY(Config, EditAnywhere, Category = "MW|UI|Layout")
     FMWItemSlotLayout ItemSlotLayout;
 
+    // 화면 테두리와 방향 표식은 픽셀 대신 현재 뷰포트의 비율로 조정한다.
+    UPROPERTY(Config, EditAnywhere, Category = "Race HUD", meta = (ClampMin = "0.01", ClampMax = "0.25"))
+    float RivalIndicatorInset = .06f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Race HUD", meta = (ClampMin = "0.04", ClampMax = "0.24"))
+    float RivalIndicatorSize = .16f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Race HUD", meta = (ClampMin = "0", ClampMax = "1"))
+    float RivalIndicatorOccludedOpacity = .28f;
+
+    UPROPERTY(Config, EditAnywhere, Category = "Race HUD", meta = (ClampMin = "1"))
+    float RivalIndicatorFadeRate = 15.f;
+
     UPROPERTY(Config, EditAnywhere, Category = "MW|UI|Layout")
     FMWWaitingBoardLayout WaitingBoardLayout;
 
@@ -177,6 +191,9 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMWRaceHUDWidget> RaceHUDWidget;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMWRemoteCursorOverlay> RivalIndicators;
 
     // 월드의 실제 GameState가 바뀌면 이전 구독을 해제하고 현재 값을 즉시 읽는다.
     void RefreshGameStateBinding();

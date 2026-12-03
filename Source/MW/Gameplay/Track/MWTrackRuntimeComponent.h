@@ -217,6 +217,7 @@ private:
 
     // 마지막 행은 현재 시작 트랙의 초록불이다.
     TArray<FStartSignalRow> StartSignals;
+    bool bWasShowingCountdown = false;
 
 
     // 모든 탑승 차량의 발판 참조와 선행 틱 관계를 해제한다.

@@ -12,6 +12,7 @@ class AMWGameplayGameState;
 class AMWPlayerState;
 class AMWVehiclePawn;
 struct FStreamableHandle;
+class SButton;
 class UBorder;
 class UHorizontalBox;
 class UImage;
@@ -188,8 +189,10 @@ public:
     bool HasPresentedRoundTally() const { return Screen == EMWMatchResultsScreen::RoundPositions; }
     bool RestoreInput(APlayerController& Controller);
     void Dismiss();
+    virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 
 protected:
+    virtual TSharedRef<SWidget> RebuildWidget() override;
     virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& Geometry, float DeltaTime) override;
 
@@ -414,5 +417,12 @@ private:
     void BeginPodium();
     void UpdatePodium(float DeltaTime);
     void ShowStandings();
+    FReply LeaveFinishedRoom();
+
+    // 기준 화면에 대한 버튼 오른쪽 아래 모서리의 상대 위치. WBP 기본값에서 편집한다.
+    UPROPERTY(EditDefaultsOnly, Category = "MW|Results", meta = (ClampMin = "0", ClampMax = "1"))
+    FVector2D StandingsExitAnchor = FVector2D(.965, .95);
+
+    TSharedPtr<SButton> LeaveRoomButton;
     void ClearPresentation();
 };

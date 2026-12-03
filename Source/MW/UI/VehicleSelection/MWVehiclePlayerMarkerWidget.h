@@ -7,6 +7,7 @@
 
 class UImage;
 class UTextBlock;
+class UTexture2D;
 
 // 기존 원형·화살표 외형에 현재 참가자 데이터만 반영한다.
 UCLASS(Abstract)
@@ -17,6 +18,8 @@ class MW_API UMWVehiclePlayerMarkerWidget : public UUserWidget
 public:
     // 참가자별 색·닉네임·로컬 여부로 같은 커서 외형을 갱신한다.
     void SetPresentation(const FMWVehiclePlayerPresentation& Player, bool bShowCursorName = false);
+    void SetRacePresentation(FLinearColor PlayerTint, UTexture2D* Portrait, FVector2D Direction);
+    FVector2D GetRacePivot() const { return RacePivot; }
 
     UPROPERTY(EditDefaultsOnly, Category = "MW|Vehicle UI|Marker")
     FText SelectingText;
@@ -62,4 +65,11 @@ protected:
 
     UPROPERTY(meta = (BindWidgetOptional))
     TObjectPtr<UTextBlock> CursorPlayerName;
+
+private:
+    UPROPERTY(Transient)
+    TObjectPtr<UImage> RacePortrait;
+
+    FVector2D RacePivot = FVector2D(.5, .5);
+    FVector2D OriginalDirection = FVector2D(0, -1);
 };

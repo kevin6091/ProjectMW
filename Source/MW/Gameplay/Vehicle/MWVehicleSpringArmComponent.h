@@ -13,6 +13,7 @@ class MW_API UMWVehicleSpringArmComponent : public USpringArmComponent
 public:
 	void ResetCameraLag();
 	void FollowTrackImpact();
+	void HoldItemFeedback(float Duration);
 
 protected:
 	// 트랙 피격 시 기존 카메라 위치에서 빠른 추적으로 넘어가는 시간이다.
@@ -28,6 +29,7 @@ private:
 	FQuat PreviousTargetRotation = FQuat::Identity;
 	FVector TrackImpactBlendOffset = FVector::ZeroVector;
 	float TrackImpactBlendElapsed = 0.f;
+	float ItemFeedbackHoldRemaining = 0.f;
 	bool bHasCameraHistory = false;
 	bool bFollowTrackImpact = false;
 };

@@ -6,8 +6,10 @@
 #include "MWRaceHUDWidget.generated.h"
 
 class AMWVehiclePawn;
+class AMWGameplayGameState;
 class UImage;
 class UMaterialInstanceDynamic;
+class UMWGameplaySignWidget;
 class UPanelWidget;
 class UTextBlock;
 
@@ -16,6 +18,10 @@ UCLASS(Abstract)
 class MW_API UMWRaceHUDWidget : public UUserWidget
 {
     GENERATED_BODY()
+
+public:
+    UFUNCTION(BlueprintPure, Category = "Race HUD")
+    int32 GetLiveRank() const { return LiveRank; }
 
 protected:
     virtual void NativePreConstruct() override;
@@ -63,6 +69,9 @@ protected:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_Phase;
 
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UMWGameplaySignWidget> StartWaitSign;
+
     // Designer에서 눈금 숫자 위젯을 추가·제거해도 자식 개수에 맞춰 상한을 분배한다.
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UPanelWidget> Panel_Ticks;
@@ -71,9 +80,14 @@ private:
     void UpdatePhase(TOptional<EMWRoomPhase> Phase);
 
     void SampleSpeed(const AMWVehiclePawn* Vehicle, double CurrentTime);
+    void SampleLiveRank(const AMWGameplayGameState& State);
+    void AddLiveRankSign();
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> DialMaterial;
+    // Designer가 LiveRankSign을 제공하면 그 외형과 배치를 그대로 사용한다.
+    UPROPERTY(Transient, meta = (BindWidgetOptional))
+    TObjectPtr<UMWGameplaySignWidget> LiveRankSign;
 
     TWeakObjectPtr<const AMWVehiclePawn> ObservedVehicle;
 
@@ -86,6 +100,8 @@ private:
     float DisplayedRatio = -1.f;
 
     int32 DisplayedSpeedKmh = INDEX_NONE;
+    int32 LiveRank = 0;
+    int32 DisplayedRank = 0;
 
     double NextSpeedSampleTime = 0.0;
 };

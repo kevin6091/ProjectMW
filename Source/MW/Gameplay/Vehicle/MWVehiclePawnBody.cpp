@@ -5,11 +5,12 @@
 #include "Engine/World.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 
-bool AMWVehiclePawn::FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit) const
+bool AMWVehiclePawn::FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit, bool bSearchAbove) const
 {
 	const FVector Up = GetActorUpVector();
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(MWDrivingSurface), false, this);
-	return GetWorld()->LineTraceSingleByChannel(OutHit, Position + Up * SearchDistance, Position - Up * SearchDistance,
+	const FVector Start = bSearchAbove ? Position + Up * SearchDistance : Position;
+	return GetWorld()->LineTraceSingleByChannel(OutHit, Start, Position - Up * SearchDistance,
 		UMWVehicleMovementComponent::VehicleGroundChannel, Query)
 		&& OutHit.IsValidBlockingHit()
 		&& FVector::DotProduct(OutHit.ImpactNormal, Up) >=

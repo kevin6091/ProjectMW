@@ -38,7 +38,6 @@ void UMWItemComponent::BeginPlay()
         ObservedGameState = State;
         State->OnGameplayStateChanged.AddUniqueDynamic(this, &ThisClass::HandleGameStateChanged);
     }
-    OnRep_BoosterPresentation();
     OnRep_MountedPresentation();
 }
 
@@ -55,6 +54,7 @@ void UMWItemComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
         World->GetTimerManager().ClearTimer(HammerImpactTimer);
         World->GetTimerManager().ClearTimer(GrowthTimer);
         World->GetTimerManager().ClearTimer(RandomItemRequestTimer);
+        World->GetTimerManager().ClearTimer(MountUseTimer);
     }
     ClearMines();
     ClearProjectiles();
@@ -70,7 +70,6 @@ void UMWItemComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
     DOREPLIFETIME_CONDITION(UMWItemComponent, CurrentItemId, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(UMWItemComponent, GrantId, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(UMWItemComponent, BoosterEndsAt, COND_OwnerOnly);
-    DOREPLIFETIME(UMWItemComponent, BoosterPresentation);
     DOREPLIFETIME(UMWItemComponent, MountedPresentation);
 }
 
@@ -133,27 +132,23 @@ bool UMWItemComponent::TryGrantItem(EMWItemId ItemId)
     {
         return false;
     }
-    if (ItemId == EMWItemId::Booster)
+    const UMWItemDefinitionData* Definition = ItemId == EMWItemId::Booster ? BoosterDefinition.Get() : GetMountedItemDefinition(ItemId);
+    if (!Definition)
     {
-        if (!BoosterDefinition)
-        {
-            return false;
-        }
+        return false;
+    }
+    FTimerManager& Timers = GetWorld()->GetTimerManager();
+    Timers.ClearTimer(RandomItemRequestTimer);
+    ++GrantId;
+    if (Timers.TimerExists(MountUseTimer))
+    {
+        // 상자와 소유자 슬롯은 즉시 확정한다. 다른 창에는 아직 이전 사용 외형이 보인다.
+        SetCurrentItem(ItemId);
     }
     else
     {
-        const UMWItemDefinitionData* Definition = GetMountedItemDefinition(ItemId);
-        if (!Definition || MountedPresentation.UseEndsAt > GetServerTime())
-        {
-            return false;
-        }
-        MountedPresentation.ItemId = ItemId;
-        MountedPresentation.UseEndsAt = -1.0;
-        MountedPresentation.UsesRemaining = ItemId == EMWItemId::Hammer ? Definition->AreaHit.UsesPerGrant : 1;
+        EquipItem(ItemId);
     }
-    GetWorld()->GetTimerManager().ClearTimer(RandomItemRequestTimer);
-    ++GrantId;
-    SetCurrentItem(ItemId);
     return true;
 }
 
@@ -189,7 +184,9 @@ bool UMWItemComponent::RequestRandomItem()
         return false;
     }
 
-    const double TimeUntilMountAvailable = MountedPresentation.UseEndsAt - GetServerTime();
+    // 수동 무작위 요청은 기존 일반 장착물 분리 대기를 유지한다. 실물 상자는 즉시 지급한다.
+    const double TimeUntilMountAvailable = MountedPresentation.ItemId == EMWItemId::Booster
+        ? 0.0 : MountedPresentation.UseEndsAt - GetServerTime();
     if (TimeUntilMountAvailable > 0.0)
     {
         // 분리 중에는 후보를 줄이지 않고 같은 요청을 종료 시각에 다시 처리한다.
@@ -213,7 +210,8 @@ bool UMWItemComponent::RequestRandomItem()
 void UMWItemComponent::RequestUseItem()
 {
     const AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
-    if (Vehicle && Vehicle->IsLocallyControlled() && !Vehicle->IsItemControlLocked() && CurrentItemId != EMWItemId::None)
+    if (Vehicle && Vehicle->IsLocallyControlled() && !Vehicle->IsItemControlLocked()
+        && CurrentItemId != EMWItemId::None && MountedPresentation.ItemId == CurrentItemId && MountedPresentation.UsesRemaining > 0)
     {
         UE_LOG(LogMWServer, Verbose, TEXT("[MWItems] Request use vehicle=%s grant=%u"), *Vehicle->GetName(), GrantId);
         ServerUseItem(GrantId, MountedPresentation.UsesRemaining);
@@ -225,13 +223,16 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
 {
     AMWVehiclePawn* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
     if (!Vehicle || !Vehicle->GetController() || !IsItemPlayAllowed() || Vehicle->IsItemControlLocked()
-        || ExpectedGrantId != GrantId)
+        || ExpectedGrantId != GrantId || MountedPresentation.ItemId != CurrentItemId
+        || MountedPresentation.UsesRemaining == 0 || ExpectedUsesRemaining != MountedPresentation.UsesRemaining)
     {
         UE_LOG(LogMWServer, Verbose, TEXT("[MWItems] Rejected use vehicle=%s requested=%u current=%u"),
             *GetNameSafe(Vehicle), ExpectedGrantId, GrantId);
         return;
     }
 
+    const double Now = GetServerTime();
+    double MountUseEndsAt;
     bool bKeepHeldItem = false;
     if (CurrentItemId == EMWItemId::Booster)
     {
@@ -239,13 +240,15 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
         {
             return;
         }
-        BoosterEndsAt = GetServerTime() + BoosterDefinition->SpeedBoost.Duration;
+        BoosterEndsAt = Now + BoosterDefinition->SpeedBoost.Duration;
+        MountedPresentation.UseEndsAt = BoosterEndsAt;
+        MountedPresentation.UsesRemaining = 0;
+        // 실제 가속은 분사 종료에 끝나고 장착 공간은 기존 분리 애니메이션 뒤에 비운다.
+        MountUseEndsAt = BoosterEndsAt + AMWMountedItemPresentation::GetDetachDuration(*BoosterDefinition);
     }
     else if (const UMWItemDefinitionData* Definition = GetMountedItemDefinition(CurrentItemId))
     {
-        const double Now = GetServerTime();
-        if (MountedPresentation.UsesRemaining == 0 || ExpectedUsesRemaining != MountedPresentation.UsesRemaining
-            || MountedPresentation.UseEndsAt > Now)
+        if (MountedPresentation.UseEndsAt > Now)
         {
             return;
         }
@@ -274,30 +277,45 @@ void UMWItemComponent::ServerUseItem_Implementation(uint32 ExpectedGrantId, uint
         {
             MountedPresentation.UseEndsAt = Now + PresentationDuration;
         }
+        MountUseEndsAt = MountedPresentation.UseEndsAt;
     }
     else
     {
         return;
     }
+    if (!bKeepHeldItem)
+    {
+        // 마지막 사용의 공개 상태만 예약한다. 망치의 중간 타격은 기존 잔여 횟수를 유지한다.
+        GetWorld()->GetTimerManager().SetTimer(MountUseTimer, this, &ThisClass::FinishMountUse,
+            FMath::Max(static_cast<float>(MountUseEndsAt - Now), UE_KINDA_SMALL_NUMBER), false);
+    }
+    ClientPresentItemFeedback(CurrentItemId, false);
     SetCurrentItem(bKeepHeldItem ? CurrentItemId : EMWItemId::None);
 }
 
 // 복귀나 경기 단계 전환에서는 슬롯, 진행 중인 효과, 생성한 지뢰와 발사체를 함께 정리한다.
 void UMWItemComponent::ResetItemState()
 {
-    AActor* Owner = GetOwner();
-    if (Owner && Owner->HasAuthority()
-        && (CurrentItemId != EMWItemId::None || BoosterEndsAt > 0.0 || MountedPresentation.ItemId != EMWItemId::None
-            || !ActiveProjectiles.IsEmpty()))
+    const auto* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
+    if (!Vehicle || !Vehicle->HasAuthority())
     {
-        GetWorld()->GetTimerManager().ClearTimer(HammerImpactTimer);
-        GetWorld()->GetTimerManager().ClearTimer(RandomItemRequestTimer);
-        ClearMines();
-        ClearProjectiles();
+        return;
+    }
+    FTimerManager& Timers = GetWorld()->GetTimerManager();
+    Timers.ClearTimer(HammerImpactTimer);
+    Timers.ClearTimer(RandomItemRequestTimer);
+    Timers.ClearTimer(MountUseTimer);
+    // 장착 외형이 끝난 뒤에도 설치 지뢰·비행 중인 포탄·대형화는 별도 수명을 가진다.
+    ClearMines();
+    ClearProjectiles();
+    if (Timers.TimerExists(GrowthTimer) || !FMath::IsNearlyEqual(Vehicle->GetBodySizeMultiplier(), 1.f))
+    {
         EndGrowth();
-        MountedPresentation = {};
+    }
+    if (CurrentItemId != EMWItemId::None || MountedPresentation.ItemId != EMWItemId::None || BoosterEndsAt > 0.0)
+    {
         BoosterEndsAt = 0.0;
-        SetCurrentItem(EMWItemId::None);
+        EquipItem(EMWItemId::None);
     }
 }
 
@@ -315,19 +333,31 @@ void UMWItemComponent::SetCurrentItem(EMWItemId ItemId)
 {
     const bool bChanged = CurrentItemId != ItemId;
     CurrentItemId = ItemId;
-    const bool bHeld = ItemId == EMWItemId::Booster;
-    if (BoosterPresentation.bHeld != bHeld || BoosterPresentation.FiringEndsAt != BoosterEndsAt)
-    {
-        BoosterPresentation.bHeld = bHeld;
-        BoosterPresentation.FiringEndsAt = BoosterEndsAt;
-        OnRep_BoosterPresentation();
-    }
     OnRep_MountedPresentation();
     GetOwner()->ForceNetUpdate();
     if (bChanged)
     {
         OnRep_CurrentItem();
     }
+}
+
+// 공개 장착물은 한 상태로 복제해 부스터와 다른 외형의 알림 순서가 엇갈리지 않게 한다.
+void UMWItemComponent::EquipItem(EMWItemId ItemId)
+{
+    MountedPresentation = {};
+    MountedPresentation.ItemId = ItemId;
+    if (ItemId != EMWItemId::None)
+    {
+        MountedPresentation.UsesRemaining = ItemId == EMWItemId::Hammer ? HammerDefinition->AreaHit.UsesPerGrant : 1;
+    }
+    SetCurrentItem(ItemId);
+}
+
+void UMWItemComponent::FinishMountUse()
+{
+    BoosterEndsAt = 0.0;
+    // 그동안 받은 보유 아이템이 없으면 마지막 공개 외형도 여기서 빈 상태로 돌아간다.
+    EquipItem(CurrentItemId);
 }
 
 // 서버가 보낸 보유 상태를 슬롯 구독자에게 전달한다. UI가 지급 결과를 다시 정하지 않는다.

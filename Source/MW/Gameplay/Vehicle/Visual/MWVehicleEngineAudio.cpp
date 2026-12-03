@@ -1,11 +1,45 @@
 #include "Gameplay/Vehicle/Visual/MWVehicleEngineAudioSettings.h"
 
 #include "Components/AudioComponent.h"
+#include "Engine/World.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
+#include "Engine/GameInstance.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 #include "System/GameState/MWGameplayGameState.h"
+
+void AMWVehiclePawn::NotifyCollisionAudio(float ImpactSpeed)
+{
+    const auto* Driver = Cast<APlayerController>(GetController());
+    const auto* State = GetWorld()->GetGameState<AMWGameplayGameState>();
+    const auto& Settings = *GetDefault<UMWVehicleEngineAudioSettings>();
+    if (!HasAuthority() || !Driver || !State || State->GetRoomPhase() != EMWRoomPhase::Racing ||
+        Settings.CollisionSound.IsNull() || ImpactSpeed < Settings.MinimumCollisionAudioSpeed)
+    {
+        return;
+    }
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now >= NextCollisionAudioTime)
+    {
+        NextCollisionAudioTime = Now + Settings.CollisionAudioCooldown;
+        const float FullSpeed = FMath::Max(Settings.MinimumCollisionAudioSpeed + 1.f, Settings.FullCollisionAudioSpeed);
+        const float Volume = FMath::GetMappedRangeValueClamped(
+            FVector2f(Settings.MinimumCollisionAudioSpeed, FullSpeed), FVector2f(.35f, 1.f), ImpactSpeed);
+        ClientPlayCollisionAudio(Volume);
+    }
+}
+
+void AMWVehiclePawn::ClientPlayCollisionAudio_Implementation(float Volume)
+{
+    const auto* Driver = Cast<APlayerController>(GetController());
+    if (Driver && Driver->IsLocalController() && Driver->GetViewTarget() == this)
+    {
+        UGameplayStatics::PlaySound2D(this, GetDefault<UMWVehicleEngineAudioSettings>()->CollisionSound.LoadSynchronous(), Volume);
+    }
+}
 
 void AMWVehiclePawn::UpdateEngineAudio(float DeltaSeconds)
 {
@@ -53,38 +87,68 @@ void AMWVehiclePawn::UpdateEngineAudio(float DeltaSeconds)
         EngineAudio->bStopWhenOwnerDestroyed = true;
         EngineAudio->SetupAttachment(DrivePresentation);
         EngineAudio->SetSound(Loop);
-        FSoundAttenuationSettings Attenuation;
-        Attenuation.bSpatialize = true;
-        Attenuation.AttenuationShapeExtents = FVector(Settings.InnerRadius, 0, 0);
-        Attenuation.FalloffDistance = Settings.FalloffDistance;
-        EngineAudio->AdjustAttenuation(Attenuation);
         AddInstanceComponent(EngineAudio);
         EngineAudio->RegisterComponent();
     }
 
-    const float NextLoad = bEngineAudioStarted
+    const APlayerController* Driver = Cast<APlayerController>(GetController());
+    const UGameInstance* Instance = GetGameInstance();
+    const bool bDriverView = Driver && Driver->GetLocalPlayer() && Driver->GetPawn() == this
+        && Driver->GetViewTarget() == this && Instance && Instance->GetNumLocalPlayers() == 1;
+    // 같은 기기에서 여러 리스너가 듣거나 다른 차를 관전하면 본인용 중앙 음성이 새어 나가지 않게 한다.
+    const bool bUseWorldSound = !bDriverView;
+    if (!EngineAudio->bOverrideAttenuation || EngineAudio->AttenuationOverrides.bSpatialize != bUseWorldSound)
+    {
+        FSoundAttenuationSettings Attenuation;
+        Attenuation.bAttenuate = bUseWorldSound;
+        Attenuation.bSpatialize = bUseWorldSound;
+        Attenuation.AttenuationShapeExtents = FVector(Settings.InnerRadius, 0, 0);
+        Attenuation.FalloffDistance = Settings.FalloffDistance;
+        EngineAudio->AdjustAttenuation(Attenuation);
+    }
+    const float TargetMix = bDriverView ? 1.f : 0.f;
+    EngineDriverMix = EngineAudio->IsActive()
+        ? FMath::FInterpTo(EngineDriverMix, TargetMix, DeltaSeconds, Settings.ResponseSpeed) : TargetMix;
+
+    // Play()는 장치가 없으면 조용히 반환하며, 이미 시작한 보이스도 나중에 종료될 수 있다.
+    const bool bPlaying = EngineAudio->IsPlaying();
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!bPlaying && Now < NextEngineAudioAttempt)
+    {
+        return;
+    }
+    const float NextLoad = bPlaying
         ? FMath::FInterpTo(EngineAudioLoad, Load, DeltaSeconds, Settings.ResponseSpeed)
         : Load;
-    if (!bEngineAudioStarted || !FMath::IsNearlyEqual(EngineAudioLoad, NextLoad))
+    if (!bPlaying || !FMath::IsNearlyEqual(EngineAudioLoad, NextLoad))
     {
         EngineAudioLoad = NextLoad;
         EngineAudio->SetPitchMultiplier(FMath::Lerp(Settings.PitchRange.X, Settings.PitchRange.Y, EngineAudioLoad));
-        EngineAudio->SetVolumeMultiplier(FMath::Lerp(Settings.VolumeRange.X, Settings.VolumeRange.Y, EngineAudioLoad));
     }
-    if (!bEngineAudioStarted)
+    // 페달이 그대로여도 운전·관전 전환을 반영한다. 재생 중인 루프의 위상은 유지된다.
+    const float WorldGain = FMath::Lerp(Settings.VolumeRange.X, Settings.VolumeRange.Y, EngineAudioLoad);
+    const float DriverGain = FMath::Lerp(Settings.DriverVolumeRange.X, Settings.DriverVolumeRange.Y, EngineAudioLoad);
+    const float Gain = FMath::Max(0.f, FMath::Lerp(WorldGain, DriverGain, EngineDriverMix));
+    if (!FMath::IsNearlyEqual(EngineAudio->VolumeMultiplier, Gain))
     {
-        // 가청 범위를 벗어났을 때 프레임마다 루프를 다시 시작하지 않는다.
-        bEngineAudioStarted = true;
+        EngineAudio->SetVolumeMultiplier(Gain);
+    }
+    if (!bPlaying)
+    {
+        // PlayWhenSilent로 가상화된 보이스는 계속 활성 상태이므로 여기서 다시 시작되지 않는다.
+        const float RetrySeconds = FMath::IsFinite(Settings.RetrySeconds) && Settings.RetrySeconds > 0.f
+            ? Settings.RetrySeconds : UMWVehicleEngineAudioSettings::DefaultRetrySeconds;
+        NextEngineAudioAttempt = Now + RetrySeconds;
         EngineAudio->Play();
     }
 }
 
 void AMWVehiclePawn::StopEngineAudio()
 {
-    if (EngineAudio && bEngineAudioStarted)
+    if (EngineAudio && EngineAudio->IsPlaying())
     {
         EngineAudio->Stop();
-        bEngineAudioStarted = false;
-        EngineAudioLoad = 0.f;
     }
+    NextEngineAudioAttempt = 0.0;
+    EngineAudioLoad = 0.f;
 }

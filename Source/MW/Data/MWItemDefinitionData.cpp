@@ -36,6 +36,7 @@ bool UMWItemDefinitionData::HasValidDefinition() const
 		return bHasMountedSequence && AreaHit.UsesPerGrant > 0
 			&& IsPositive(AreaHit.ImpactDelay) && IsPositive(AreaHit.UseDuration)
 			&& AreaHit.UseDuration >= AreaHit.ImpactDelay
+			&& (AreaHit.CenterOffsetFromFront == -1.f || IsNonNegative(AreaHit.CenterOffsetFromFront))
 			&& IsPositive(AreaHit.Radius) && IsPositive(AreaHit.HalfHeight) && IsPositive(AreaHit.KnockbackSpeed)
 			&& IsNonNegative(AreaHit.ControlLockDuration) && IsNonNegative(AreaHit.SpinDegrees);
 	case EMWItemId::GrowPotion:

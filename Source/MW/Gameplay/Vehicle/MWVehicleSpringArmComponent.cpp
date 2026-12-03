@@ -26,6 +26,12 @@ void UMWVehicleSpringArmComponent::ResetCameraLag()
 {
 	bHasCameraHistory = false;
 	bFollowTrackImpact = false;
+	ItemFeedbackHoldRemaining = 0.f;
+}
+
+void UMWVehicleSpringArmComponent::HoldItemFeedback(float Duration)
+{
+	ItemFeedbackHoldRemaining = FMath::Max(ItemFeedbackHoldRemaining, Duration);
 }
 
 void UMWVehicleSpringArmComponent::FollowTrackImpact()
@@ -37,6 +43,9 @@ void UMWVehicleSpringArmComponent::FollowTrackImpact()
 void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag,
 	bool bDoRotationLag, float DeltaTime)
 {
+	// 카메라 추적만 잠시 고정한다. 같은 프레임에 교통 기믹으로 튕기면 기존 차체 추적이 우선한다.
+	const bool bHoldItemFrame = ItemFeedbackHoldRemaining > 0.f && !bFollowTrackImpact;
+	ItemFeedbackHoldRemaining = FMath::Max(0.f, ItemFeedbackHoldRemaining - FMath::Max(0.f, DeltaTime));
 	if (bClampToMaxPhysicsDeltaTime)
 	{
 		DeltaTime = FMath::Min(DeltaTime, UPhysicsSettings::Get()->MaxPhysicsDeltaTime);
@@ -51,7 +60,12 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 	FVector DesiredLocation = ArmOrigin;
 	FQuat DesiredRotation = TargetRotation;
 
-	if (bHasCameraHistory && DeltaTime <= 0.f)
+	if (bHasCameraHistory && bHoldItemFrame)
+	{
+		DesiredLocation = PreviousDesiredLoc;
+		DesiredRotation = PreviousDesiredRot.Quaternion();
+	}
+	else if (bHasCameraHistory && DeltaTime <= 0.f)
 	{
 		// 일시 정지처럼 시간이 진행되지 않은 틱에서 Lag가 갑자기 사라지지 않게 한다.
 		DesiredLocation = bDoLocationLag && CameraLagSpeed > 0.f ? PreviousDesiredLoc : ArmOrigin;
@@ -97,7 +111,7 @@ void UMWVehicleSpringArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool 
 			? Cast<UMWVehicleMovementComponent>(Vehicle->GetMovementComponent()) : nullptr;
 		bFollowTrackImpact = TrackImpactBlendElapsed < Duration || (Movement && !Movement->IsGrounded());
 	}
-	else if (bDoLocationLag && CameraLagMaxDistance > 0.f)
+	else if (!bHoldItemFrame && bDoLocationLag && CameraLagMaxDistance > 0.f)
 	{
 		DesiredLocation = ArmOrigin + (DesiredLocation - ArmOrigin).GetClampedToMaxSize(CameraLagMaxDistance);
 	}

@@ -11,6 +11,8 @@
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "LogChannel.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
@@ -139,12 +141,11 @@ void AMWPickupBox::SetItemPool(const TArray<EMWItemId>& Items)
     }
 }
 
-void AMWPickupBox::ConfigureForCourse(const UMWCoursePickupSettings& Settings)
+FVector AMWPickupBox::GetCourseTriggerExtent(const UMWCoursePickupSettings& Settings) const
 {
-    if (!HasAuthority()) return;
-    SetItemPool(Settings.ItemPool);
+    const FVector Extent = Trigger->GetUnscaledBoxExtent();
     const UStaticMesh* Body = Settings.Body.Mesh.LoadSynchronous();
-    if (!Body) return;
+    if (!Body) return Extent;
 
     // 회전 중 본체의 가장 먼 모서리도 닿을 수 있게 하고, 아래 도로와의 수직 획득 간격은 유지한다.
     const FTransform BodyPose(Settings.Body.Rotation, Settings.Body.Offset, FVector(Settings.Body.Scale));
@@ -157,8 +158,14 @@ void AMWPickupBox::ConfigureForCourse(const UMWCoursePickupSettings& Settings)
         RadiusSquared = FMath::Max(RadiusSquared, Tilt.RotateVector(BodyPose.TransformPosition(Corner)).SizeSquared2D());
     }
     const double Radius = FMath::Sqrt(RadiusSquared);
-    const FVector Extent = Trigger->GetUnscaledBoxExtent();
-    Trigger->SetBoxExtent(FVector(FMath::Max(Extent.X, Radius), FMath::Max(Extent.Y, Radius), Extent.Z));
+    return FVector(FMath::Max(Extent.X, Radius), FMath::Max(Extent.Y, Radius), Extent.Z);
+}
+
+void AMWPickupBox::ConfigureForCourse(const UMWCoursePickupSettings& Settings)
+{
+    if (!HasAuthority()) return;
+    SetItemPool(Settings.ItemPool);
+    Trigger->SetBoxExtent(GetCourseTriggerExtent(Settings));
 }
 
 // 서버에서만 실제 차량의 지급 가능 여부를 검사하고 성공 시 상자를 비활성화한다.
@@ -213,6 +220,18 @@ void AMWPickupBox::UpdateAvailability()
     if (USoundBase* Sound = GetDefault<UMWCoursePickupSettings>()->CollectSound.LoadSynchronous())
     {
         UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+    }
+
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        if (UNiagaraSystem* Effect = GetDefault<UMWCoursePickupSettings>()->CollectEffect.LoadSynchronous())
+        {
+            const UStaticMeshComponent* Top = LidVisual->GetStaticMesh() ? LidVisual : Visual;
+            FVector Location = Top->Bounds.Origin;
+            Location.Z += Top->Bounds.BoxExtent.Z;
+            // 초기 복제로 이미 소모된 상자는 표시 초기화 전에 걸러져 과거 획득 효과가 재생되지 않는다.
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, Location);
+        }
     }
 
     // 메시 하나로 구성된 테스트 상자는 열림 자세 없이 기존처럼 즉시 숨긴다.

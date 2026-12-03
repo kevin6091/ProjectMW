@@ -32,7 +32,7 @@ public:
 
 	void BeginCursorFrame();
 	UUserWidget* FindCursorVisual(int32 PlayerId) const;
-	void PresentCursor(int32 PlayerId, int32 StreamId, FVector2D Target, UUserWidget* Visual,
+	TOptional<FVector2D> PresentCursor(int32 PlayerId, int32 StreamId, FVector2D Target, UUserWidget* Visual,
 		const FMWCursorVisualLayout& Layout, float DeltaTime);
 	void EndCursorFrame();
 

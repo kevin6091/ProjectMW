@@ -41,7 +41,8 @@ void UMWItemComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 #if ENABLE_DRAW_DEBUG
     auto* Vehicle = Cast<AMWVehiclePawn>(GetOwner());
-    if (!Vehicle || !Vehicle->IsLocallyControlled() || CurrentItemId != EMWItemId::MortarLauncher || !MortarDefinition)
+    if (!Vehicle || !Vehicle->IsLocallyControlled() || CurrentItemId != EMWItemId::MortarLauncher
+        || MountedPresentation.ItemId != CurrentItemId || MountedPresentation.UsesRemaining == 0 || !MortarDefinition)
     {
         return;
     }
@@ -79,6 +80,8 @@ bool UMWItemComponent::LaunchBallisticProjectile(AMWVehiclePawn& Vehicle, const 
 
     Projectile->Initialize(Definition, MoveTemp(Path));
     Projectile->FinishSpawning(LaunchTransform);
+    MountedPresentation.LaunchLocation = LaunchTransform.GetLocation();
+    MountedPresentation.LaunchRotation = LaunchTransform.Rotator();
     ActiveProjectiles.RemoveAllSwap([](const auto& Entry) { return !Entry.IsValid(); });
     ActiveProjectiles.Add(Projectile);
     return true;

@@ -3,6 +3,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Camera/CameraShakeBase.h"
+#include "NiagaraSystem.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/LineBatchComponent.h"
@@ -14,12 +16,14 @@
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Gameplay/Items/MWCoursePickupComponent.h"
 #include "Gameplay/Items/MWCoursePickupSettings.h"
 #include "Gameplay/Items/MWItemBallisticProjectile.h"
 #include "Gameplay/Items/MWItemComponent.h"
 #include "Gameplay/Items/MWMountedItemPresentation.h"
 #include "Gameplay/Items/MWPickupBox.h"
 #include "Gameplay/Items/MWPlacedMine.h"
+#include "Gameplay/Track/MWTrackRuntimeComponent.h"
 #include "Gameplay/Vehicle/MWVehiclePawn.h"
 #include "Gameplay/Vehicle/MWVehicleMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -33,8 +37,79 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWMountedItemCatalog, "MW.Items.MountedPresentationCatalog",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWCoursePickupSupportedFloor, "MW.Items.CoursePickupSupportedFloor",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMWCoursePickupSupportedFloor::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    World->InitializeActorsForPlay(FURL());
+    const auto AddDeck = [World](double Top)
+    {
+        AActor* Track = World->SpawnActor<AActor>();
+        auto* Surface = NewObject<UBoxComponent>(Track);
+        Track->SetRootComponent(Surface);
+        Surface->SetBoxExtent(FVector(300, 300, 5));
+        Surface->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Surface->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Surface->SetCollisionResponseToChannel(UMWVehicleMovementComponent::VehicleGroundChannel, ECR_Block);
+        Surface->ComponentTags.Add(UMWTrackRuntimeComponent::FixedRoadTag);
+        Surface->SetWorldLocation(FVector(0, 0, Top - 5));
+        Surface->RegisterComponent();
+        auto* Runtime = NewObject<UMWTrackRuntimeComponent>(Track);
+        Track->AddInstanceComponent(Runtime);
+        Runtime->RegisterComponent();
+        return Track;
+    };
+    AActor* Lower = AddDeck(0.0);
+    AActor* Upper = AddDeck(250.0);
+    const auto* Settings = GetDefault<UMWCoursePickupSettings>();
+    const FVector Extent(55, 55, 70);
+    FVector Result = FVector::ZeroVector;
+    TestTrue(TEXT("Clear upper deck permits a pickup on the requested lower road"),
+        UMWCoursePickupComponent::FindSupportedBoxPosition(*Lower, FVector::ZeroVector, FQuat::Identity, Extent, *Settings, Result));
+    TestTrue(TEXT("Lower pickup uses its own surface"), FMath::IsNearlyEqual(Result.Z, Settings->BoxOriginHeight));
+    TestTrue(TEXT("Upper pickup stays on its own deck"),
+        UMWCoursePickupComponent::FindSupportedBoxPosition(*Upper, FVector(0, 0, 250), FQuat::Identity, Extent, *Settings, Result)
+        && FMath::IsNearlyEqual(Result.Z, 250.0 + Settings->BoxOriginHeight));
+    Upper->SetActorLocation(FVector(0, 0, Settings->BoxOriginHeight + Extent.Z * 0.5));
+    TestFalse(TEXT("Upper deck intersecting the pickup volume blocks the lower lane"),
+        UMWCoursePickupComponent::FindSupportedBoxPosition(*Lower, FVector::ZeroVector, FQuat::Identity, Extent, *Settings, Result));
+    Upper->SetActorLocation(FVector(0, 0, 245));
+    TestFalse(TEXT("Lane hanging over the road edge is rejected"),
+        UMWCoursePickupComponent::FindSupportedBoxPosition(*Lower, FVector(295, 0, 0), FQuat::Identity, Extent, *Settings, Result));
+    World->DestroyWorld(false);
+    GEngine->DestroyWorldContext(World);
+    return true;
+}
+
 bool FMWMountedItemCatalog::RunTest(const FString& Parameters)
 {
+    // 복구된 정의에서 누락된 효과가 있어도 사운드만 재생되는 회귀를 잡는다.
+    for (EMWItemId Id : {EMWItemId::Booster, EMWItemId::GrowPotion, EMWItemId::Hammer,
+                        EMWItemId::MineLayer, EMWItemId::MortarLauncher})
+    {
+        const UMWItemDefinitionData* Item = UMWItemDefinitionData::FindById(Id);
+        if (!TestNotNull(TEXT("Effect-bearing item is registered"), Item)) continue;
+        const FMWItemPresentationData& Art = Item->Presentation;
+        const auto CheckFeedback = [this, Item](const FMWItemCameraFeedback& Feedback)
+        {
+            TestNotNull(Item->GetName() + TEXT(" resolves its camera shake"), Feedback.Shake.LoadSynchronous());
+            TestTrue(Item->GetName() + TEXT(" has active camera feedback"), Feedback.ShakeScale > 0.f && Feedback.HoldTime > 0.f);
+        };
+        CheckFeedback(Art.UseFeedback);
+        if (Id == EMWItemId::Hammer || Id == EMWItemId::MineLayer || Id == EMWItemId::MortarLauncher)
+            CheckFeedback(Art.HitFeedback);
+        if (Id != EMWItemId::Hammer && Id != EMWItemId::MineLayer)
+            TestNotNull(Item->GetName() + TEXT(" resolves its use effect"), Art.UseEffect.LoadSynchronous());
+        if (Id == EMWItemId::Hammer || Id == EMWItemId::MortarLauncher)
+            TestNotNull(Item->GetName() + TEXT(" resolves its impact effect"), Art.ImpactEffect.LoadSynchronous());
+        if (Id == EMWItemId::MortarLauncher)
+            TestNotNull(TEXT("Mortar resolves its flight effect"), Art.FlightEffect.LoadSynchronous());
+    }
+    TestNotNull(TEXT("Mine resolves its impact effect"), GetDefault<AMWPlacedMine>()->ExplosionEffect.LoadSynchronous());
+    TestNotNull(TEXT("Pickup resolves its collect effect"), GetDefault<UMWCoursePickupSettings>()->CollectEffect.LoadSynchronous());
     const UEnum* ItemEnum = StaticEnum<EMWItemId>();
     for (int32 Index = 0; Index < ItemEnum->NumEnums() - 1; ++Index)
     {
@@ -186,10 +261,10 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     TestFalse(TEXT("Using the mortar stops the trajectory preview tick"), Items->IsComponentTickEnabled());
 #endif
 
-    auto AdvanceThroughDetach = [World, Mortar]()
+    auto AdvanceItemTime = [World](double Duration)
     {
         constexpr float Step = .05f;
-        const int32 Steps = FMath::CeilToInt(AMWMountedItemPresentation::GetUseDuration(*Mortar, true) / Step) + 2;
+        const int32 Steps = FMath::CeilToInt(Duration / Step) + 2;
         // 이동은 진행하지 않고 서버 시각과 예약 지급 타이머만 진행한다.
         for (int32 Tick = 0; Tick < Steps; ++Tick)
         {
@@ -197,6 +272,10 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
             World->Tick(LEVELTICK_TimeOnly, Step);
             World->GetTimerManager().Tick(Step);
         }
+    };
+    auto AdvanceThroughDetach = [&AdvanceItemTime, Mortar]()
+    {
+        AdvanceItemTime(AMWMountedItemPresentation::GetUseDuration(*Mortar, true));
     };
     TestTrue(TEXT("A random draw queues while a used item is detaching"), Items->RequestRandomItem());
     TestFalse(TEXT("Pressing again does not queue a second draw"), Items->RequestRandomItem());
@@ -215,6 +294,40 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     AdvanceThroughDetach();
     TestEqual(TEXT("Resetting cancels any queued draw"), Items->GetCurrentItemId(), EMWItemId::None);
     TestFalse(TEXT("Resetting clears projectiles still in flight"), static_cast<bool>(TActorIterator<AMWItemBallisticProjectile>(World)));
+
+    TestTrue(TEXT("Mortar is granted for physical pickup handoff"), Items->TryGrantItem(EMWItemId::MortarLauncher));
+    Items->RequestUseItem();
+    auto* HandoffBox = World->SpawnActor<AMWPickupBox>(FVector(0, 1800, 200), FRotator::ZeroRotator);
+    HandoffBox->SetItemPool({EMWItemId::Booster});
+    UClass* BoosterVisualClass = Booster->Presentation.VisualClass.LoadSynchronous();
+    auto VisibleBooster = [World, BoosterVisualClass]() { return UGameplayStatics::GetActorOfClass(World, BoosterVisualClass); };
+    MoveTo(HandoffBox->GetActorLocation());
+    TestTrue(TEXT("A pickup reserves the next booster and consumes its box during mortar use"),
+        Items->GetCurrentItemId() == EMWItemId::Booster && !IsAvailable(HandoffBox));
+    Items->RequestUseItem();
+    TestFalse(TEXT("A queued booster cannot interrupt the launcher"), Items->IsBoosterActive());
+    TestTrue(TEXT("Only the outgoing launcher is visible during the reserved pickup"),
+        static_cast<bool>(TActorIterator<AMWMountedItemPresentation>(World)) && !VisibleBooster());
+    AdvanceThroughDetach();
+    Items->RequestUseItem();
+    TestTrue(TEXT("The reserved booster can fire once the launcher is released"), Items->IsBoosterActive());
+    TestTrue(TEXT("The fired booster no longer shares the mount with the previous launcher"),
+        VisibleBooster() && !static_cast<bool>(TActorIterator<AMWMountedItemPresentation>(World)));
+    TestTrue(TEXT("A mounted item can be reserved during booster fire"), Items->TryGrantItem(EMWItemId::MortarLauncher));
+    Items->RequestUseItem();
+    TestEqual(TEXT("The reserved mortar cannot fire during boost"), Items->GetCurrentItemId(), EMWItemId::MortarLauncher);
+    AdvanceItemTime(Booster->SpeedBoost.Duration + AMWMountedItemPresentation::GetDetachDuration(*Booster));
+    TestTrue(TEXT("The next launcher replaces the detached booster in the world"),
+        static_cast<bool>(TActorIterator<AMWMountedItemPresentation>(World)) && !VisibleBooster());
+    Items->RequestUseItem();
+    TestEqual(TEXT("Mortar fires after the booster releases its mount"), Items->GetCurrentItemId(), EMWItemId::None);
+    TestTrue(TEXT("Another mortar can be reserved during use of the same item kind"), Items->TryGrantItem(EMWItemId::MortarLauncher));
+    Items->RequestUseItem();
+    TestEqual(TEXT("Same-kind pickup waits for the last round to detach"), Items->GetCurrentItemId(), EMWItemId::MortarLauncher);
+    Items->ResetItemState();
+    AdvanceThroughDetach();
+    TestEqual(TEXT("Reset cancels the new mount even after its deadline"), Items->GetCurrentItemId(), EMWItemId::None);
+    MoveTo(FVector(1000, 0, 200));
 
     Left->SetItemPool({EMWItemId::None});
     MoveTo(Left->GetActorLocation());
@@ -254,8 +367,8 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     };
     const double Radius = Hammer->AreaHit.Radius;
     const FVector HullExtent = CastChecked<UBoxComponent>(Vehicle->GetRootComponent())->GetScaledBoxExtent();
-    const double CenterX = HullExtent.X + Radius;
-    AMWVehiclePawn* Edge = SpawnTarget(FVector(CenterX, HullExtent.Y + 175, 0));
+    const double CenterX = HullExtent.X + Hammer->AreaHit.GetCenterOffsetFromFront();
+    AMWVehiclePawn* Edge = SpawnTarget(FVector(CenterX, HullExtent.Y + Radius - 1.0, 0));
     AMWVehiclePawn* OutsideCircle = SpawnTarget(FVector(CenterX + HullExtent.X + Radius * .8, -HullExtent.Y - Radius * .8, 0));
     AMWVehiclePawn* Above = SpawnTarget(FVector(CenterX, 0, Hammer->AreaHit.HalfHeight + HullExtent.Z + 100));
     TestTrue(TEXT("The nearby target can drive before the strike"), Edge->CanDrive());
@@ -363,6 +476,15 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
     Floor->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Floor->RegisterComponent();
     FloorActor->SetActorLocation(EffectsOrigin - FVector(0.0, 0.0, 70.0));
+    AActor* UpperRoadActor = World->SpawnActor<AActor>();
+    UBoxComponent* UpperRoad = NewObject<UBoxComponent>(UpperRoadActor);
+    UpperRoadActor->SetRootComponent(UpperRoad);
+    UpperRoad->InitBoxExtent(FVector(1000.0, 1000.0, 10.0));
+    UpperRoad->SetCollisionObjectType(ECC_WorldStatic);
+    UpperRoad->SetCollisionResponseToAllChannels(ECR_Block);
+    UpperRoad->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    UpperRoad->RegisterComponent();
+    UpperRoadActor->SetActorLocation(EffectsOrigin + FVector(0.0, 0.0, Mine->Mine.GroundSearchDistance * .5));
     auto* Opponent = SpawnTarget(FVector(0.0, 2600.0, 0.0));
     const FVector OpponentStart = Opponent->GetActorLocation();
     for (AMWVehiclePawn* Target : {Opponent, Vehicle})
@@ -375,6 +497,10 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
         }
         Items->RequestUseItem();
         TestEqual(TEXT("Valid placement consumes the mine"), Items->GetCurrentItemId(), EMWItemId::None);
+        MoveTo(EffectsOrigin + FVector(400.0, 0.0, 0.0));
+        const auto* Hull = CastChecked<UBoxComponent>(Vehicle->GetRootComponent());
+        const FVector Rear = Hull->GetComponentLocation() - Hull->GetForwardVector()
+            * (Hull->GetScaledBoxExtent().X + Mine->Mine.TriggerRadius + Mine->Mine.PlacementClearance);
         AdvanceTimers(Mine->Mine.PlacementDelay + .01f);
         TActorIterator<AMWPlacedMine> PlacedMine(World);
         if (!TestTrue(TEXT("A mine is placed on the road"), static_cast<bool>(PlacedMine)))
@@ -383,10 +509,12 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
         }
         const TWeakObjectPtr<AMWPlacedMine> Placed(*PlacedMine);
         const FVector MineLocation = Placed->GetActorLocation();
+        TestTrue(TEXT("The mine uses the vehicle pose at the release frame"), MineLocation.Equals(
+            FVector(Rear.X, Rear.Y, FloorActor->GetActorLocation().Z + Floor->GetScaledBoxExtent().Z), 1.0));
 
-        // 설치 차량을 먼저 떨어뜨려 놓고 활성화된 지뢰에 다시 접근시킨다.
-        MoveTo(EffectsOrigin + FVector(400.0, 0.0, 0.0));
+        // 가만히 있는 설치 차량은 폭발시키지 않는다. 이후 다시 밟으면 기존대로 피격된다.
         AdvanceTimers(Mine->Mine.ArmingDelay + .01f);
+        TestTrue(TEXT("Arming does not hit the parked placer"), Placed.IsValid());
         const double BeforeHitZ = Target->GetVelocity().Z;
         Target->SetActorLocation(MineLocation + FVector(0.0, 0.0, BaseExtent.Z + 5.0));
         TestFalse(Target == Vehicle ? TEXT("The placer can detonate its own mine") : TEXT("An opponent can detonate the mine"),
@@ -397,6 +525,7 @@ bool FMWItemPickupFlow::RunTest(const FString& Parameters)
         Target->GetMovementComponent()->StopMovementImmediately();
         Opponent->SetActorLocation(OpponentStart);
     }
+    UpperRoadActor->Destroy();
 
     // 발사 후 차량이 착탄 범위에 진입해도 실제 착탄 시점에 맞아야 한다.
     Items->ResetItemState();

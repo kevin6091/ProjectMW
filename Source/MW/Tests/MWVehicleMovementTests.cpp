@@ -251,6 +251,40 @@ bool FMWDriveControlsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWTrackBoostDriveTest, "MW.Vehicle.TrackBoostAtFullThrottle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FMWTrackBoostDriveTest::RunTest(const FString& Parameters)
+{
+	const FMWVehicleDriveConfig Config;
+	MWVehicleTests::FScene Scene(Config);
+	constexpr float Strength = 0.25f;
+	constexpr float StepSeconds = 0.1f;
+	constexpr float Duration = 1.f;
+	Scene.Input(1);
+	Scene.Step(StepSeconds);
+	const float UnboostedSpeed = Scene.Movement->Velocity.X;
+	Scene.Reset();
+	Scene.Input(1);
+	Scene.Movement->ApplyTrackBoost(Strength, Duration);
+	Scene.Step(StepSeconds);
+	TestTrue(TEXT("Pad increases acceleration at full throttle"), Scene.Movement->Velocity.X > UnboostedSpeed);
+	TestEqual(TEXT("Pad raises the vehicle's forward limit"), Scene.Movement->GetMaxSpeed(), Config.MaxForwardSpeed * (1.f + Strength));
+	Scene.Movement->Velocity = FVector(Config.MaxForwardSpeed, 0, 0);
+	Scene.Step(StepSeconds);
+	TestTrue(TEXT("A vehicle already at its normal limit gains speed"), Scene.Movement->Velocity.X > Config.MaxForwardSpeed);
+	Scene.Movement->Velocity = FVector(-Config.MaxReverseSpeed, 0, 0);
+	TestEqual(TEXT("Pad does not raise the reverse limit"), Scene.Movement->GetMaxSpeed(), Config.MaxReverseSpeed);
+	Scene.Movement->OnTeleported();
+	TestFalse(TEXT("Recovery clears the pad effect"), Scene.Movement->IsTrackBoostActive());
+	Scene.Movement->ApplyTrackBoost(Strength, Duration);
+	for (int32 Step = 0; Step <= FMath::CeilToInt(Duration / StepSeconds); ++Step)
+	{
+		Scene.World->Tick(LEVELTICK_TimeOnly, StepSeconds);
+	}
+	TestFalse(TEXT("Pad expires on the world clock"), Scene.Movement->IsTrackBoostActive());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWVehicleItemHitTest, "MW.Vehicle.ItemHitControl",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FMWVehicleItemHitTest::RunTest(const FString& Parameters)
@@ -614,6 +648,46 @@ bool FMWDriveNearVehicleContactTest::RunTest(const FString& Parameters)
 		OwnBox->GetComponentLocation().Equals(Start, UE_KINDA_SMALL_NUMBER));
 	TestFalse(TEXT("A failed escape also restores normal vehicle collision"),
 		OwnBox->GetMoveIgnoreComponents().Contains(OtherBox));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWDriveSeparatingWallContactTest, "MW.Vehicle.SeparatingWallContact",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FMWDriveSeparatingWallContactTest::RunTest(const FString& Parameters)
+{
+	MWVehicleTests::FScene Scene;
+	UBoxComponent* OwnBox = CastChecked<UBoxComponent>(Scene.Vehicle->GetRootComponent());
+	const FVector Start = OwnBox->GetComponentLocation();
+	const FVector WallExtent(10, 200, 100);
+	const double TouchingDistance = OwnBox->GetScaledBoxExtent().X + WallExtent.X;
+	UBoxComponent* Rail = Scene.AddBox(Start + FVector(TouchingDistance + 0.001, 0, 0), WallExtent);
+	const FVector Reverse(-20, 0, 0);
+	FHitResult Touch(Rail->GetOwner(), Rail, Start, -FVector::ForwardVector);
+	Touch.bBlockingHit = true;
+	Touch.Time = 0.f;
+
+	FHitResult Hit = Touch;
+	TestFalse(TEXT("Driving into the rail uses the normal collision response"),
+		Scene.Movement->TryMoveAwayFromTouchingBox(-Reverse, Hit));
+	TestTrue(TEXT("Reversing away from a touching rail retries the sweep"),
+		Scene.Movement->TryMoveAwayFromTouchingBox(Reverse, Hit));
+	TestTrue(TEXT("The car can move the requested distance away from the rail"),
+		!Hit.bBlockingHit && OwnBox->GetComponentLocation().Equals(Start + Reverse, UE_KINDA_SMALL_NUMBER));
+	TestFalse(TEXT("The rail is included in subsequent moves"), OwnBox->GetMoveIgnoreComponents().Contains(Rail));
+
+	Scene.Reset(Start);
+	UBoxComponent* OppositeWall = Scene.AddBox(Start - FVector(TouchingDistance + 5, 0, 0), WallExtent);
+	Hit = Touch;
+	TestTrue(TEXT("The separating sweep is retried with an obstacle behind the car"),
+		Scene.Movement->TryMoveAwayFromTouchingBox(Reverse, Hit));
+	TestTrue(TEXT("The other wall still blocks the reversing car"), Hit.IsValidBlockingHit()
+		&& Hit.GetComponent() == OppositeWall && OwnBox->GetComponentLocation().X >= Start.X - 5 - UE_KINDA_SMALL_NUMBER);
+
+	Scene.Reset(Start);
+	Rail->GetOwner()->SetActorLocation(Start + FVector(TouchingDistance - 1, 0, 0));
+	Hit = Touch;
+	TestFalse(TEXT("An overlapping rail cannot be excluded even when reversing"),
+		Scene.Movement->TryMoveAwayFromTouchingBox(Reverse, Hit));
 	return true;
 }
 

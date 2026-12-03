@@ -35,6 +35,22 @@ void UMWItemComponent::OnRep_MountedPresentation()
     }
 
     const EMWItemId ItemId = MountedPresentation.ItemId;
+    if (ItemId == EMWItemId::Booster)
+    {
+        if (PresentedMountedItem != ItemId)
+        {
+            RemoveMountedVisual();
+            PresentedMountedItem = ItemId;
+            LastPresentedUseEnd = -1.0;
+        }
+        RefreshBoosterVisual();
+        return;
+    }
+    if (PresentedMountedItem == EMWItemId::Booster)
+    {
+        // 창별 분리 타이머도 함께 취소해 이전 외형의 콜백이 새 장착에 닿지 않게 한다.
+        RemoveBoosterVisual();
+    }
     const double UseEnd = MountedPresentation.UseEndsAt;
     const bool bNewEquip = UseEnd < 0.0;
     if (ItemId != PresentedMountedItem || (bNewEquip && LastPresentedUseEnd >= 0.0))
@@ -67,7 +83,8 @@ void UMWItemComponent::OnRep_MountedPresentation()
         LastPresentedUseEnd = UseEnd;
         if (AMWMountedItemPresentation* Visual = MountedVisual.Get())
         {
-            Visual->PlayUse(!bHasUsesRemaining);
+            const FTransform Launch(MountedPresentation.LaunchRotation, MountedPresentation.LaunchLocation);
+            Visual->PlayUse(!bHasUsesRemaining, Launch);
         }
     }
 }

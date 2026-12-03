@@ -39,6 +39,9 @@ struct MW_API FMWGameplayUIArt
     // 프로젝트의 공통 글꼴을 사용하고 자원이 없을 때만 기존 대체 글꼴로 표시한다.
     FSlateFontInfo Font(float Size) const;
 
+    // 복구 안내와 결승 순위가 같은 버튼의 글꼴·색·포커스 스타일을 사용한다.
+    TSharedRef<SButton> ActionButton(const FText& Label, FOnClicked Callback) const;
+
     // 공통 볼트 자원을 우선 사용하고 누락된 경우에만 기존 벡터 대체 표시를 반환한다.
     const FSlateBrush* BoltBrush() const;
 
@@ -92,6 +95,8 @@ public:
 
     // 표지판 문구와 로딩 애니메이션 상태를 준비한다. 게임 진행 단계를 자체 승인하지 않는다.
     void Construct(const FArguments& Args);
+
+    void SetLabel(const FText& InLabel);
 
     // 벡터 표지판의 앞·뒤·테두리와 공통 글꼴을 현재 회전 상태로 그린다.
     virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,

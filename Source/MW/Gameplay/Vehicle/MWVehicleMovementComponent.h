@@ -26,6 +26,8 @@ class MW_API UMWVehicleMovementComponent : public UPawnMovementComponent
 	GENERATED_BODY()
 
 public:
+	static constexpr ECollisionChannel VehicleGroundChannel = ECC_GameTraceChannel1;
+
 	UMWVehicleMovementComponent();
 
 	void SetDriveInput(const FMWVehicleDriveInput& NewInput);
@@ -56,7 +58,7 @@ public:
 	void ResetDriveInput();
 
 	// 기존 트랙 효과의 요청만 보관한다. main의 Snapshot과 접지 판정은 유지한다.
-	void ApplyTrackBoost(float MinimumThrottle, float Duration);
+	void ApplyTrackBoost(float Strength, float Duration);
 	void ApplyTrackSurfaceVelocity(const FVector& VelocityCmPerSecond, float Duration);
 	void ApplyTrackHazardImpact(const FVector& DeltaVelocity);
 
@@ -77,10 +79,10 @@ protected:
 private:
 	friend class AMWVehiclePawn;
 #if WITH_DEV_AUTOMATION_TESTS
+	friend class FMWDriveSeparatingWallContactTest;
 	friend class FMWDriveNearVehicleContactTest;
 #endif
 
-	static constexpr ECollisionChannel VehicleGroundChannel = ECC_GameTraceChannel1;
 	static constexpr float MaxImpactYawRate = 150.f;
 	static constexpr float ImpactYawDamping = MWVehicleImpactYawDamping;
 	static constexpr double ImpactYawScale = 0.35;
@@ -125,7 +127,7 @@ private:
 
 	bool bDriveConfigReady = false;
 
-	float TrackMinimumThrottle = 0.f;
+	float TrackBoostStrength = 0.f;
 	double TrackBoostEndTime = -1.0;
 	FVector TrackSurfaceVelocity = FVector::ZeroVector;
 	double TrackSurfaceEndTime = -1.0;
@@ -133,6 +135,7 @@ private:
 
 	// 현재 호출에서만 쓰는 Pawn 소유 참조다. 활성 상태·배율을 읽으며 효과 확정과 복제는 변경하지 않는다.
 	const UMWItemComponent* GetActiveItemBooster() const;
+	float GetActiveTrackBoostStrength() const;
 
 	void ResolveDriveControl(float& OutThrottle, float& OutBrake) const;
 
@@ -263,6 +266,7 @@ private:
 
 	void MoveVehicle(float DeltaTime, TArrayView<const FMWVehicleContactSample> PredictedContacts, FMWVehiclePredictedImpact* OutImpact);
 	bool MoveWithWorldCollision(const FVector& Delta, float DeltaTime, const FVector& SurfaceVelocity);
+	bool TryMoveAwayFromTouchingBox(const FVector& Delta, FHitResult& Hit);
 	bool TryMoveOutOfNearContact(const FHitResult& Hit, const FVector& MoveDelta, FVector& OutEscapeDelta);
 
 	bool TryResolveVehicleContact(const FHitResult& Hit);

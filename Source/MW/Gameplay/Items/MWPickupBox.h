@@ -20,6 +20,7 @@ public:
     AMWPickupBox();
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void SetItemPool(const TArray<EMWItemId>& Items);
+    FVector GetCourseTriggerExtent(const UMWCoursePickupSettings& Settings) const;
     void ConfigureForCourse(const UMWCoursePickupSettings& Settings);
 
 protected:

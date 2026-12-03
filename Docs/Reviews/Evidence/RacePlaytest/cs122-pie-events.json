@@ -1,0 +1,407 @@
+{
+  "git": "e672abf384d889807a2e57d3532f1b5f7467263d",
+  "uvcsChangeset": 122,
+  "firstRacing": {
+    "event": "first_race",
+    "utc_s": 1796208709.5872276,
+    "goal": 4000,
+    "mode": "<MWRaceMode.NORMAL: 0>",
+    "epoch": 1
+  },
+  "firstFinishServerLog": "[2026.12.02-10.52.01:691][ 85]LogMWServer: [MWRace] Finished Member=1 Epoch=1 Order=1 Vehicle=BP_MWVehiclePawn_FRED_C_0",
+  "firstDeadlineByWindow": [
+    {
+      "event": "deadline_widget",
+      "utc_s": 1796208722.1014524,
+      "slot": "0",
+      "epoch": 1,
+      "phase": "<MWRoomPhase.RACING: 9>",
+      "deadline": 33.21743059903383,
+      "remaining_s": 9.606087200343609,
+      "visibility": "<SlateVisibility.HIT_TEST_INVISIBLE: 3>",
+      "label": "완주 마감\n10초"
+    },
+    {
+      "event": "deadline_widget",
+      "utc_s": 1796208722.1034534,
+      "slot": "1",
+      "epoch": 1,
+      "phase": "<MWRoomPhase.RACING: 9>",
+      "deadline": 33.21743059903383,
+      "remaining_s": 9.612916685640812,
+      "visibility": "<SlateVisibility.HIT_TEST_INVISIBLE: 3>",
+      "label": "완주 마감\n10초"
+    },
+    {
+      "event": "deadline_widget",
+      "utc_s": 1796208722.1044528,
+      "slot": "2",
+      "epoch": 1,
+      "phase": "<MWRoomPhase.RACING: 9>",
+      "deadline": 33.21743059903383,
+      "remaining_s": 9.614759095013142,
+      "visibility": "<SlateVisibility.HIT_TEST_INVISIBLE: 3>",
+      "label": "완주 마감\n10초"
+    }
+  ],
+  "playlistByRound": [
+    {
+      "event": "race_music_components",
+      "utc_s": 1796208709.7899194,
+      "playing": [
+        [
+          "/Engine/Transient.AudioComponent_6",
+          "SW_Race_SpaceBoy",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_7",
+          "SW_Race_SpaceBoy",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_8",
+          "SW_Race_SpaceBoy",
+          1.0
+        ]
+      ]
+    },
+    {
+      "event": "race_music_components",
+      "utc_s": 1796208740.0540829,
+      "playing": [
+        [
+          "/Engine/Transient.AudioComponent_12",
+          "SW_Race_DejaVu",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_13",
+          "SW_Race_DejaVu",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_14",
+          "SW_Race_DejaVu",
+          1.0
+        ]
+      ]
+    },
+    {
+      "event": "race_music_components",
+      "utc_s": 1796208752.1233656,
+      "playing": [
+        [
+          "/Engine/Transient.AudioComponent_18",
+          "SW_Race_RunningInThe90s",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_19",
+          "SW_Race_RunningInThe90s",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_20",
+          "SW_Race_RunningInThe90s",
+          1.0
+        ]
+      ]
+    },
+    {
+      "event": "race_music_components",
+      "utc_s": 1796208765.049276,
+      "playing": [
+        [
+          "/Engine/Transient.AudioComponent_24",
+          "SW_Race_GasGasGas",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_25",
+          "SW_Race_GasGasGas",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_26",
+          "SW_Race_GasGasGas",
+          1.0
+        ]
+      ]
+    },
+    {
+      "event": "race_music_components",
+      "utc_s": 1796208780.000875,
+      "playing": [
+        [
+          "/Engine/Transient.AudioComponent_30",
+          "SW_Race_DontStopTheMusic",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_31",
+          "SW_Race_DontStopTheMusic",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_32",
+          "SW_Race_DontStopTheMusic",
+          1.0
+        ]
+      ]
+    },
+    {
+      "event": "race_music_components",
+      "utc_s": 1796208797.3866851,
+      "playing": [
+        [
+          "/Engine/Transient.AudioComponent_36",
+          "SW_Race_NoOneSleepInTokyo",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_37",
+          "SW_Race_NoOneSleepInTokyo",
+          1.0
+        ],
+        [
+          "/Engine/Transient.AudioComponent_38",
+          "SW_Race_NoOneSleepInTokyo",
+          1.0
+        ]
+      ]
+    }
+  ],
+  "maximumEnginePitchByWindow": [
+    {
+      "event": "engine",
+      "utc_s": 1796208829.4029546,
+      "slot": "0",
+      "epoch": 7,
+      "playing": true,
+      "sound": "SW_MW_EngineExhaustDrive",
+      "gain": 0.613747239112854,
+      "pitch": 1.4740033149719238,
+      "speed_cm_s": 2311.5807236902106
+    },
+    {
+      "event": "engine",
+      "utc_s": 1796208803.1358867,
+      "slot": "1",
+      "epoch": 6,
+      "playing": true,
+      "sound": "SW_MW_EngineExhaustDrive",
+      "gain": 0.3633791208267212,
+      "pitch": 0.9165799617767334,
+      "speed_cm_s": 351.9461721152897
+    },
+    {
+      "event": "engine",
+      "utc_s": 1796208830.1652849,
+      "slot": "2",
+      "epoch": 7,
+      "playing": true,
+      "sound": "SW_MW_EngineExhaustDrive",
+      "gain": 0.5592004060745239,
+      "pitch": 1.3525593280792236,
+      "speed_cm_s": 1684.6521488608216
+    }
+  ],
+  "winnerAndStandingsByWindow": [
+    {
+      "event": "results_widget",
+      "utc_s": 1796208855.1472914,
+      "slot": "0",
+      "epoch": 7,
+      "screen": "<MWMatchResultsScreen.WINNER: 4>",
+      "ranks": [
+        [
+          1,
+          4200,
+          1
+        ],
+        [
+          2,
+          3000,
+          2
+        ],
+        [
+          3,
+          2400,
+          3
+        ]
+      ]
+    },
+    {
+      "event": "results_widget",
+      "utc_s": 1796208855.1482906,
+      "slot": "1",
+      "epoch": 7,
+      "screen": "<MWMatchResultsScreen.WINNER: 4>",
+      "ranks": [
+        [
+          1,
+          4200,
+          1
+        ],
+        [
+          2,
+          3000,
+          2
+        ],
+        [
+          3,
+          2400,
+          3
+        ]
+      ]
+    },
+    {
+      "event": "results_widget",
+      "utc_s": 1796208855.1492918,
+      "slot": "2",
+      "epoch": 7,
+      "screen": "<MWMatchResultsScreen.WINNER: 4>",
+      "ranks": [
+        [
+          1,
+          4200,
+          1
+        ],
+        [
+          2,
+          3000,
+          2
+        ],
+        [
+          3,
+          2400,
+          3
+        ]
+      ]
+    },
+    {
+      "event": "results_widget",
+      "utc_s": 1796208855.9427345,
+      "slot": "0",
+      "epoch": 7,
+      "screen": "<MWMatchResultsScreen.STANDINGS: 5>",
+      "ranks": [
+        [
+          1,
+          4200,
+          1
+        ],
+        [
+          2,
+          3000,
+          2
+        ],
+        [
+          3,
+          2400,
+          3
+        ]
+      ]
+    },
+    {
+      "event": "results_widget",
+      "utc_s": 1796208855.9442396,
+      "slot": "1",
+      "epoch": 7,
+      "screen": "<MWMatchResultsScreen.STANDINGS: 5>",
+      "ranks": [
+        [
+          1,
+          4200,
+          1
+        ],
+        [
+          2,
+          3000,
+          2
+        ],
+        [
+          3,
+          2400,
+          3
+        ]
+      ]
+    },
+    {
+      "event": "results_widget",
+      "utc_s": 1796208855.945247,
+      "slot": "2",
+      "epoch": 7,
+      "screen": "<MWMatchResultsScreen.STANDINGS: 5>",
+      "ranks": [
+        [
+          1,
+          4200,
+          1
+        ],
+        [
+          2,
+          3000,
+          2
+        ],
+        [
+          3,
+          2400,
+          3
+        ]
+      ]
+    }
+  ],
+  "exitWorldChanges": [
+    {
+      "event": "world",
+      "utc_s": 1796208896.516193,
+      "slot": "1",
+      "world": "/Game/Levels/UEDPIE_1_L_Title.L_Title",
+      "phase": "<MWRoomPhase.LOBBY: 0>",
+      "session": "<MWSessionState.NONE: 0>"
+    },
+    {
+      "event": "world",
+      "utc_s": 1796208928.9479914,
+      "slot": "0",
+      "world": "/Game/Levels/UEDPIE_0_L_Dev_Drive.L_Dev_Drive",
+      "phase": "<MWRoomPhase.MATCH_RESULTS: 12>",
+      "session": "<MWSessionState.LEAVING: 6>"
+    },
+    {
+      "event": "world",
+      "utc_s": 1796208929.2991693,
+      "slot": "0",
+      "world": "/Game/Levels/UEDPIE_0_L_Title.L_Title",
+      "phase": "<MWRoomPhase.LOBBY: 0>",
+      "session": "<MWSessionState.NONE: 0>"
+    },
+    {
+      "event": "world",
+      "utc_s": 1796208929.2991693,
+      "slot": "2",
+      "world": "/Game/Levels/UEDPIE_2_L_Dev_Drive.L_Dev_Drive",
+      "phase": "<MWRoomPhase.MATCH_RESULTS: 12>",
+      "session": "<MWSessionState.LEAVING: 6>"
+    },
+    {
+      "event": "world",
+      "utc_s": 1796208929.693902,
+      "slot": "2",
+      "world": "/Game/Levels/UEDPIE_2_L_Title.L_Title",
+      "phase": "<MWRoomPhase.LOBBY: 0>",
+      "session": "<MWSessionState.NONE: 0>"
+    }
+  ],
+  "returnedToTitle": {
+    "event": "three_title_worlds_observed_after_standings",
+    "utc_s": 1796208929.6949065,
+    "slots": [
+      "0",
+      "1",
+      "2"
+    ]
+  }
+}

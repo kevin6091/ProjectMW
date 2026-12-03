@@ -22,10 +22,13 @@ public:
     void Clear();
 
 private:
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FMWCoursePickupSupportedFloor;
+#endif
+    static bool FindSupportedBoxPosition(const AActor& Track, const FVector& Candidate, const FQuat& Facing,
+        const FVector& Extent, const UMWCoursePickupSettings& Settings, FVector& OutPosition);
     bool HasStationaryRoad(const FMWPlacedTrack& Track, const UMWTrackRuntimeSubsystem& Runtime,
         const UMWCoursePickupSettings& Settings);
-    bool FindRoadSurface(const AActor& Track, const FVector& Candidate,
-        const UMWCoursePickupSettings& Settings, FVector& OutPoint);
 
     TArray<TWeakObjectPtr<AMWPickupBox>> Boxes;
 };

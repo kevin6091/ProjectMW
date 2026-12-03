@@ -76,6 +76,7 @@ struct FMWTrackShapeData
     UPROPERTY(EditAnywhere, Category = "Track")
     int32 MotionIndex = INDEX_NONE;
 
+    // Boost는 0~1의 세기다. 이 비율만큼 전진 가속·최고속도를 높이고 최소 전진 입력을 유지한다.
     UPROPERTY(EditAnywhere, Category = "Track")
     float Amount = 0;
 

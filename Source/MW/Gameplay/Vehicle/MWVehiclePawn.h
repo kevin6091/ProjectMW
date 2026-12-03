@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "MWVehicleNetworkTypes.h"
 #include "Engine/EngineTypes.h"
+#include "Gameplay/Items/MWItemTypes.h"
 #include "MWVehiclePawn.generated.h"
 
 class UMWInputData;
@@ -91,11 +92,12 @@ public:
 
     // 서버가 고른 체크포인트 후보로 안전 이동한다. 성공한 후보에서만 속도를 초기화한다.
     bool RespawnAtCheckpoint(const FVector& Location, const FRotator& Rotation);
-    void ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees = 0.f);
+    void ApplyItemHit(const FVector& KnockbackVelocity, float ControlLockDuration, float SpinDegrees = 0.f,
+        EMWItemId SourceItem = EMWItemId::None);
 	void ApplyTrackLiftDelta(const FVector& Delta);
     bool SetBodyMultipliers(float Size, float Mass, float TransitionDuration = 0.f);
     float GetBodySizeMultiplier() const { return BodySizeMultiplier; }
-    bool FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit) const;
+    bool FindDrivingSurface(const FVector& Position, double SearchDistance, FHitResult& OutHit, bool bSearchAbove = true) const;
 
     UFUNCTION(BlueprintPure, Category = "MW|Drive")
     bool IsItemControlLocked() const;
@@ -203,12 +205,15 @@ private:
     void UpdateExhaustEffect();
     void StopExhaustEffect();
 
+    // 소유권이나 관전 시점이 바뀌어도 같은 보이스의 게인을 이어서 전환한다.
+    float EngineDriverMix = 0.f;
+
     // 경기 내의 차량마다 로컬 청취용 루프 한 개를 보관한다.
     UPROPERTY(Transient)
     TObjectPtr<UAudioComponent> EngineAudio;
 
     float EngineAudioLoad = 0.f;
-    bool bEngineAudioStarted = false;
+    double NextEngineAudioAttempt = 0.0;
     bool bEngineAudioLoadFailed = false;
     void UpdateEngineAudio(float DeltaSeconds);
     void StopEngineAudio();
@@ -408,6 +413,12 @@ private:
 	bool GetContactPrediction(const AMWVehiclePawn* Other, double ServerTime, FMWVehicleContactSample& OutContact,
 		bool bUseContactMotion = false) const;
 	void NotifyDriveContact(AMWVehiclePawn* Other, const FVector& Normal);
+	void NotifyCollisionAudio(float ImpactSpeed);
+
+	UFUNCTION(Client, Unreliable)
+	void ClientPlayCollisionAudio(float Volume);
+
+	double NextCollisionAudioTime = 0.0;
 	void UpdateDrivePresentation(float DeltaTime);
 	void UpdateNearbyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime);
 	void SmoothProxyPresentation(FMWVehicleDriveSnapshot& Presentation, float DeltaTime);
