@@ -630,9 +630,9 @@ bool FMWDriveNearVehicleContactTest::RunTest(const FString& Parameters)
 	Hit.Distance = 0.0001f;
 	FVector EscapeDelta = FVector::ZeroVector;
 	TestFalse(TEXT("An input into the contact cannot use the escape move"),
-		Scene.Movement->TryMoveOutOfNearVehicleContact(Hit, FVector(1, 0, 0), EscapeDelta));
+		Scene.Movement->TryMoveOutOfNearContact(Hit, FVector(1, 0, 0), EscapeDelta));
 	TestTrue(TEXT("An input away from the contact can move out"),
-		Scene.Movement->TryMoveOutOfNearVehicleContact(Hit, FVector(-1, 0, 0), EscapeDelta));
+		Scene.Movement->TryMoveOutOfNearContact(Hit, FVector(-1, 0, 0), EscapeDelta));
 	TestTrue(TEXT("The escape move only uses a small portion of the requested displacement"),
 		EscapeDelta.X < 0.0 && EscapeDelta.Size() < 0.1 && !Scene.Movement->IsVehiclePoseBlocked(
 			OwnBox->GetComponentLocation(), OwnBox->GetComponentQuat()));
@@ -643,7 +643,7 @@ bool FMWDriveNearVehicleContactTest::RunTest(const FString& Parameters)
 	Scene.Reset(Start);
 	Scene.AddBox(Start - FVector(OwnBox->GetScaledBoxExtent().X + 10.005, 0, 0), FVector(10, 100, 30));
 	TestFalse(TEXT("An escape move cannot bypass a wall"),
-		Scene.Movement->TryMoveOutOfNearVehicleContact(Hit, FVector(-1, 0, 0), EscapeDelta));
+		Scene.Movement->TryMoveOutOfNearContact(Hit, FVector(-1, 0, 0), EscapeDelta));
 	TestTrue(TEXT("A failed escape leaves the start transform intact"),
 		OwnBox->GetComponentLocation().Equals(Start, UE_KINDA_SMALL_NUMBER));
 	TestFalse(TEXT("A failed escape also restores normal vehicle collision"),
@@ -1352,6 +1352,129 @@ bool FMWTrackSelectionEligibilityTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWSplitTrackEdgeEscapeTest, "MW.Vehicle.SplitTrackEdgeEscape",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMWSplitTrackEdgeEscapeTest::RunTest(const FString& Parameters)
+{
+	MWVehicleTests::FScene Scene;
+	Scene.Floor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Scene.Vehicle->Destroy();
+
+	UClass* TrackClass = LoadClass<AActor>(nullptr,
+		TEXT("/Game/Gameplay/Tracks/BP_Track_WoodStraight_Split.BP_Track_WoodStraight_Split_C"));
+	UClass* CarClass = LoadClass<AMWVehiclePawn>(nullptr,
+		TEXT("/Game/Gameplay/Vehicles/BP_MWVehiclePawn_FRED.BP_MWVehiclePawn_FRED_C"));
+	if (!TestNotNull(TEXT("Split track asset"), TrackClass) || !TestNotNull(TEXT("FRED asset"), CarClass)) return false;
+	AActor* Track = Scene.World->SpawnActor<AActor>(TrackClass, FVector::ZeroVector, FRotator::ZeroRotator);
+	Scene.World->GetSubsystem<UMWTrackRuntimeSubsystem>()->OnWorldBeginPlay(*Scene.World);
+	if (!TestNotNull(TEXT("Track runtime collision"), Track->FindComponentByClass<UMWTrackRuntimeComponent>())) return false;
+
+	const FVector Start(1373.927974701, 3088.649330139, 224.477578402);
+	const FRotator Orientation(0.0, 102.913392305, 0.0);
+	Scene.Vehicle = Scene.World->SpawnActor<AMWVehiclePawn>(CarClass, FVector(0, 2000, 500), FRotator(0, 90, 0));
+	Scene.Movement = CastChecked<UMWVehicleMovementComponent>(Scene.Vehicle->GetMovementComponent());
+	auto* DriveData = FindFProperty<FObjectPropertyBase>(Scene.Movement->GetClass(), TEXT("DriveData"));
+	if (!DriveData->GetObjectPropertyValue_InContainer(Scene.Movement))
+	{
+		DriveData->SetObjectPropertyValue_InContainer(Scene.Movement, LoadObject<UMWVehicleDriveData>(nullptr,
+			TEXT("/Game/Data/DA_Vehicle_DriveData.DA_Vehicle_DriveData")));
+	}
+	Scene.Controller->Possess(Scene.Vehicle);
+	Scene.Vehicle->DispatchBeginPlay();
+#if WITH_EDITOR
+	FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+	if (!TestTrue(TEXT("FRED can drive"), Scene.Vehicle->CanDrive())) return false;
+
+	// 실제 재현에서 구멍 반대편 턱을 스친 초기 위치, 각도와 속도를 사용한다.
+	Scene.Reset(Start, Orientation);
+	Scene.Movement->Velocity = Orientation.Vector() * 3477.365493774414 + FVector(0, 0, -859.1398119926453);
+	Scene.Input(0.f, 0.f, -0.150993556f);
+	Scene.Step(1.5f);
+	const FVector End = Scene.Vehicle->GetActorLocation();
+	AddInfo(FString::Printf(TEXT("Split track exit pose after 1.5 s: %s"), *End.ToString()));
+	TestTrue(TEXT("Car continues to fall through the hole after grazing the edge"), End.Z < -150.0);
+	TestTrue(TEXT("Car does not pass forward through the far lip"), End.Y < 5800.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMWLoopPlacementTest, "MW.Construction.LoopPlacement",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMWLoopPlacementTest::RunTest(const FString& Parameters)
+{
+	MWVehicleTests::FScene Scene;
+	const auto& Settings = *GetDefault<UMWTrackRuntimeSettings>();
+	const auto SpawnTrack = [&Scene](const TSoftClassPtr<AActor>& TrackClass) -> AActor*
+	{
+		UClass* Class = TrackClass.LoadSynchronous();
+		return Class ? Scene.World->SpawnActor<AActor>(Class) : nullptr;
+	};
+	const auto Blueprint = [](const TCHAR* Name)
+	{
+		return TSoftClassPtr<AActor>(FSoftObjectPath(FString::Printf(TEXT("/Game/Gameplay/Tracks/%s.%s_C"), Name, Name)));
+	};
+	const auto CheckpointClass = Blueprint(TEXT("BP_Track_WoodCheckpoint"));
+	AActor* Start = SpawnTrack(Settings.StartTrackClass);
+	AActor* Finish = SpawnTrack(Settings.FinishTrackClass);
+	AActor* Checkpoint = SpawnTrack(CheckpointClass);
+	if (!TestNotNull(TEXT("Start track"), Start) || !TestNotNull(TEXT("Finish track"), Finish)
+		|| !TestNotNull(TEXT("Checkpoint track"), Checkpoint)) return false;
+
+	FTransform StartPort;
+	FMWTrackPortFrames CheckpointPorts;
+	FMWTrackPlacementSession Session;
+	Session.Ground.FloorZ = Settings.TrackPlacementFloorZ;
+	Session.Ground.FinishTrackClass = Settings.FinishTrackClass;
+	if (!TestTrue(TEXT("Course BP ports"), MWTrackSnap::ReadFirstPort(*Start, StartPort)
+		&& MWTrackSnap::ReadFirstPort(*Finish, Session.Ground.FinishPort)
+		&& MWTrackSnap::ReadPorts(*Checkpoint, CheckpointPorts))) return false;
+	Session.Ground.FinishLocalPoints = MWTrackPlacementClearance::ReadLocalPoints(*Finish, MakeArrayView(&Session.Ground.FinishPort, 1));
+	const FTransform StartPose(FVector(0, 0, Settings.TrackPlacementFloorZ + 6000.0));
+	Session.PlacedTracks.Add({.PieceId = 1, .WorldTransform = StartPose, .TrackClass = Settings.StartTrackClass});
+	Session.OpenEnds.Add({{1, 0}, StartPort * StartPose});
+	// 영상에서 거절된 코스와 같이 평면 체크포인트 두 개 뒤에 루프와 자동 결승 조각을 검사한다.
+	for (int32 PieceId = 2; PieceId <= 3; ++PieceId)
+	{
+		const FTransform Pose = MWTrackSnap::AlignPorts(CheckpointPorts[0], Session.OpenEnds[0].WorldFrame);
+		Session.PlacedTracks.Add({.PieceId = PieceId, .WorldTransform = Pose, .TrackClass = CheckpointClass});
+		Session.OpenEnds[0] = {{PieceId, 1}, CheckpointPorts[1] * Pose};
+	}
+
+	for (const TCHAR* Name : {TEXT("BP_Track_WoodLoop_Right"), TEXT("BP_Track_WoodLoop_Left")})
+	{
+		const auto TrackClass = Blueprint(Name);
+		AActor* Loop = SpawnTrack(TrackClass);
+		FMWTrackPortFrames Ports;
+		if (!TestNotNull(TEXT("Loop track"), Loop) || !TestTrue(TEXT("Loop BP ports"), MWTrackSnap::ReadPorts(*Loop, Ports))) return false;
+#if WITH_EDITOR
+		FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+		const auto Points = MWTrackPlacementClearance::ReadLocalPoints(*Loop, MakeArrayView(&Ports[0], 2));
+		for (int32 SourcePort = 0; SourcePort < 2; ++SourcePort)
+		{
+			const auto Check = [&]()
+			{
+				return MWTrackPlacementClearance::CheckPort(*Loop, Points, Ports, Session, SourcePort);
+			};
+			TestTrue(FString::Printf(TEXT("%s port %d fits the flat course and finish"), Name, SourcePort),
+				Check() == EMWTrackPlacementResult::Accepted);
+
+			const FTransform LoopPose = MWTrackSnap::AlignPorts(Ports[SourcePort], Session.OpenEnds[0].WorldFrame);
+			Session.PlacedTracks.Add({.PieceId = 4, .WorldTransform = LoopPose, .TrackClass = TrackClass});
+			TestTrue(TEXT("A real intersection with the existing course is still rejected"),
+				Check() == EMWTrackPlacementResult::CourseOverlap);
+			Session.PlacedTracks.Pop();
+
+			const TGuardValue<double> HigherFloor(Session.Ground.FloorZ, Session.OpenEnds[0].WorldFrame.GetLocation().Z + 1.0);
+			TestTrue(TEXT("A track below the placement floor is still rejected"),
+				Check() == EMWTrackPlacementResult::BelowPlacementFloor);
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMWGameplayRoundFlowTest, "MW.Gameplay.RoundLoop",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 void FMWGameplayRoundFlowTest::GetTests(TArray<FString>& OutNames, TArray<FString>& OutCommands) const
@@ -1827,14 +1950,28 @@ bool FMWGameplayRoundFlowTest::RunTest(const FString& Parameters)
 		300 + (FirstCheckpointCount + SecondCheckpointCount) * 100);
 	Advance(3.2);
 	if (!PlaceRound() || !StartRace()) return false;
+	const int32 Goal = State->GetProgressRef().TargetScore;
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
 		auto Round = Players[Index]->GetRoundState();
-		Round.TotalScore = 3900;
+		Round.TotalScore = Goal - (Index == 0 ? CountCheckpoints() * 100 + 175 : 50);
 		Players[Index]->ApplyRoundStateFromServer(Round);
 	}
 	for (int32 Index = 0; Index < 3; ++Index) PassCheckpoints(Index);
+	const auto CheckpointCapped = Players[1]->GetRoundState();
+	TestEqual(TEXT("Checkpoint awards stop at the target score"), CheckpointCapped.TotalScore, Goal);
+	TestEqual(TEXT("Checkpoint score records only the points granted"), CheckpointCapped.CheckpointScore, 50);
+	TestTrue(TEXT("The checkpoint tally records the partial award"),
+		!CheckpointCapped.CheckpointAwards.IsEmpty() && CheckpointCapped.CheckpointAwards[0] == 50);
+	TestEqual(TEXT("Every checkpoint is counted after reaching the target"),
+		CheckpointCapped.CheckpointsPassed, static_cast<int32>(CountCheckpoints()));
+	TestTrue(TEXT("Reaching the target waits for the round to finish"), State->GetRoomPhase() == EMWRoomPhase::Racing);
 	if (!FinishAll()) return false;
+	const auto FinishCapped = Players[0]->GetRoundState();
+	TestEqual(TEXT("Finish awards stop at the target score"), FinishCapped.TotalScore, Goal);
+	TestEqual(TEXT("The finish tally includes the capped first-finisher bonus"), FinishCapped.FinishScore, 175);
+	TestEqual(TEXT("The first-finisher bonus uses only the remaining points"), FinishCapped.FirstFinishBonus, 25);
+	TestEqual(TEXT("A player already at the target earns no finish points"), Players[1]->GetRoundState().FinishScore, 0);
 	const int32 BeforeSuddenDeath = Construction->GetPlacementSession().PlacedTracks.Num();
 	const int32 WinnerScore = Players[0]->GetRoundState().TotalScore;
 	Advance(3.2);
