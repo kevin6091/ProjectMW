@@ -133,6 +133,36 @@ void AMWVehiclePawn::OnRep_ServerDriveSnapshot()
 	RefreshDrivePermission();
 }
 
+void AMWVehiclePawn::RequestManualRolloverRecovery()
+{
+	if (IsLocallyControlled() && CanDrive() && !IsItemControlLocked() && ServerDriveSnapshot.StreamId != 0)
+	{
+		ServerRequestManualRolloverRecovery(ServerDriveSnapshot.StreamId);
+	}
+}
+
+void AMWVehiclePawn::ServerRequestManualRolloverRecovery_Implementation(uint32 StreamId)
+{
+	// 현재 소유 차량과 주행 스트림을 검증한다. 이전 복귀나 차량 교체에서 지연된 입력은 버린다.
+	const auto* Driver = Cast<APlayerController>(GetController());
+	if (!HasAuthority() || !Driver || Driver->GetPawn() != this
+		|| StreamId == 0 || StreamId != ServerDriveSnapshot.StreamId || !CanDrive() || IsItemControlLocked())
+	{
+		return;
+	}
+	if (VehicleMovement->TryStartManualRolloverRecovery())
+	{
+		BeginRolloverDriveStream();
+	}
+}
+
+void AMWVehiclePawn::BeginRolloverDriveStream()
+{
+	// 자동·수동 복원 모두 이전 입력 재생을 끊고 서버 중간 자세를 새 스트림으로 보낸다.
+	DriveInput = FMWVehicleDriveInput{};
+	ResetDriveStream();
+}
+
 bool AMWVehiclePawn::IsItemControlLocked() const
 {
 	return VehicleMovement && VehicleMovement->IsItemControlLocked();

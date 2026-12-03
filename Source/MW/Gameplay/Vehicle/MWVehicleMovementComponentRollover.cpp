@@ -62,7 +62,7 @@ bool UMWVehicleMovementComponent::TryStartRolloverRecovery(double SampleTime)
 
 	FHitResult Support;
 	if (Elapsed <= 0.0 || Travel > DriveConfig.RolloverRecoveryMaxSpeed * Elapsed
-		|| !FindRolloverSupport(Extent, Support))
+		|| !FindRolloverSupport(Extent, DriveConfig.RolloverRecoveryMinTilt, Support))
 	{
 		RolloverCandidateSince.Reset();
 		return false;
@@ -76,9 +76,82 @@ bool UMWVehicleMovementComponent::TryStartRolloverRecovery(double SampleTime)
 	{
 		return false;
 	}
+	if (!TryBeginRolloverRecovery(Extent, Support))
+	{
+		// 막힌 위치에서 매 검사마다 전체 회전을 다시 스윕하지 않는다.
+		RolloverCandidateSince = SampleTime;
+		return false;
+	}
+	return true;
+}
+
+bool UMWVehicleMovementComponent::TryStartManualRolloverRecovery()
+{
+	if (!bDriveConfigReady || !IsValid(UpdatedPrimitive) || RolloverRecovery.IsSet()
+		|| bGrounded || TrackLiftBase.IsValid())
+	{
+		return false;
+	}
+
+	const FCollisionShape Shape = UpdatedPrimitive->GetCollisionShape();
+	if (!Shape.IsBox())
+	{
+		return false;
+	}
+
+	// 수동 요청은 대기와 자동 전복 각도를 건너뛴다. 정상 접지 각도를 벗어난 차만 가까운 노면에서 세운다.
+	const FVector Extent = Shape.GetBox();
+	FHitResult Support;
+	return FindRolloverSupport(Extent, DriveConfig.MaxGroundAngle, Support)
+		&& (TryBeginRolloverRecovery(Extent, Support) || TryStartRolloverRecoveryFromNearbyPose(Extent, Support));
+}
+
+bool UMWVehicleMovementComponent::TryStartRolloverRecoveryFromNearbyPose(const FVector& Extent, const FHitResult& Support)
+{
+	const FVector Start = UpdatedPrimitive->GetComponentLocation();
+	const FQuat Rotation = UpdatedPrimitive->GetComponentQuat();
+	const FQuat Upright = MakeGroundRotation(Rotation, Support.ImpactNormal, LastGroundedForward);
+	const FVector Directions[] = {Upright.GetAxisY(), -Upright.GetAxisY(), Upright.GetAxisX(), -Upright.GetAxisX()};
+
+	// 가까운 후보부터 검사하고 이동 범위를 각 방향의 차체 반경으로 제한한다.
+	constexpr int32 ClearanceSteps = 4;
+	for (int32 Step = 1; Step <= ClearanceSteps; ++Step)
+	{
+		for (const FVector& Direction : Directions)
+		{
+			const double Limit = CalculateBoxSupportRadius(Extent, Upright, Direction);
+			const FVector Offset = Direction * (Limit * Step / ClearanceSteps);
+			FScopedMovementUpdate ScopedMove(UpdatedPrimitive, EScopedUpdate::DeferredUpdates);
+			FHitResult Hit;
+			SafeMoveUpdatedComponent(Offset, Rotation, true, Hit);
+			if (!IsValid(UpdatedPrimitive))
+			{
+				ScopedMove.RevertMove();
+				return false;
+			}
+
+			// 초기 겹침 보정이 발생했다면 실제 도착점에서 노면과 차체 공간을 다시 검사한다.
+			const FVector Location = UpdatedPrimitive->GetComponentLocation();
+			const FVector Delta = Location - Start;
+			FHitResult NearbySupport;
+			if (!Hit.bStartPenetrating && !Hit.IsValidBlockingHit() && FVector::DotProduct(Delta, Direction) > UE_SMALL_NUMBER
+				&& Delta.Size() <= Limit + UE_KINDA_SMALL_NUMBER && !IsVehiclePoseBlocked(Location, Rotation)
+				&& FindRolloverSupport(Extent, DriveConfig.MaxGroundAngle, NearbySupport)
+				&& TryBeginRolloverRecovery(Extent, NearbySupport))
+			{
+				return true;
+			}
+			ScopedMove.RevertMove();
+		}
+	}
+	return false;
+}
+
+bool UMWVehicleMovementComponent::TryBeginRolloverRecovery(const FVector& Extent, const FHitResult& Support)
+{
 	FRolloverRecovery Recovery;
-	Recovery.StartRotation = Rotation;
-	Recovery.UprightRotation = MakeGroundRotation(Rotation, Support.ImpactNormal, LastGroundedForward);
+	Recovery.StartRotation = UpdatedPrimitive->GetComponentQuat();
+	Recovery.UprightRotation = MakeGroundRotation(Recovery.StartRotation, Support.ImpactNormal, LastGroundedForward);
 	Recovery.SupportPoint = Support.ImpactPoint;
 	Recovery.SupportNormal = Support.ImpactNormal;
 	Recovery.SupportComponent = Support.GetComponent();
@@ -89,8 +162,6 @@ bool UMWVehicleMovementComponent::TryStartRolloverRecovery(double SampleTime)
 	Preview.RevertMove();
 	if (!bClear)
 	{
-		// 막힌 위치에서 매 검사마다 전체 회전을 다시 스윕하지 않는다.
-		RolloverCandidateSince = SampleTime;
 		return false;
 	}
 
@@ -150,7 +221,7 @@ bool UMWVehicleMovementComponent::AdvanceRolloverRecovery(float DeltaTime)
 	return true;
 }
 
-bool UMWVehicleMovementComponent::FindRolloverSupport(const FVector& Extent, FHitResult& OutSupport) const
+bool UMWVehicleMovementComponent::FindRolloverSupport(const FVector& Extent, float MinTilt, FHitResult& OutSupport) const
 {
 	const UWorld* World = GetWorld();
 	if (!World || GetGravityZ() >= 0.f)
@@ -161,14 +232,14 @@ bool UMWVehicleMovementComponent::FindRolloverSupport(const FVector& Extent, FHi
 	// 공중 이동이 쓰는 중력 축을 기준으로 찾는다. 정상 접지 검사는 계속 차체 Up을 기준으로 한다.
 	const FVector GravityUp = FVector::UpVector;
 	const FQuat Rotation = UpdatedPrimitive->GetComponentQuat();
-	const double MinWorldTilt = FMath::Max(0.f, DriveConfig.RolloverRecoveryMinTilt - DriveConfig.MaxGroundAngle);
+	const double MinWorldTilt = FMath::Max(0.f, MinTilt - DriveConfig.MaxGroundAngle);
 	if (FVector::DotProduct(Rotation.GetAxisZ(), GravityUp) > FMath::Cos(FMath::DegreesToRadians(MinWorldTilt)))
 	{
 		return false;
 	}
 
 	const double MinGroundDot = FMath::Cos(FMath::DegreesToRadians(static_cast<double>(DriveConfig.MaxGroundAngle)));
-	const double MaxTiltDot = FMath::Cos(FMath::DegreesToRadians(static_cast<double>(DriveConfig.RolloverRecoveryMinTilt)));
+	const double MaxTiltDot = FMath::Cos(FMath::DegreesToRadians(static_cast<double>(MinTilt)));
 	const FVector Location = UpdatedPrimitive->GetComponentLocation();
 	const double TraceDistance = (Extent.Size() + DriveConfig.GroundProbeDistance) / MinGroundDot;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(VehicleRolloverSupport), false, PawnOwner);
