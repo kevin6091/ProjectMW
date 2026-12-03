@@ -215,8 +215,14 @@ private:
     float EngineAudioLoad = 0.f;
     double NextEngineAudioAttempt = 0.0;
     bool bEngineAudioLoadFailed = false;
-    void UpdateEngineAudio(float DeltaSeconds);
-    void StopEngineAudio();
+    UPROPERTY(Transient)
+    TObjectPtr<UAudioComponent> DriftAudio;
+
+    bool bDriftAudioActive = false;
+    bool bDriftAudioLoadFailed = false;
+    void UpdateDriveAudio(float DeltaSeconds);
+    void StopDriveAudio();
+    void UpdateDriftAudio(bool bDriverView);
 
 	bool IsVisualBranch(USceneComponent* Component);
 	void CacheCheckpointBlinkMeshes();

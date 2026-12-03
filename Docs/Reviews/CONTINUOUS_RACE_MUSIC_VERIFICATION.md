@@ -17,4 +17,5 @@
 - UE 5.8 `MWEditor Win64 Development` 빌드 성공. 기존 아이템 연출의 `UMovieScene::GetBindings` C4996 경고가 출력됐다.
 - Cua Driver로 시작한 설원 3인 Listen Server PIE에서 1라운드 선택·배치·카운트다운·주행·중간 정산 및 2라운드 선택을 관측했다. 세 월드에서 `SW_Race_SpaceBoy`가 시작된 뒤 `AudioComponent_3`, `_4`, `_5`가 그대로 재생됐다. 트랙 선택·배치·결승 트리거 통과는 기존 검증 스크립트로 보조했다. [이벤트 기록](../../Saved/ContinuousRaceMusic/events.jsonl) · [PIE 로그](../../Saved/ContinuousRaceMusic/PIE.log)
 - 연속 재생 PIE 당시 설정은 `0.65`였다. 최종 `0.80`과 여섯 곡은 새 Unreal 프로세스의 기본 객체 속성 출력에서 확인했다. [설정 로드 로그](../../Saved/ContinuousRaceMusic/config-dump.log)
+- 최종 `0.80`을 읽은 후속 3인 PIE에서도 동일한 세 컴포넌트로 중간 정산과 다음 트랙 선택까지 재생했다. [최종 실행 이벤트](../../Saved/ContinuousRaceMusic/retest/events.jsonl)
 - 곡이 자연스럽게 끝날 때까지 청취하거나 실제 출력 장치에서 음량을 측정하지는 않았다.

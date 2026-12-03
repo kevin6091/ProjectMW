@@ -223,10 +223,12 @@ private:
     // 노즐 기준으로 배기 외형과 사용 음향을 시작한다. 서버 속도를 직접 변경하지 않는다.
     void StartBoosterJet();
 
+    UAudioComponent* PlayBoosterSound(USoundBase& Sound, USceneComponent& Nozzle) const;
+
     // 배기 표시와 재생 음향을 함께 정리한다.
     void StopBoosterJet();
 
-    // 기존 부스터 사용 음원을 이어 재생한다. 이번 주석 정리에서 음량·재생 정책은 바꾸지 않는다.
+    // 발사 시퀀스 뒤 같은 거리 감쇠를 적용한 부스터 루프를 재생한다.
     void PlayBoosterFireLoop();
 
     // 시퀀스가 바꾼 외형 자세를 보관한 기준으로 되돌린다.
@@ -258,6 +260,12 @@ private:
 
     UPROPERTY()
     TObjectPtr<USoundBase> BoosterFireSound;
+
+    UPROPERTY(Config, meta = (ClampMin = "0", Units = "cm"))
+    float BoosterAudioInnerRadius = 900.f;
+
+    UPROPERTY(Config, meta = (ClampMin = "1", Units = "cm"))
+    float BoosterAudioFalloffDistance = 1500.f;
 
     UPROPERTY(Transient)
     TObjectPtr<UAudioComponent> BoosterLoopAudio;
