@@ -526,7 +526,7 @@ FMWVehicleContactTuning UMWVehicleMovementComponent::GetContactTuning() const
 		DriveConfig.CollisionMomentumRetention, DriveConfig.MinBounceSpeed};
 }
 
-FTransform UMWVehicleMovementComponent::LimitDrivePresentation(const FTransform& Desired, float DeltaTime,
+FTransform UMWVehicleMovementComponent::LimitDrivePresentation(const FTransform& Origin, const FTransform& Desired, float DeltaTime,
 	TArrayView<const FMWVehicleContactSample> Contacts) const
 {
 	FTransform Result = Desired;
@@ -535,7 +535,7 @@ FTransform UMWVehicleMovementComponent::LimitDrivePresentation(const FTransform&
 		return Result;
 	}
 	const FCollisionShape Shape = UpdatedPrimitive->GetCollisionShape();
-	const FVector Start = UpdatedPrimitive->GetComponentLocation();
+	const FVector Start = Origin.GetLocation();
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MWDrivePresentation), false, PawnOwner);
 	QueryParams.AddIgnoredActors(UpdatedPrimitive->GetMoveIgnoreActors());
 	for (const FMWVehicleContactSample& Contact : Contacts)
@@ -546,7 +546,7 @@ FTransform UMWVehicleMovementComponent::LimitDrivePresentation(const FTransform&
 	if (GetWorld()->OverlapBlockingTestByChannel(Start, Result.GetRotation(), UpdatedPrimitive->GetCollisionObjectType(),
 		Shape, QueryParams, Responses))
 	{
-		Result.SetRotation(UpdatedPrimitive->GetComponentQuat());
+		Result.SetRotation(Origin.GetRotation());
 	}
 
 	// 짧은 표시 예측도 벽이나 상대를 통과하지 않도록 Sweep으로 이동 범위를 제한한다.
