@@ -875,8 +875,10 @@ bool AMWGameplayGameMode::TryPassPlayerCheckpoint(AMWVehiclePawn& Vehicle, AActo
 	FMWPlayerRoundState Round = PS->GetRoundState();
 	Round.MemberId = PS->GetLobbyMemberId();
 	++Round.CheckpointsPassed;
-	const int32 Award = Round.bCheckpointEligible && GS->GetProgressRef().RaceMode == EMWRaceMode::Normal
-		? FMath::Max(0, PointsPerCheckpoint) : 0;
+	const auto& Progress = GS->GetProgressRef();
+	const int32 RemainingScore = FMath::Max(0, Progress.TargetScore - Round.TotalScore);
+	const int32 Award = Round.bCheckpointEligible && Progress.RaceMode == EMWRaceMode::Normal
+		? FMath::Clamp(PointsPerCheckpoint, 0, RemainingScore) : 0;
 	if (Round.CheckpointAwards.Num() < FMWPlayerRoundState::MaxCheckpointAwardEntries)
 	{
 		Round.CheckpointAwards.Add(Award);
@@ -914,8 +916,11 @@ bool AMWGameplayGameMode::TryFinishPlayerRace(AMWVehiclePawn& Vehicle, AActor& F
 	if (Progress.RaceMode == EMWRaceMode::Normal)
 	{
 		const int32 Index = Finished.FinishOrder - 1;
-		const int32 FinishPoints = FinishPointsByOrder.IsValidIndex(Index) ? FMath::Max(0, FinishPointsByOrder[Index]) : 0;
-		Finished.FirstFinishBonus = Index == 0 ? FMath::Max(0, FirstFinishBonusPoints) : 0;
+		const int32 RemainingScore = FMath::Max(0, Progress.TargetScore - Finished.TotalScore);
+		const int32 FinishPoints = FinishPointsByOrder.IsValidIndex(Index)
+			? FMath::Clamp(FinishPointsByOrder[Index], 0, RemainingScore) : 0;
+		// 결과 화면에서 집계하는 완주 점수와 선착 보너스의 지급 순서를 유지한다.
+		Finished.FirstFinishBonus = Index == 0 ? FMath::Clamp(FirstFinishBonusPoints, 0, RemainingScore - FinishPoints) : 0;
 		Finished.FinishScore = FinishPoints + Finished.FirstFinishBonus;
 		Finished.TotalScore += Finished.FinishScore;
 	}

@@ -379,6 +379,7 @@ private:
 	float SendTime = 0.f;
 	double ProxyPlaybackTime = 0.0;
 	double ProxyInterpolationDelay = 0.0;
+	double ProxyAirborneHeightOffset = 0.0;
 	// 상대 외형의 실제 표시 결과. 목표 위치가 바뀌어도 물리 속도와 보정 속도를 분리한다.
 	FMWVehicleDriveSnapshot LastProxyPresentation;
 	bool bHasProxyPresentation = false;
@@ -402,6 +403,7 @@ private:
 	void TickAuthorityDrive(float DeltaTime);
 	void TickPredictedDrive(float DeltaTime);
 	void TickProxyDrive(float DeltaTime);
+	void UpdateProxyDisplayPose(const FMWVehicleDriveSnapshot& Presentation, float DeltaTime);
 	FMWVehicleDriveSnapshot GetProxyDrivePresentation(float DeltaTime);
 	bool GetContactPrediction(const AMWVehiclePawn* Other, double ServerTime, FMWVehicleContactSample& OutContact,
 		bool bUseContactMotion = false) const;

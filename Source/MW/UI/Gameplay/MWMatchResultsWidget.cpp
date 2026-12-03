@@ -1057,20 +1057,15 @@ void UMWMatchResultsWidget::EndTally()
     {
         Screen = EMWMatchResultsScreen::RoundPositions;
         TallyHeading->SetText(RoundPositionsText.IsEmpty() ? LOCTEXT("RoundPositions", "누적 순위") : RoundPositionsText);
-        // 열은 참가자 슬롯 순으로 둔다. 누적 점수 동점은 서버의 라운드 순위와 슬롯으로 가른다.
-        TArray<const FMWPlayerRoundState*> Ranked;
-        for (const FMWPlayerRoundState& Result : Results) Ranked.Add(&Result);
-        Ranked.Sort([](const FMWPlayerRoundState& A, const FMWPlayerRoundState& B)
-        {
-            if (A.TotalScore != B.TotalScore) return A.TotalScore > B.TotalScore;
-            if (A.RoundRank != B.RoundRank) return A.RoundRank < B.RoundRank;
-            return A.MemberId < B.MemberId;
-        });
+        // 누적 점수가 같으면 같은 순위를 표시한다. 최종 순위는 서버에서 확정한다.
         for (int32 Index = 0; Index < Results.Num(); ++Index)
         {
+            const FMWPlayerRoundState& Result = Results[Index];
+            const int32 Rank = bFinalResults ? Result.FinalRank : 1 + Algo::CountIf(Results,
+                [&Result](const FMWPlayerRoundState& Other) { return Other.TotalScore > Result.TotalScore; });
             auto* Column = CastChecked<UMWMatchResultRowWidget>(TallyColumns->GetChildAt(Index));
-            Column->SetTallyScore(Results[Index].TotalScore, BarScaleScore);
-            Column->ShowRank(bFinalResults ? Results[Index].FinalRank : Ranked.Find(&Results[Index]) + 1);
+            Column->SetTallyScore(Result.TotalScore, BarScaleScore);
+            Column->ShowRank(Rank);
         }
         UE_LOG(LogMWMatchResults, Log, TEXT("World=%s Screen=RoundPositions"), *GetWorld()->GetOutermost()->GetName());
         if (!bFinalResults) return;

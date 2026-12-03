@@ -763,12 +763,13 @@ FTransform AMWVehiclePawn::GetLocalDrivePresentation() const
 		}
 	}
 	const FTransform Desired(Rotation, Current.GetLocation() + VehicleMovement->Velocity * Remainder, Current.GetScale3D());
-	return VehicleMovement->LimitDrivePresentation(Desired, Remainder, Contacts);
+	return VehicleMovement->LimitDrivePresentation(Current, Desired, Remainder, Contacts);
 }
 
 void AMWVehiclePawn::ResetDrivePresentation()
 {
 	bLimitTrackImpactCorrection = false;
+	ProxyAirborneHeightOffset = 0.0;
 	bHasProxyPresentation = false;
 	PreviousDriveTransform = CollisionRoot->GetComponentTransform();
 	bHasPreviousDriveTransform = false;
@@ -800,6 +801,41 @@ void AMWVehiclePawn::TickProxyDrive(float DeltaTime)
 	ApplyBodyMultipliers(Presentation.SizeMultiplier, Presentation.MassMultiplier);
 	UpdateNearbyPresentation(Presentation, DeltaTime);
 	VehicleMovement->ApplyDriveSnapshot(Presentation);
+	UpdateProxyDisplayPose(Presentation, DeltaTime);
+}
+
+void AMWVehiclePawn::UpdateProxyDisplayPose(const FMWVehicleDriveSnapshot& Presentation, float DeltaTime)
+{
+	FTransform Pose(Presentation.Rotation, Presentation.Location);
+	const FMWVehicleDriveSnapshot& Latest = ServerDriveSnapshot;
+	if (!Latest.bDriveAllowed || Presentation.TrackLiftBase.IsValid() || Latest.TrackLiftBase.IsValid()
+		|| bContactPresentationPending || ContactPresentationWeight > UE_KINDA_SMALL_NUMBER)
+	{
+		ProxyAirborneHeightOffset = 0.0;
+	}
+	else
+	{
+		double DesiredHeightOffset = 0.0;
+		if (!Presentation.bGrounded && !Latest.bGrounded)
+		{
+			// 공중 높이 표시만 재생 버퍼보다 앞당기고 기존 스냅샷 외삽 한도를 지킨다.
+			const double Lead = FMath::Clamp(
+				Latest.ServerTimeSeconds + MaxProxyExtrapolation - ProxyPlaybackTime, 0.0, ProxyBufferTime);
+			DesiredHeightOffset = Presentation.Velocity.Z * Lead;
+		}
+		constexpr double HeightCatchupRate = 30.0;
+		ProxyAirborneHeightOffset = FMath::FInterpTo(ProxyAirborneHeightOffset, DesiredHeightOffset,
+			FMath::Clamp(DeltaTime, 0.0f, MaxDriveStepTime), HeightCatchupRate);
+		if (!FMath::IsNearlyZero(ProxyAirborneHeightOffset, 0.01))
+		{
+			FTransform Ahead = Pose;
+			Ahead.AddToTranslation(FVector::UpVector * ProxyAirborneHeightOffset);
+			Pose.SetLocation(VehicleMovement->LimitDrivePresentation(Pose, Ahead, DeltaTime, {}).GetLocation());
+		}
+	}
+
+	// 차체 높이 완충은 이번 프레임의 보간 자세에서 다시 계산한다.
+	DrivePresentation->SetWorldLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
 }
 
 bool AMWVehiclePawn::GetContactPrediction(const AMWVehiclePawn* Other, double ServerTime,
@@ -904,6 +940,7 @@ void AMWVehiclePawn::UpdateDrivePresentation(float DeltaTime)
 	}
 	else if (!HasAuthority() && ServerDriveSnapshot.bRolloverRecovering)
 	{
+		ProxyAirborneHeightOffset = 0.0;
 		// 소유자와 관전자 모두 같은 서버 회전 샘플을 보간한다.
 		const FMWVehicleDriveSnapshot Presentation = GetProxyDrivePresentation(DeltaTime);
 		VehicleMovement->ApplyDriveSnapshot(Presentation);
@@ -919,7 +956,7 @@ void AMWVehiclePawn::UpdateDrivePresentation(float DeltaTime)
 		{
 			FMWVehicleDriveSnapshot Presentation = GetProxyDrivePresentation(DeltaTime);
 			UpdateNearbyPresentation(Presentation, DeltaTime);
-			DrivePresentation->SetWorldLocationAndRotation(Presentation.Location, Presentation.Rotation);
+			UpdateProxyDisplayPose(Presentation, DeltaTime);
 		}
 	}
 	else if (GetLocalRole() == ROLE_AutonomousProxy && IsLocallyControlled())
@@ -1060,6 +1097,7 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 		AppliedRevision = ServerDriveSnapshot.Revision;
 		ProxySnapshots.Reset();
 		ProxySnapshots.Add(ServerDriveSnapshot);
+		ProxyAirborneHeightOffset = 0.0;
 		ProxyInterpolationDelay = FMath::Clamp(ServerNow - ServerDriveSnapshot.ServerTimeSeconds, 0.0, 0.30) + ProxyBufferTime;
 		ProxyPlaybackTime = ServerDriveSnapshot.ServerTimeSeconds - ProxyBufferTime;
 		FMWVehicleDriveSnapshot Presentation = ServerDriveSnapshot;
@@ -1083,6 +1121,7 @@ FMWVehicleDriveSnapshot AMWVehiclePawn::GetProxyDrivePresentation(float DeltaTim
 				? FMath::Max(ProxyPlaybackTime, FMath::Clamp(ServerNow, SampleTime, SampleTime + MaxProxyExtrapolation))
 				: SampleTime;
 			bHasProxyPresentation = false;
+			ProxyAirborneHeightOffset = 0.0;
 			FollowTrackImpactWithCamera();
 		}
 		else if (SampleTime > Last.ServerTimeSeconds)

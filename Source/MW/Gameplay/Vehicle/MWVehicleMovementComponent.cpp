@@ -526,7 +526,7 @@ FMWVehicleContactTuning UMWVehicleMovementComponent::GetContactTuning() const
 		DriveConfig.CollisionMomentumRetention, DriveConfig.MinBounceSpeed};
 }
 
-FTransform UMWVehicleMovementComponent::LimitDrivePresentation(const FTransform& Desired, float DeltaTime,
+FTransform UMWVehicleMovementComponent::LimitDrivePresentation(const FTransform& Origin, const FTransform& Desired, float DeltaTime,
 	TArrayView<const FMWVehicleContactSample> Contacts) const
 {
 	FTransform Result = Desired;
@@ -535,7 +535,7 @@ FTransform UMWVehicleMovementComponent::LimitDrivePresentation(const FTransform&
 		return Result;
 	}
 	const FCollisionShape Shape = UpdatedPrimitive->GetCollisionShape();
-	const FVector Start = UpdatedPrimitive->GetComponentLocation();
+	const FVector Start = Origin.GetLocation();
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MWDrivePresentation), false, PawnOwner);
 	QueryParams.AddIgnoredActors(UpdatedPrimitive->GetMoveIgnoreActors());
 	for (const FMWVehicleContactSample& Contact : Contacts)
@@ -546,7 +546,7 @@ FTransform UMWVehicleMovementComponent::LimitDrivePresentation(const FTransform&
 	if (GetWorld()->OverlapBlockingTestByChannel(Start, Result.GetRotation(), UpdatedPrimitive->GetCollisionObjectType(),
 		Shape, QueryParams, Responses))
 	{
-		Result.SetRotation(UpdatedPrimitive->GetComponentQuat());
+		Result.SetRotation(Origin.GetRotation());
 	}
 
 	// 짧은 표시 예측도 벽이나 상대를 통과하지 않도록 Sweep으로 이동 범위를 제한한다.
@@ -2293,7 +2293,7 @@ bool UMWVehicleMovementComponent::MoveWithWorldCollision(const FVector& Delta, f
 	FVector MoveDelta = Delta;
 	float RemainingTime = DeltaTime;
 	bool bUnblocked = true;
-	bool bTriedNearVehicleEscape = false;
+	bool bEscapedNearContact = false;
 	constexpr int32 MaxContactIterations = 4;
 	for (int32 Iteration = 0; Iteration < MaxContactIterations;)
 	{
@@ -2315,13 +2315,13 @@ bool UMWVehicleMovementComponent::MoveWithWorldCollision(const FVector& Delta, f
 		}
 
 		// 접촉 시각이 0으로 보정된 경우, 실제로 제자리에서 막혔을 때만 이탈을 재검사한다.
-		if (!bTriedNearVehicleEscape && Hit.Time <= SMALL_NUMBER
+		if (!bEscapedNearContact && Hit.Time <= SMALL_NUMBER
 			&& UpdatedComponent->GetComponentLocation().Equals(MoveStart, UE_SMALL_NUMBER))
 		{
-			bTriedNearVehicleEscape = true;
 			FVector EscapeDelta;
-			if (TryMoveOutOfNearVehicleContact(Hit, MoveDelta, EscapeDelta))
+			if (TryMoveOutOfNearContact(Hit, MoveDelta, EscapeDelta))
 			{
+				bEscapedNearContact = true;
 				if (!IsValid(PawnOwner) || !IsValid(UpdatedComponent))
 				{
 					return false;
@@ -2335,7 +2335,7 @@ bool UMWVehicleMovementComponent::MoveWithWorldCollision(const FVector& Delta, f
 				// 이탈에 사용한 거리와 시간만 차감하고, 남은 이동은 새 충돌 결과로 처리한다.
 				const double UsedFraction = FMath::Clamp(EscapeDelta.Size() / MoveDelta.Size(), 0.0, 1.0);
 				RemainingTime *= 1.0 - UsedFraction;
-				MoveDelta -= EscapeDelta;
+				MoveDelta *= 1.0 - UsedFraction;
 				if (RemainingTime <= SMALL_NUMBER || MoveDelta.IsNearlyZero(UE_SMALL_NUMBER))
 				{
 					return bUnblocked;
@@ -2374,7 +2374,7 @@ bool UMWVehicleMovementComponent::MoveWithWorldCollision(const FVector& Delta, f
 	return false;
 }
 
-bool UMWVehicleMovementComponent::TryMoveOutOfNearVehicleContact(const FHitResult& Hit, const FVector& MoveDelta,
+bool UMWVehicleMovementComponent::TryMoveOutOfNearContact(const FHitResult& Hit, const FVector& MoveDelta,
 	FVector& OutEscapeDelta)
 {
 	constexpr double NearContactDistance = 0.02;
@@ -2383,19 +2383,34 @@ bool UMWVehicleMovementComponent::TryMoveOutOfNearVehicleContact(const FHitResul
 		return false;
 	}
 
-	UBoxComponent* OwnBox = Cast<UBoxComponent>(UpdatedPrimitive);
-	const AMWVehiclePawn* OtherPawn = Cast<AMWVehiclePawn>(Hit.GetActor());
-	UBoxComponent* OtherBox = Cast<UBoxComponent>(Hit.GetComponent());
-	if (!IsValid(OwnBox) || !IsValid(OtherPawn) || !IsValid(OtherBox) || OtherPawn == PawnOwner
-		|| OtherBox != OtherPawn->CollisionRoot || OwnBox->GetMoveIgnoreComponents().Contains(OtherBox))
+	auto* OwnBox = Cast<UBoxComponent>(UpdatedPrimitive);
+	auto* Contact = Hit.GetComponent();
+	if (!IsValid(OwnBox) || !IsValid(Contact) || OwnBox->GetMoveIgnoreComponents().Contains(Contact))
 	{
 		return false;
 	}
 
-	const FVector EscapeDelta = MoveDelta.GetClampedToMaxSize(NearContactDistance);
-	if (FVector::DotProduct(EscapeDelta, Hit.ImpactNormal) <= UE_SMALL_NUMBER)
+	FVector EscapeDelta = MoveDelta.GetClampedToMaxSize(NearContactDistance);
+	const auto* OtherPawn = Cast<AMWVehiclePawn>(Hit.GetActor());
+	const bool bVehicleContact = IsValid(OtherPawn) && OtherPawn != PawnOwner && Contact == OtherPawn->CollisionRoot;
+	if (bVehicleContact)
 	{
-		return false;
+		if (FVector::DotProduct(EscapeDelta, Hit.ImpactNormal) <= UE_SMALL_NUMBER)
+		{
+			return false;
+		}
+	}
+	else
+	{
+		// 충돌 응답이 턱 안쪽 성분을 제거한 뒤에도 접선 이동이 막힐 때만 면 바깥으로 조금 물러난다.
+		const FVector Normal = FVector(Hit.Normal).GetSafeNormal();
+		if (!IsDescendingWithoutSupport() || !Contact->ComponentHasTag(UMWTrackRuntimeComponent::FixedRoadTag)
+			|| FMath::Abs(FVector::DotProduct(Hit.ImpactNormal, GetGroundProbeUp())) > 0.5
+			|| FVector::DotProduct(MoveDelta.GetSafeNormal(), Normal) < -UE_KINDA_SMALL_NUMBER)
+		{
+			return false;
+		}
+		EscapeDelta = Normal * EscapeDelta.Size();
 	}
 
 	const FVector Start = OwnBox->GetComponentLocation();
@@ -2403,10 +2418,16 @@ bool UMWVehicleMovementComponent::TryMoveOutOfNearVehicleContact(const FHitResul
 	FScopedMovementUpdate ScopedMove(OwnBox, EScopedUpdate::DeferredUpdates);
 	FHitResult EscapeHit(1.f);
 
-	// 이 짧은 Sweep에서만 상대 차의 Box를 제외한다. 그 외 장애물은 평소와 같이 검사한다.
-	OwnBox->IgnoreComponentWhenMoving(OtherBox, true);
+	// 상대 차의 박스만 짧게 제외한다. 트랙에서 물러날 때는 전체 충돌을 검사한다.
+	if (bVehicleContact)
+	{
+		OwnBox->IgnoreComponentWhenMoving(Contact, true);
+	}
 	MoveUpdatedComponent(EscapeDelta, Rotation, true, &EscapeHit);
-	OwnBox->IgnoreComponentWhenMoving(OtherBox, false);
+	if (bVehicleContact)
+	{
+		OwnBox->IgnoreComponentWhenMoving(Contact, false);
+	}
 
 	const FVector End = OwnBox->GetComponentLocation();
 	if (EscapeHit.bBlockingHit || !End.Equals(Start + EscapeDelta, UE_KINDA_SMALL_NUMBER)
