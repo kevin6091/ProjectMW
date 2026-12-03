@@ -221,8 +221,11 @@ private:
 
 	void ResetRolloverRecovery();
 	bool TryStartRolloverRecovery(double SampleTime);
+	bool TryStartManualRolloverRecovery();
+	bool TryStartRolloverRecoveryFromNearbyPose(const FVector& Extent, const FHitResult& Support);
+	bool TryBeginRolloverRecovery(const FVector& Extent, const FHitResult& Support);
 	bool AdvanceRolloverRecovery(float DeltaTime);
-	bool FindRolloverSupport(const FVector& Extent, FHitResult& OutSupport) const;
+	bool FindRolloverSupport(const FVector& Extent, float MinTilt, FHitResult& OutSupport) const;
 	bool TryApplyRolloverPose(const FVector& Extent, const FRolloverRecovery& Recovery, const FQuat& DesiredRotation);
 	
 	// 이전 노면의 접선 속도를 새 노면으로 회전시킨다.

@@ -31,6 +31,41 @@ namespace
         FName Socket;
     };
 
+    const USceneComponent* ResolveTemplateParent(const USCS_Node& Node, UBlueprintGeneratedClass& BlueprintClass,
+        TConstArrayView<const UBlueprintGeneratedClass*> Hierarchy)
+    {
+        const FName ParentName = Node.ParentComponentOrVariableName;
+        if (ParentName.IsNone()) return nullptr;
+
+        if (Node.bIsParentComponentNative)
+        {
+            const auto* Defaults = BlueprintClass.GetDefaultObject<AActor>();
+            if (!Defaults) return nullptr;
+
+            for (const UActorComponent* Component : Defaults->GetComponents())
+            {
+                const auto* SceneComponent = Cast<USceneComponent>(Component);
+                if (SceneComponent && SceneComponent->GetFName() == ParentName) return SceneComponent;
+            }
+            return nullptr;
+        }
+
+        for (const UBlueprintGeneratedClass* Class : Hierarchy)
+        {
+            const USimpleConstructionScript* Script = Class->SimpleConstructionScript;
+            if (!Script || Class->GetFName() != Node.ParentComponentOwnerClassName) continue;
+
+            for (const USCS_Node* ParentNode : Script->GetAllNodes())
+            {
+                if (ParentNode->GetVariableName() == ParentName)
+                {
+                    return Cast<USceneComponent>(ParentNode->GetActualComponentTemplate(&BlueprintClass));
+                }
+            }
+        }
+        return nullptr;
+    }
+
     TMap<const USceneComponent*, FTemplateAttachment> ReadTemplateAttachments(UClass& VehicleClass)
     {
         TMap<const USceneComponent*, FTemplateAttachment> Attachments;
@@ -50,7 +85,7 @@ namespace
                 const USCS_Node* ParentNode = Script->FindParentNode(Node);
                 const auto* Parent = ParentNode
                     ? Cast<USceneComponent>(ParentNode->GetActualComponentTemplate(BlueprintClass))
-                    : Node->GetParentComponentTemplate(BlueprintClass);
+                    : ResolveTemplateParent(*Node, *BlueprintClass, Hierarchy);
                 Attachments.Add(Component, {Parent, Node->AttachToName});
             }
         }
