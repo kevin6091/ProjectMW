@@ -8,8 +8,10 @@
 #include "Gameplay/Construction/MWTrackPresentationSettings.h"
 #include "Gameplay/Construction/MWTrackSnap.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Sound/SoundBase.h"
 #include "System/GameState/MWGameplayGameState.h"
 #include "TimerManager.h"
 
@@ -21,7 +23,7 @@ bool UMWEnvironmentGameplay::IsTrackPlacementVerificationEnabled()
 void UMWEnvironmentGameplay::RefreshTrackPlacementPops()
 {
     const auto* Construction = State ? State->GetConstructionComponent() : nullptr;
-    if (!Construction || TrackPlacementPopSeconds <= 0.0f || TrackPlacementPopScale <= 0.0f)
+    if (!Construction)
     {
         return;
     }
@@ -33,6 +35,8 @@ void UMWEnvironmentGameplay::RefreshTrackPlacementPops()
         PlacementPopSessionId = Session.SessionId;
     }
     const bool bAnimateNewPieces = bSawOpenPlacementForPop;
+    // 호스트가 첫 갱신에서 열린 세션과 첫 설치를 함께 받아도 확정음을 내야 한다.
+    const bool bPlayPlacementSound = bAnimateNewPieces || Session.bIsOpen;
     bSawOpenPlacementForPop |= Session.bIsOpen;
 
     for (const FMWPlacedTrack& Piece : Session.PlacedTracks)
@@ -44,10 +48,27 @@ void UMWEnvironmentGameplay::RefreshTrackPlacementPops()
         }
         PresentedPopPieces.Add(Piece.PieceId);
 
+        if (Piece.PieceId <= Session.BaseCoursePieceCount || !Piece.ConnectedTo.IsValid() || UMWTrackRuntimeSubsystem::IsCourseOnlyTrack(Piece.TrackClass)
+            || Piece.ConnectedPortIndex < 0)
+        {
+            continue;
+        }
+
+        // 같은 코스 조각의 복제가 다시 와도 설치음을 두 번 재생하지 않는다.
+        const auto& Settings = *GetDefault<UMWTrackPresentationSettings>();
+        if (USoundBase* Sound = bPlayPlacementSound ? Settings.PlacedSound.LoadSynchronous() : nullptr)
+        {
+            UGameplayStatics::PlaySound2D(this, Sound, Settings.PlacedSoundVolume);
+            if (IsTrackPlacementVerificationEnabled())
+            {
+                UE_LOG(LogTemp, Display, TEXT("MWTrackPlacedSound world=%s piece=%d sound=%s"),
+                    *GetWorld()->GetOutermost()->GetName(), Piece.PieceId, *Sound->GetName());
+            }
+        }
+
         FMWTrackPortFrames Ports;
-        if (!bAnimateNewPieces || Piece.PieceId <= Session.BaseCoursePieceCount || !Piece.ConnectedTo.IsValid() || UMWTrackRuntimeSubsystem::IsCourseOnlyTrack(Piece.TrackClass)
-            || Piece.ConnectedPortIndex < 0 || Piece.ConnectedPortIndex >= Ports.Num()
-            || !MWTrackSnap::ReadPorts(*Track, Ports))
+        if (!bAnimateNewPieces || TrackPlacementPopSeconds <= 0.0f || TrackPlacementPopScale <= 0.0f
+            || Piece.ConnectedPortIndex >= Ports.Num() || !MWTrackSnap::ReadPorts(*Track, Ports))
         {
             continue;
         }
