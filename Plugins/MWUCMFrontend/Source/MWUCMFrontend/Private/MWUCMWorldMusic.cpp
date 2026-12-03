@@ -16,6 +16,27 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogMWUCMMusic, Log, All);
 
+namespace
+{
+// 한 경기 안에서 라운드가 바뀌어도 같은 오디오 컴포넌트로 이어서 재생한다.
+bool UsesRacingMusic(EMWRoomPhase Phase)
+{
+    switch (Phase)
+    {
+    case EMWRoomPhase::PreparingConstruction:
+    case EMWRoomPhase::TrackPlacement:
+    case EMWRoomPhase::ElementPlacement:
+    case EMWRoomPhase::PreparingRace:
+    case EMWRoomPhase::Countdown:
+    case EMWRoomPhase::Racing:
+    case EMWRoomPhase::RoundResults:
+        return true;
+    default:
+        return false;
+    }
+}
+}
+
 // 일반 게임과 PIE 월드만 대상으로 해 에디터 미리보기에서 런타임 기능이 켜지지 않게 한다.
 bool UMWUCMWorldMusic::DoesSupportWorldType(EWorldType::Type Type) const
 {
@@ -70,7 +91,6 @@ void UMWUCMWorldMusic::BindGameState(AGameStateBase* State)
     if (BoundState.Get() != State)
     {
         RacingTrackIndex = INDEX_NONE;
-        MusicRoundEpoch = INDEX_NONE;
     }
     BoundState = State;
     if (auto* Lobby = Cast<AMWLobbyGameState>(State))
@@ -178,17 +198,7 @@ TSoftObjectPtr<USoundWave> UMWUCMWorldMusic::GetDesiredTrack() const
     if (const auto* Gameplay = Cast<AMWGameplayGameState>(BoundState.Get()))
     {
         const auto Phase = Gameplay->GetRoomPhase();
-        // 첫 트랙 선택부터 같은 테마를 유지해 배경과 음악이 함께 전환되게 한다.
-        switch (Phase)
-        {
-        case EMWRoomPhase::PreparingConstruction:
-        case EMWRoomPhase::TrackPlacement:
-        case EMWRoomPhase::ElementPlacement:
-        case EMWRoomPhase::PreparingRace:
-        case EMWRoomPhase::Countdown:
-        case EMWRoomPhase::Racing:
-        case EMWRoomPhase::RoundResults:
-        case EMWRoomPhase::MatchResults:
+        if (UsesRacingMusic(Phase) || Phase == EMWRoomPhase::MatchResults)
         {
             const FName ThemeId = Gameplay->GetRoomSettings().MapThemeId.GetTagName();
             const auto* Theme = ThemeTracks.FindByPredicate(
@@ -197,9 +207,6 @@ TSoftObjectPtr<USoundWave> UMWUCMWorldMusic::GetDesiredTrack() const
                     return Entry.MapThemeId == ThemeId;
                 });
             return Theme ? Theme->Track : TSoftObjectPtr<USoundWave>{};
-        }
-        default:
-            break;
         }
     }
 
@@ -214,8 +221,8 @@ void UMWUCMWorldMusic::AdvanceRacingTrack()
 void UMWUCMWorldMusic::HandleRaceMusicEnded(bool bPlayed)
 {
     const auto* State = Cast<AMWGameplayGameState>(BoundState.Get());
-    if (GetWorld()->bIsTearingDown || bFrontendMusicActive || !State || State->GetRoomPhase() != EMWRoomPhase::Racing
-        || MusicRoundEpoch != State->GetProgressRef().RoundEpoch || !RacingTracks.IsValidIndex(RacingTrackIndex))
+    if (GetWorld()->bIsTearingDown || bFrontendMusicActive || !State || !UsesRacingMusic(State->GetRoomPhase())
+        || !RacingTracks.IsValidIndex(RacingTrackIndex))
     {
         return;
     }
@@ -239,20 +246,12 @@ void UMWUCMWorldMusic::RefreshMusic()
     }
 
     const auto* Gameplay = Cast<AMWGameplayGameState>(BoundState.Get());
-    const bool bRacing = !bFrontendMusicActive && Gameplay && Gameplay->GetRoomPhase() == EMWRoomPhase::Racing;
-    const bool bUsePlaylist = bRacing && !RacingTracks.IsEmpty();
-    if (bUsePlaylist)
+    const bool bUseRacingMusic = !bFrontendMusicActive && Gameplay && UsesRacingMusic(Gameplay->GetRoomPhase());
+    const bool bUsePlaylist = bUseRacingMusic && !RacingTracks.IsEmpty();
+    if (bUsePlaylist && RacingTrackIndex == INDEX_NONE)
     {
-        const int32 Epoch = Gameplay->GetProgressRef().RoundEpoch;
-        if (MusicRoundEpoch != Epoch)
-        {
-            AdvanceRacingTrack();
-            MusicRoundEpoch = Epoch;
-        }
-    }
-    else
-    {
-        MusicRoundEpoch = INDEX_NONE;
+        // 첫 진입만 첫 곡을 선택하고 다음 곡은 재생 종료 콜백에서만 고른다.
+        RacingTrackIndex = 0;
     }
     const FSoftObjectPath Track = bUsePlaylist ? RacingTracks[RacingTrackIndex].ToSoftObjectPath()
         : GetDesiredTrack().ToSoftObjectPath();
@@ -278,7 +277,7 @@ void UMWUCMWorldMusic::RefreshMusic()
 
     if (auto* Playback = GetWorld()->GetGameInstance()->GetSubsystem<UMWUCMContinuousMusic>())
     {
-        const float Volume = bRacing ? RacingMusicVolume : MusicVolume;
+        const float Volume = bUseRacingMusic ? RacingMusicVolume : MusicVolume;
         Playback->RequestTrack(World, Track, Volume, bUsePlaylist
             ? FMWRaceMusicEnded::CreateUObject(this, &ThisClass::HandleRaceMusicEnded) : FMWRaceMusicEnded{});
     }

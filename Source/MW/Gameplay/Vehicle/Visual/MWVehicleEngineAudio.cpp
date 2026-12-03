@@ -41,7 +41,7 @@ void AMWVehiclePawn::ClientPlayCollisionAudio_Implementation(float Volume)
     }
 }
 
-void AMWVehiclePawn::UpdateEngineAudio(float DeltaSeconds)
+void AMWVehiclePawn::UpdateDriveAudio(float DeltaSeconds)
 {
     if (GetNetMode() == NM_DedicatedServer)
     {
@@ -51,11 +51,17 @@ void AMWVehiclePawn::UpdateEngineAudio(float DeltaSeconds)
     const auto* State = GetWorld()->GetGameState<AMWGameplayGameState>();
     if (!State || State->GetRoomPhase() != EMWRoomPhase::Racing)
     {
-        StopEngineAudio();
+        StopDriveAudio();
         return;
     }
 
     const auto& Settings = *GetDefault<UMWVehicleEngineAudioSettings>();
+    const APlayerController* Driver = Cast<APlayerController>(GetController());
+    const UGameInstance* Instance = GetGameInstance();
+    const bool bDriverView = Driver && Driver->GetLocalPlayer() && Driver->GetPawn() == this
+        && Driver->GetViewTarget() == this && Instance && Instance->GetNumLocalPlayers() == 1;
+    UpdateDriftAudio(bDriverView);
+
     const float MaxSpeed = VehicleMovement->GetUnboostedForwardSpeed();
     if (Settings.Loop.IsNull() || MaxSpeed <= UE_SMALL_NUMBER)
     {
@@ -91,10 +97,6 @@ void AMWVehiclePawn::UpdateEngineAudio(float DeltaSeconds)
         EngineAudio->RegisterComponent();
     }
 
-    const APlayerController* Driver = Cast<APlayerController>(GetController());
-    const UGameInstance* Instance = GetGameInstance();
-    const bool bDriverView = Driver && Driver->GetLocalPlayer() && Driver->GetPawn() == this
-        && Driver->GetViewTarget() == this && Instance && Instance->GetNumLocalPlayers() == 1;
     // 같은 기기에서 여러 리스너가 듣거나 다른 차를 관전하면 본인용 중앙 음성이 새어 나가지 않게 한다.
     const bool bUseWorldSound = !bDriverView;
     if (!EngineAudio->bOverrideAttenuation || EngineAudio->AttenuationOverrides.bSpatialize != bUseWorldSound)
@@ -143,7 +145,43 @@ void AMWVehiclePawn::UpdateEngineAudio(float DeltaSeconds)
     }
 }
 
-void AMWVehiclePawn::StopEngineAudio()
+void AMWVehiclePawn::UpdateDriftAudio(bool bDriverView)
+{
+    // 키 입력만으로 소리를 내면 정차·공중·후진 중에도 타이어 마찰음이 난다.
+    const bool bDrifting = bDriverView && CanDrive() && VehicleMovement->IsDriftControlActive();
+    if (bDrifting == bDriftAudioActive)
+    {
+        return;
+    }
+    bDriftAudioActive = bDrifting;
+    const auto& Settings = *GetDefault<UMWVehicleEngineAudioSettings>();
+    if (!bDrifting)
+    {
+        if (DriftAudio)
+        {
+            DriftAudio->FadeOut(Settings.DriftFadeSeconds, 0.f);
+        }
+        return;
+    }
+
+    if (!DriftAudio && !Settings.DriftLoop.IsNull() && !bDriftAudioLoadFailed)
+    {
+        USoundWave* Sound = Settings.DriftLoop.LoadSynchronous();
+        bDriftAudioLoadFailed = !Sound;
+        if (!Sound)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[MWVehicleAudio] 드리프트 루프 로드 실패: %s"), *Settings.DriftLoop.ToString());
+            return;
+        }
+        DriftAudio = UGameplayStatics::CreateSound2D(this, Sound, 1.f, 1.f, 0.f, nullptr, false, false);
+    }
+    if (DriftAudio)
+    {
+        DriftAudio->FadeIn(Settings.DriftFadeSeconds, Settings.DriftVolume);
+    }
+}
+
+void AMWVehiclePawn::StopDriveAudio()
 {
     if (EngineAudio && EngineAudio->IsPlaying())
     {
@@ -151,4 +189,9 @@ void AMWVehiclePawn::StopEngineAudio()
     }
     NextEngineAudioAttempt = 0.0;
     EngineAudioLoad = 0.f;
+    if (DriftAudio && DriftAudio->IsPlaying())
+    {
+        DriftAudio->Stop();
+    }
+    bDriftAudioActive = false;
 }

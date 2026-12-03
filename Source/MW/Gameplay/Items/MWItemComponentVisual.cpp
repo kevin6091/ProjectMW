@@ -24,6 +24,7 @@
 #include "MovieSceneBinding.h"
 #include "MovieSceneBindingOverrides.h"
 #include "MovieSceneObjectBindingID.h"
+#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -312,6 +313,27 @@ bool UMWItemComponent::IsBoosterJetActive() const
     return IsValid(BoosterJet);
 }
 
+UAudioComponent* UMWItemComponent::PlayBoosterSound(USoundBase& Sound, USceneComponent& Nozzle) const
+{
+    // 첫 오디오 프레임부터 노즐 위치의 감쇠 정보로 재생한다.
+    FSoundAttenuationSettings Attenuation;
+    Attenuation.bAttenuate = true;
+    Attenuation.bSpatialize = true;
+    Attenuation.AttenuationShapeExtents = FVector(BoosterAudioInnerRadius, 0, 0);
+    Attenuation.FalloffDistance = BoosterAudioFalloffDistance;
+
+    UAudioComponent* Audio = NewObject<UAudioComponent>(Nozzle.GetOwner(), NAME_None, RF_Transient);
+    Audio->bAutoActivate = false;
+    Audio->bAutoDestroy = true;
+    Audio->bStopWhenOwnerDestroyed = true;
+    Audio->SetupAttachment(&Nozzle);
+    Audio->SetSound(&Sound);
+    Audio->AdjustAttenuation(Attenuation);
+    Audio->RegisterComponent();
+    Audio->Play();
+    return Audio;
+}
+
 // 노즐 기준으로 배기 외형과 사용 음향을 시작한다. 서버 속도를 직접 변경하지 않는다.
 void UMWItemComponent::StartBoosterJet()
 {
@@ -357,8 +379,7 @@ void UMWItemComponent::StartBoosterJet()
         }
         if (BoosterFireSound)
         {
-            UGameplayStatics::SpawnSoundAttached(BoosterFireSound, Nozzle, NAME_None, FVector::ZeroVector,
-                                                 FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true);
+            PlayBoosterSound(*BoosterFireSound, *Nozzle);
         }
     }
 }
@@ -388,8 +409,7 @@ void UMWItemComponent::PlayBoosterFireLoop()
         {
             if (USoundBase* Loop = BoosterDefinition->Presentation.LoopSound.LoadSynchronous())
             {
-                BoosterLoopAudio = UGameplayStatics::SpawnSoundAttached(Loop, Nozzle, NAME_None, FVector::ZeroVector,
-                    FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true);
+                BoosterLoopAudio = PlayBoosterSound(*Loop, *Nozzle);
             }
         }
     }

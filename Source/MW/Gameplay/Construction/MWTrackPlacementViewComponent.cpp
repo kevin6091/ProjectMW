@@ -1,5 +1,6 @@
 #include "Gameplay/Construction/MWTrackPlacementViewComponent.h"
 
+#include "Components/AudioComponent.h"
 #include "Components/SceneComponent.h"
 #include "Data/MWInputData.h"
 #include "Gameplay/Track/MWTrackRuntimeSubsystem.h"
@@ -15,8 +16,12 @@
 #include "Gameplay/Construction/MWTrackPresentationSettings.h"
 #include "Gameplay/Construction/MWTrackPlacementClearance.h"
 #include "InputMappingContext.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "MWGameplayTags.h"
 #include "Player/MWGameplayPlayerController.h"
+#include "Sound/SoundBase.h"
 #include "System/GameState/MWGameplayGameState.h"
 #include "System/MWAssetManager.h"
 #include "System/MWPlayerState.h"
@@ -562,6 +567,20 @@ void UMWTrackPlacementViewComponent::SetGhostSnapColor(FGhost& Ghost, bool bSnap
 	if (AActor* Actor = Ghost.Actor.Get())
 	{
 		MWTrackPreview::SetWireframeColor(*Actor, bSnapped ? SnapColor : LocalColor);
+	}
+	if (bSnapped)
+	{
+		// 내 고스트가 유효한 접합 자세에 도달할 때만 소리를 내고 유지·거절 상태에서는 반복하지 않는다.
+		const auto& Settings = *GetDefault<UMWTrackPresentationSettings>();
+		if (USoundBase* Sound = Settings.SnapSound.LoadSynchronous())
+		{
+			const UAudioComponent* Audio = UGameplayStatics::SpawnSound2D(this, Sound, Settings.SnapSoundVolume);
+			if (FParse::Param(FCommandLine::Get(), TEXT("MWVerifyTrackPlacement")))
+			{
+				UE_LOG(LogTemp, Display, TEXT("MWTrackSnapSound world=%s sound=%s playing=%d"),
+					*GetWorld()->GetOutermost()->GetName(), *Sound->GetName(), Audio && Audio->IsPlaying());
+			}
+		}
 	}
 }
 

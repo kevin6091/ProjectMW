@@ -259,7 +259,7 @@ void AMWVehiclePawn::Tick(float DeltaSeconds)
     UpdateWheelVisuals(DeltaSeconds);
     UpdateCheckpointBlink();
     UpdateExhaustEffect();
-    UpdateEngineAudio(DeltaSeconds);
+    UpdateDriveAudio(DeltaSeconds);
 }
 
 void AMWVehiclePawn::CacheCheckpointBlinkMeshes()
@@ -809,7 +809,7 @@ void AMWVehiclePawn::BeginPlay()
 void AMWVehiclePawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     StopExhaustEffect();
-    StopEngineAudio();
+    StopDriveAudio();
     if (RootComponent)
         RootComponent->TransformUpdated.Remove(VisualRootTransformHandle);
     VisualRootTransformHandle.Reset();

@@ -41,6 +41,15 @@ public:
     UPROPERTY(Config)
     float FalloffDistance = 2500.0f;
 
+    UPROPERTY(Config)
+    TSoftObjectPtr<USoundWave> DriftLoop;
+
+    UPROPERTY(Config, meta = (ClampMin = "0"))
+    float DriftVolume = 0.50f;
+
+    UPROPERTY(Config, meta = (ClampMin = "0", Units = "s"))
+    float DriftFadeSeconds = 0.12f;
+
     UPROPERTY(Config, EditAnywhere, Category = "Collision")
     TSoftObjectPtr<USoundBase> CollisionSound;
 

@@ -6,6 +6,7 @@
 #include "MWTrackPresentationSettings.generated.h"
 
 class UMaterialInterface;
+class USoundBase;
 // 선택판과 배치 고스트에서만 읽는 표시 설정이다. 서버 스냅·지면 검사는 같은 값을 계속 사용한다.
 UCLASS(Config=Game, DefaultConfig, meta=(DisplayName="MW Track Presentation"))
 class MW_API UMWTrackPresentationSettings : public UDeveloperSettings
@@ -75,6 +76,24 @@ public:
 	// 같은 반동 곡선을 미리보기와 확정 직후 연출에서 사용한다.
 	UPROPERTY(Config, EditAnywhere, Category="Placement")
 	TArray<double> ConnectionPulseKeys;
+
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Audio")
+	TSoftObjectPtr<USoundBase> SelectionSound;
+
+	UPROPERTY(Config, EditAnywhere, Category="Selection|Audio", meta=(ClampMin="0"))
+	float SelectionSoundVolume = 1.0f;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Audio")
+	TSoftObjectPtr<USoundBase> SnapSound;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Audio", meta=(ClampMin="0"))
+	float SnapSoundVolume = 0.38f;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Audio")
+	TSoftObjectPtr<USoundBase> PlacedSound;
+
+	UPROPERTY(Config, EditAnywhere, Category="Placement|Audio", meta=(ClampMin="0"))
+	float PlacedSoundVolume = 0.58f;
 
 	UPROPERTY(Config, EditAnywhere, Category="Placement|Camera", meta=(ClampMin="1", Units="cm"))
 	double PlacementCameraPadding = 550.0;

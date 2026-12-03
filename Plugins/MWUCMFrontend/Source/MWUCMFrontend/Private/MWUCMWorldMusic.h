@@ -69,13 +69,12 @@ private:
     UPROPERTY(Config, EditDefaultsOnly, Category = "Music")
     TArray<TSoftObjectPtr<USoundBase>> RacingTracks;
 
-    // 주행 음악과 내 차 엔진 사이의 균형을 메뉴·테마 음악과 별도로 조절한다.
+    // 트랙 선택부터 라운드 정산까지 공통 음량을 사용해 단계 전환에서 음량이 튀지 않게 한다.
     UPROPERTY(Config, EditDefaultsOnly, Category = "Music", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float RacingMusicVolume = 0.26f;
 
-    // 같은 라운드에서 복제가 반복돼도 재시작하지 않는다. 다음 라운드는 직전 곡 다음부터 시작한다.
+    // 라운드 번호가 바뀌어도 현재 곡을 유지한다. 다른 경기 GameState에서만 처음부터 시작한다.
     int32 RacingTrackIndex = INDEX_NONE;
-    int32 MusicRoundEpoch = INDEX_NONE;
 
     void AdvanceRacingTrack();
     void HandleRaceMusicEnded(bool bPlayed);
